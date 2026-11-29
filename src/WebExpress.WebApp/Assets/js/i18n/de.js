@@ -119,6 +119,8 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "formeditor.tab.default.name": "Standard",
     "formeditor.tab.new.name": "Tab {0}",
     "formeditor.tab.fallback.name": "Tab",
+    "formeditor.tab.remove": "Tab entfernen",
+    "formeditor.tab.remove.label": "Tab {0} entfernen",
     "formeditor.tab.add": "+ Tab hinzufügen",
     "formeditor.preview.toggle.show": "Vorschau anzeigen",
     "formeditor.preview.toggle.hide": "Vorschau ausblenden",

@@ -369,3 +369,8 @@ new ControlDataFormEditor("editor")
 ```
 
 The host is marked `wx-fill`, and a flex column host then drives the editor: it grows into the free space and shrinks with it, and the structure tree and the preview scroll on their own between chrome that stays. In a `WebExpress.WebApp` shell the content panel becomes one on its own as soon as a filling control is on the page, so `Fill` is all a page there has to set; elsewhere, make the host a flex column with `min-height: 0`. A host that hands nothing down leaves the editor at `--wx-form-editor-height` (default `70vh`), **never at its content height** - the panes are scrollports, and a scrollport only exists while its container is bounded. `max-height: 100%` keeps the editor inside a host that does have an extent.
+
+
+### Removing tabs
+
+The editable tab bar exposes a danger-colored close button on hover, keyboard focus and touch devices. The public `removeTab(tabId)` method removes the tab and its contents through the ordinary save lifecycle, selects an adjacent tab when needed and emits `FORM_EDITOR_TAB_REMOVED_EVENT` with the removed tab. Removing an inactive tab preserves the active tab. Read-only controls, protected tabs and the final remaining tab cannot be removed. Applications can override `canRemoveTab(tab)` to protect inherited or managed definitions without replacing the framework rendering or save logic.

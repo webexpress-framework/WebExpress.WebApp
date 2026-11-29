@@ -309,6 +309,43 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
+     * Reports whether a tab may be removed, preserving at least one tab for field insertion.
+     * Applications may override this hook to protect inherited or managed tabs.
+     * @param {object} tab - The tab to inspect.
+     * @returns {boolean} Whether the tab can be removed from the editable definition.
+     */
+    canRemoveTab(tab) {
+        const tabs = this._structure?.tabs || [];
+        return this._canEdit() && tabs.length > 1 && tabs.some(item => item.id === tab?.id);
+    }
+
+    /**
+     * Removes a tab through the normal edit and save lifecycle and repairs the active selection.
+     * @param {string} tabId - The identifier of the tab to remove.
+     * @returns {boolean} Whether the tab was removed.
+     */
+    removeTab(tabId) {
+        const tab = this._structure?.tabs?.find(item => item.id === tabId);
+        if (!this.canRemoveTab(tab)) { return false; }
+        let next = this._ui.activeTabId;
+        const changed = this._commit(definition => {
+            const index = definition.tabs.findIndex(item => item.id === tabId);
+            if (index < 0 || definition.tabs.length <= 1) { return false; }
+            definition.tabs.splice(index, 1);
+            if (next === tabId) {
+                next = definition.tabs[Math.min(index, definition.tabs.length - 1)].id;
+            }
+            return true;
+        });
+        if (!changed) { return false; }
+        this._patchUi({ activeTabId: next, selectedId: null, editingId: null });
+        this._dispatch(webexpress.webapp.Event.FORM_EDITOR_TAB_REMOVED_EVENT,
+            { tab: webexpress.webapp.RestFormEditorCtrl._clone(tab) });
+        this.render();
+        return true;
+    }
+
+    /**
      * Adds a node to the active tab. spec is { kind: 'field', name, type, required?, help? }
      * or { kind: 'group', layout, label }.
      * @param {object} spec - Node specification.
@@ -2132,6 +2169,22 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         count.className = "wx-form-editor-tab-count";
         count.textContent = String(this._countFields(tab.children));
         tabEl.appendChild(count);
+
+        if (allowEdit && this.canRemoveTab(tab)) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "wx-form-editor-tab-remove";
+            remove.textContent = "×";
+            remove.title = this._t("formeditor.tab.remove");
+            remove.setAttribute("aria-label", this._t("formeditor.tab.remove.label", tab.name || ""));
+            remove.addEventListener("click", event => {
+                event.preventDefault();
+                event.stopPropagation();
+                this.removeTab(tab.id);
+            });
+            tabEl.appendChild(remove);
+        }
+
 
         tabEl.addEventListener("click", (e) => {
             // ignore clicks routed through the inline rename form (input,
