@@ -175,6 +175,8 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         this._readonly = webexpress.webapp.RestFormEditorCtrl._attribute(element, "data-readonly", "readonly") === "true";
         this._resource = webexpress.webapp.RestFormEditorCtrl._attribute(element, "data-wx-resource", "wxResource") || null;
         this._create = seed.create === true;
+        this._lockedNodeKinds = new Set(Array.isArray(seed.nonRenamableNodeKinds) ? seed.nonRenamableNodeKinds : []);
+        this._nodeBadges = new Map(Object.entries(seed.nodeBadges || {}));
         this._seed = seed.structure && typeof seed.structure === "object" && !Array.isArray(seed.structure) ? seed.structure : null;
         this._instanceId = webexpress.webapp.RestFormEditorCtrl._uid("fe");
 
@@ -411,7 +413,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             const tab = this._tabOf(definition);
             const node = tab ? this._findById(tab.children, nodeId) : null;
             if (node) {
-                if (node.label === next) {
+                if (this._lockedNodeKinds.has(node.kind) || node.label === next) {
                     return false;
                 }
                 node.label = next;
@@ -3159,7 +3161,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             label.textContent = isGroup
                 ? (node.label || this._t("formeditor.group.default_label"))
                 : (node.label || "");
-            if (editable) {
+            if (editable && !this._lockedNodeKinds.has(node.kind)) {
                 label.addEventListener("dblclick", (e) => {
                     e.stopPropagation();
                     this._startRename(node.id);
@@ -3172,6 +3174,14 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
                 req.textContent = this._t("formeditor.structure.required");
                 rowEl.appendChild(req);
             }
+        }
+
+        const badgeText = this._nodeBadges.get(node.id);
+        if (typeof badgeText === "string" && badgeText) {
+            const badge = document.createElement("span");
+            badge.className = "badge text-bg-secondary";
+            badge.textContent = badgeText;
+            rowEl.appendChild(badge);
         }
 
         // meta (type / FormGroup<name>)
@@ -3235,16 +3245,18 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         const actions = document.createElement("span");
         actions.className = "wx-form-editor-tree-actions";
 
-        const edit = document.createElement("button");
-        edit.type = "button";
-        edit.className = "wx-form-editor-icon-btn";
-        edit.title = this._t("formeditor.row.action.rename");
-        edit.textContent = "✎";
-        edit.addEventListener("click", (e) => {
-            e.stopPropagation();
-            this._startRename(node.id);
-        });
-        actions.appendChild(edit);
+        if (!this._lockedNodeKinds.has(node.kind)) {
+            const edit = document.createElement("button");
+            edit.type = "button";
+            edit.className = "wx-form-editor-icon-btn";
+            edit.title = this._t("formeditor.row.action.rename");
+            edit.textContent = "✎";
+            edit.addEventListener("click", (e) => {
+                e.stopPropagation();
+                this._startRename(node.id);
+            });
+            actions.appendChild(edit);
+        }
 
         const del = document.createElement("button");
         del.type = "button";
@@ -3542,7 +3554,9 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
      * @param {string} id
      */
     _startRename(id) {
-        if (!this._canEdit()) {
+        const tab = this._tabOf(this._s.definition);
+        const node = tab ? this._findById(tab.children, id) : null;
+        if (!this._canEdit() || this._lockedNodeKinds.has(node?.kind)) {
             return;
         }
         this._patchUi({ editingId: id });

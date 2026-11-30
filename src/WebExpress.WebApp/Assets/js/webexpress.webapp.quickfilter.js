@@ -26,7 +26,7 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
         // surface - is adopted by reloading; the originating control has already
         // updated itself and skips its own event, so this cannot loop
         document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_DEFINITION_EVENT, (e) => {
-            if (this._restUri && e.detail?.origin !== this._originId()) {
+            if (element.isConnected && this._restUri && (e.detail?.scope || "") === this._registry.scope && e.detail?.origin !== this._originId()) {
                 this._receiveData();
             }
         });
@@ -252,7 +252,11 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
             }
         });
 
-        document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, () => this._writeFilterToViewState());
+        document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, (event) => {
+            if (element.isConnected && (event.detail?.scope || "") === this._registry.scope) {
+                this._writeFilterToViewState();
+            }
+        });
     }
 
     /**
@@ -369,7 +373,7 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
         for (let i = 0; i < this._staticButtonConfigs.length; i++) {
             const btnCfg = this._staticButtonConfigs[i];
             const btnElem = document.createElement("button");
-            btnElem.id = btnCfg.id;
+            this._identifyFilterChip(btnElem, btnCfg.id);
             btnElem.className = "wx-quickfilter-btn-chip";
             btnElem.textContent = btnCfg.label;
 

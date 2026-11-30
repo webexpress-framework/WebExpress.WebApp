@@ -374,3 +374,19 @@ The host is marked `wx-fill`, and a flex column host then drives the editor: it 
 ### Removing tabs
 
 The editable tab bar exposes a danger-colored close button on hover, keyboard focus and touch devices. The public `removeTab(tabId)` method removes the tab and its contents through the ordinary save lifecycle, selects an adjacent tab when needed and emits `FORM_EDITOR_TAB_REMOVED_EVENT` with the removed tab. Removing an inactive tab preserves the active tab. Read-only controls, protected tabs and the final remaining tab cannot be removed. Applications can override `canRemoveTab(tab)` to protect inherited or managed definitions without replacing the framework rendering or save logic.
+
+## Configuring node labels and badges
+
+The initial state can specify `nonRenamableNodeKinds` to keep labels of selected node kinds read only. Use `field` or `group` as kind values. The option applies to keyboard, pointer, and programmatic renames. Tab naming follows its existing behavior. The editor can also render a text badge beside any tree node using `nodeBadges`, a map keyed by the node ID in the layout. Use it for information such as the source of a shared field.
+
+```csharp
+new ControlDataFormEditor("editor")
+    .State(s => s
+        .Set("nonRenamableNodeKinds", new[] { "field" })
+        .Set("nodeBadges", new Dictionary<string, string>
+        {
+            ["customer-email"] = "Shared field"
+        }));
+```
+
+These settings control the editor interface. The application still validates permitted changes when receiving the form definition.

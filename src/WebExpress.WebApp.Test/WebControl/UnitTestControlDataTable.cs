@@ -37,6 +37,26 @@ namespace WebExpress.WebApp.Test.WebControl
 
 
         /// <summary>
+        /// Verifies that single row selection is available without checkbox selection.
+        /// </summary>
+        [Fact]
+        public void Selectable()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
+            var context = UnitTestControlFixture.CreateRenderContextMock(application);
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlDataTable("records") { Selectable = _ => true };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            // validation
+            AssertExtensions.EqualWithPlaceholders(@"<div id=""records"" class=""wx-webapp-table"" data-selectable=""true""></div>", html);
+        }
+
+        /// <summary>
         /// Tests the page size property of the API table control.
         /// </summary>
         [Theory]

@@ -98,6 +98,9 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
         // along as the logical id query parameter on load and save; the wire
         // name stays with the service descriptor
         this._workflowId = typeof state.id === "string" ? state.id : "";
+        this._stateCatalog = Array.isArray(state.stateCatalog) ? state.stateCatalog : null;
+        this._stateCatalogUri = typeof state.stateCatalogUri === "string" ? state.stateCatalogUri : "";
+        this._catalogOnly = this._stateCatalog !== null || this._stateCatalogUri !== "";
 
         // the debounced autosave PUT flows through this rest service
         this._service = islandServices.data;
@@ -357,7 +360,7 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
 
         return [
             h("div", { key: "actions", class: "wx-workflow-editor-props-actions", ref: (el) => { this._propsActions = el; } },
-                action("state", "", "circle-plus", this._i18n("webexpress.webui:workflow.editor.actions.state"),
+                action("state", "", "circle-plus", this._catalogOnly ? this._i18n("webexpress.webui:workflow.editor.catalog.add") : this._i18n("webexpress.webui:workflow.editor.actions.state"),
                     { ref: (el) => { this._btnNewState = el; } },
                     () => {
                         if (this._isAddEdgeMode) {
@@ -945,6 +948,108 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
     }
 
     /**
+     * Opens the catalog picker when configured, otherwise inserts a free-form node.
+     * @returns {Promise<void>} The completion of catalog loading.
+     */
+    async _addNode() {
+        if (!this._catalogOnly) {
+            super._addNode();
+            return;
+        }
+        if (this._statePicker || this._isLoading || this._destroyed) {
+            return;
+        }
+
+        const dialog = document.createElement("dialog");
+        dialog.setAttribute("data-close-label", this._i18n("webexpress.webui:workflow.editor.catalog.cancel"));
+        const title = document.createElement("span");
+        title.className = "wx-modal-header";
+        title.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.add");
+
+        const content = document.createElement("div");
+        content.className = "wx-modal-content";
+        const label = document.createElement("label");
+        label.className = "form-label d-block";
+        label.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.choose");
+        const select = document.createElement("select");
+        select.className = "form-select mt-2";
+        select.disabled = true;
+        label.append(select);
+
+        const status = document.createElement("div");
+        status.setAttribute("role", "status");
+        content.append(label, status);
+
+        const footer = document.createElement("div");
+        footer.className = "wx-modal-footer";
+        const add = document.createElement("button");
+        add.type = "button";
+        add.className = "btn btn-primary";
+        add.textContent = title.textContent;
+        add.disabled = true;
+        footer.append(add);
+
+        dialog.append(title, content, footer);
+        document.body.append(dialog);
+        const modal = new webexpress.webui.ModalCtrl(dialog);
+        this._statePicker = { dialog, modal };
+        dialog.addEventListener(webexpress.webui.Event.MODAL_HIDE_EVENT, () => {
+            this._statePicker = null;
+            dialog.remove();
+        }, { once: true });
+        modal.show();
+
+        try {
+            const response = this._stateCatalogUri
+                ? await webexpress.webapp.ServiceRegistry.request(this._stateCatalogUri)
+                : { ok: true, data: { items: this._stateCatalog } };
+            if (!dialog.open || this._destroyed) {
+                return;
+            }
+            if (!response.ok || !Array.isArray(response.data?.items)) {
+                status.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.error");
+                return;
+            }
+
+            const used = new Set(this._model.nodes.map(node => node.id));
+            const choices = new Map();
+            for (const item of response.data.items) {
+                if (typeof item?.id === "string" && item.id && !used.has(item.id) && !choices.has(item.id)) {
+                    choices.set(item.id, item);
+                    select.add(new Option(item.label || item.id, item.id));
+                }
+            }
+            if (!choices.size) {
+                status.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.empty");
+                return;
+            }
+
+            add.addEventListener("click", () => {
+                const item = choices.get(select.value);
+                if (item) {
+                    this.addNode({
+                        id: item.id,
+                        label: item.label || item.id,
+                        backgroundColor: item.backgroundColor || "#ffffff",
+                        foregroundColor: item.foregroundColor || "#000000",
+                        shape: item.shape || "rect",
+                        icon: item.icon || "",
+                        image: item.image || ""
+                    });
+                }
+                modal.hide();
+            });
+            select.disabled = false;
+            add.disabled = false;
+            select.focus();
+        } catch {
+            if (dialog.open) {
+                status.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.error");
+            }
+        }
+    }
+
+    /**
      * Builds the state properties view (read-only metadata + label + colors).
      * @param {object} node
      * @returns {HTMLElement}
@@ -960,10 +1065,11 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
             this._i18n("webexpress.webui:workflow.editor.state.id"),
             node.id, "wx-workflow-editor-prop-row__value--mono"));
 
-        body.appendChild(this._renderInputRow(
-            this._i18n("webexpress.webui:workflow.editor.state.label"),
-            "label", node.label || "",
-            (val) => this._mutateNode(node, { label: val })));
+        const label = this._i18n("webexpress.webui:workflow.editor.state.label");
+        body.appendChild(this._catalogOnly
+            ? this._renderStaticRow(label, node.label || "")
+            : this._renderInputRow(label, "label", node.label || "",
+                (val) => this._mutateNode(node, { label: val })));
 
         body.appendChild(this._renderColorRow(
             this._i18n("webexpress.webui:workflow.editor.state.background"),
@@ -1859,6 +1965,9 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
 
         // a load or save resolving after teardown must not touch the detached DOM
         this._destroyed = true;
+        this._statePicker?.modal.hide();
+        this._statePicker?.dialog.remove();
+        this._statePicker = null;
         this._kbHandler = null;
         this._beforeUnloadHandler = null;
 

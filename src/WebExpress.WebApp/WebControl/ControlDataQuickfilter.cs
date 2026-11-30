@@ -107,6 +107,7 @@ namespace WebExpress.WebApp.WebControl
                 Class = Css.Concatenate("wx-webapp-quickfilter", GetClasses(renderContext)),
                 Style = GetStyles(renderContext)
             }
+                .AddUserAttribute("data-wx-filter-scope", FilterScope?.Invoke(renderContext))
                 .Add(items.Select(x => x.Render(renderContext, visualTree)))
                 // this control builds its own element instead of taking the base one, so the
                 // prototype the base emits has to be carried over by hand; without it the chips

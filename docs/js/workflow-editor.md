@@ -313,3 +313,18 @@ A version conflict instead offers a reload of the bound ViewState resource, disc
 rejected local changes and adopting the current server revision. Both load retries and
 conflict recovery pass the configured resource name to ViewState. Teardown drains queued
 changes after an active update completes without repainting the detached editor.
+
+## Selecting states from a catalog
+
+A workflow can use a catalog of existing states. Set `stateCatalog` in the control's initial state to an array of definitions with unique string IDs and display labels. Use `stateCatalogUri` for a catalog that can change while the editor is open. The editor requests that URI when the picker opens and expects a JSON object with an `items` array of the same definitions.
+
+```csharp
+new ControlDataWorkflow()
+    .State(s => s.Id("approval").Set("stateCatalog", new[]
+    {
+        new RestApiWorkflowState { Id = "draft", Label = "Draft" },
+        new RestApiWorkflowState { Id = "approved", Label = "Approved" }
+    }));
+```
+
+Catalog mode lists unused states, keeps their IDs when inserting them, and displays their labels as read only. An empty catalog prevents adding states. An editor with neither option continues to support free-form states. Validate membership, authorization, and uniqueness on the server when saving a workflow.

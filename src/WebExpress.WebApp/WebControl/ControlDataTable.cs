@@ -137,6 +137,11 @@ namespace WebExpress.WebApp.WebControl
         public Func<IRenderControlContext, string> TemplateFactory { get; set; }
 
         /// <summary>
+        /// Gets or sets whether a row can be selected to drive a detail view.
+        /// </summary>
+        public Func<IRenderControlContext, bool> Selectable { get; set; } = _ => false;
+
+        /// <summary>
         /// Gets or sets the optional initial state, emitted as the data-wx-state island.
         /// </summary>
         public Func<IRenderControlContext, DataState> StateFactory { get; set; }
@@ -191,6 +196,7 @@ namespace WebExpress.WebApp.WebControl
                 .AddUserAttribute("data-empty-text", WebExpress.WebCore.Internationalization.I18N.Translate(renderContext, EmptyText?.Invoke(renderContext)))
                 .AddUserAttribute("data-page-size", pageSize > 0 ? pageSize.ToString() : null)
                 .AddUserAttribute("data-movable-row", MovableRow?.Invoke(renderContext) == true ? "true" : null)
+                .AddUserAttribute("data-selectable", Selectable?.Invoke(renderContext) == true ? "true" : null)
                 .AddUserAttribute("data-multiselect", multiSelect ? "true" : null)
                 .AddUserAttribute("data-drag-kind", DragKind?.Invoke(renderContext))
                 .AddUserAttribute("data-drop-kind", DropKind?.Invoke(renderContext))
