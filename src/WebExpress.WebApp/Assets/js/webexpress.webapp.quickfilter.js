@@ -25,7 +25,7 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
         // a definition changed elsewhere - a second bar on the page, another
         // surface - is adopted by reloading; the originating control has already
         // updated itself and skips its own event, so this cannot loop
-        document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_DEFINITION_EVENT, (e) => {
+        this._listenDocument(webexpress.webui.Event.CHANGE_FILTER_DEFINITION_EVENT, (e) => {
             if (element.isConnected && this._restUri && (e.detail?.scope || "") === this._registry.scope && e.detail?.origin !== this._originId()) {
                 this._receiveData();
             }
@@ -35,7 +35,7 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
         // form rather than through this control, so nothing here knew about it and the
         // new chip only appeared on the next page load; a successful write to this
         // bar's own service is therefore taken as a change to its filters
-        document.addEventListener(webexpress.webui.Event.UPLOAD_SUCCESS_EVENT, (e) => {
+        this._listenDocument(webexpress.webui.Event.UPLOAD_SUCCESS_EVENT, (e) => {
             if (this._restUri && this._isOwnService(e.detail?.endpoint)) {
                 this._receiveData();
             }
@@ -252,7 +252,7 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
             }
         });
 
-        document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, (event) => {
+        this._listenDocument(webexpress.webui.Event.CHANGE_FILTER_EVENT, (event) => {
             if (element.isConnected && (event.detail?.scope || "") === this._registry.scope) {
                 this._writeFilterToViewState();
             }
