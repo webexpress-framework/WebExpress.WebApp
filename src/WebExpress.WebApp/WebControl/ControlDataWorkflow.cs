@@ -48,6 +48,30 @@ namespace WebExpress.WebApp.WebControl
         public IList<Func<IRenderControlContext, DataServiceDescriptor>> ServiceFactories { get; } = [];
 
         /// <summary>
+        /// Gets or sets the resolver of the draft service descriptor. With it declared, every
+        /// change of the designer is written to the draft, and the data service is reached
+        /// only through publish.
+        /// </summary>
+        /// <remarks>
+        /// The draft is deliberately not one of the <see cref="ServiceFactories"/>: assigning
+        /// <see cref="ServiceFactory"/> replaces every declared service, and a data service
+        /// declared after the draft would silently drop it. Kept apart, the two meanings of
+        /// save cannot overwrite each other in either order.
+        /// </remarks>
+        public Func<IRenderControlContext, DataServiceDescriptor> DraftServiceFactory { get; set; }
+
+        /// <summary>
+        /// Gets or sets the resolver deciding whether the designer drafts at all.
+        /// </summary>
+        /// <remarks>
+        /// Turned off, the designer autosaves into the workflow itself, as it does with no
+        /// draft service declared. It is a resolver because whether a draft may exist is often
+        /// a question about the request - a user allowed to edit but not to hold an
+        /// unpublished version.
+        /// </remarks>
+        public Func<IRenderControlContext, bool> Draft { get; set; } = _ => true;
+
+        /// <summary>
         /// Gets or sets the single data service descriptor, as a convenience for
         /// the common control with exactly one service. Reading returns the
         /// first declared service, assigning replaces all declared services.
@@ -137,10 +161,22 @@ namespace WebExpress.WebApp.WebControl
                 Id = Id,
                 Class = Css.Concatenate("wx-webapp-workflow-editor", fill ? "wx-fill" : null, GetClasses(renderContext)),
                 Style = GetStyles(renderContext)
-            }
-                .AddUserAttribute("data-grid", grid > 0 ? grid.ToString() : null)
+            };
+
+            html.AddUserAttribute("data-grid", grid > 0 ? grid.ToString() : null)
                 .AddUserAttribute("data-grid-snap", grid > 0 && (GridSnap?.Invoke(renderContext) ?? false) ? "true" : null)
                 .EmitDataIslands(this, renderContext);
+
+            // the draft island follows the data islands, so the client finds the two
+            // services side by side and the mode is one lookup away
+            var draft = DraftServiceFactory != null && (Draft?.Invoke(renderContext) ?? true)
+                ? DraftServiceFactory(renderContext)?.BindPathVariables(renderContext?.Request)
+                : null;
+
+            if (draft != null)
+            {
+                html.Add(draft.ToIslandElement());
+            }
 
             return html;
         }

@@ -114,8 +114,6 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     // Formular-Editor
     "formeditor.form.default.name": "Neues Formular",
     "formeditor.form.fallback.name": "Formular",
-    "formeditor.form.name.placeholder": "Formularname",
-    "formeditor.form.description.placeholder": "Formularbeschreibung hinzufügen…",
     "formeditor.tab.default.name": "Standard",
     "formeditor.tab.new.name": "Tab {0}",
     "formeditor.tab.fallback.name": "Tab",
@@ -126,8 +124,6 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "formeditor.tab.remove.confirm": "Entfernen",
     "formeditor.tab.remove.error": "Der Tab konnte nicht entfernt werden. Bitte erneut versuchen.",
     "formeditor.tab.add": "+ Tab hinzufügen",
-    "formeditor.preview.toggle.show": "Vorschau anzeigen",
-    "formeditor.preview.toggle.hide": "Vorschau ausblenden",
     "formeditor.preview.title": "Live-Vorschau",
     "formeditor.preview.empty": "Leerer Tab - Felder im Strukturbereich hinzufügen.",
     "formeditor.preview.placeholder.enter": "{0} eingeben",

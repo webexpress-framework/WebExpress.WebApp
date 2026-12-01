@@ -107,11 +107,7 @@ second a URL rendered as a picture. A URL in `icon` renders nothing.
 
 ## Rendering
 
-The split host is structure the split control owns - it re-parents the two panes and puts its handle between them - so the editor builds it once and renders into the panes: the canvas pane is the render root of the graph editor, and the properties pane is patched from the same state after every render. The save status at the end of the toolbar, the action bar of the panel and the loading mark of the host follow the state. The properties view is built into a kept slot whenever the selection changes or a rule edit asks for a rebuild, so the field the user is typing in, and its focus, survive every render in between.
-
-## Header
-
-A header above the designer shows the `name` and the `description` of the workflow, both edited inline like the name and description of a form in the form editor: hovering shows the pen, a double click or the pen opens the field. An empty field shows its placeholder. An edited value is part of the definition the autosave writes, so it travels with the next `PUT` like any change on the canvas; a name is saved without surrounding blanks. The header lives outside the render root, so a render of the canvas never takes the field from under the user. It shows no version: the version is the concurrency token of the save, not something the user edits.
+The split host is structure the split control owns - it re-parents the two panes and puts its handle between them - so the editor builds it once and renders into the panes: the canvas pane is the render root of the graph editor, and the properties pane is patched from the same state after every render. The footer below both panes (save status and, while drafting, publish and discard), the action bar of the panel and the loading mark of the host follow the state. The properties view is built into a kept slot whenever the selection changes or a rule edit asks for a rebuild, so the field the user is typing in, and its focus, survive every render in between.
 
 ## Properties Panel
 
@@ -207,15 +203,17 @@ alternating loads.
 ## Persistence
 
 Every mutation schedules a save 500 ms later; a burst of edits collapses into one `PUT`.
-The toolbar carries a status indicator that makes the outcome visible, because a silent
-autosave cannot be told apart from a failed one:
+The footer below both panes carries a status badge that makes the outcome visible, because
+a silent autosave cannot be told apart from a failed one. It is the same bar the form editor
+closes with, so both designers report and publish in one place:
 
-| State     | Shown                                                          |
-| --------- | -------------------------------------------------------------- |
-| `dirty`   | Unsaved changes - edits are queued.                            |
-| `saving`  | A request is in flight.                                        |
-| `saved`   | Confirmed, with the time of the write.                          |
-| `error`   | The reason, plus a **Retry** button.                            |
+| State     | Shown 
+| --------- | --------------------------------------------------------------
+| `idle`    | Autosaves on every change - or the draft, when one exists.
+| `dirty`   | Unsaved changes - edits are queued. 
+| `saving`  | A request is in flight. 
+| `saved`   | Confirmed, with the time of the write. 
+| `error`   | The reason, plus a **Retry** button.
 
 A failed load is reported the same way, with a retry that reloads - previously an empty
 canvas was the only symptom.
@@ -236,15 +234,61 @@ successful save adopts the version the response returns, so the next save is cur
 A backing store that leaves `Version` empty opts out: with nothing to compare there is
 nothing to reject, and the editor behaves as before.
 
+### Draft mode (optional)
+
+A workflow has the two meanings of save a form definition has: *do not lose what I have
+built* and *let the running processes use this*. With only the data service declared the two
+coincide and every change is written to the workflow. With a **draft service** declared as
+well, every change goes to the draft instead - nothing the running processes see - and the
+data service is reached only through **Publish**.
+
+```csharp
+new ControlDataWorkflow("approval")
+    .DataService<ApprovalWorkflow>()
+    .DraftService<ApprovalWorkflowDraft>();
+```
+
+`ControlDataWorkflow.Draft` turns drafting off per request - a user allowed to edit but not
+to hold an unpublished version - without withdrawing the endpoint.
+
+| Service | Method   | Body                        | Answer                              | Meaning
+| ------- | -------- | --------------------------- | ----------------------------------- | -------
+| `draft` | `GET`    | -                           | `{ draft, updated, revision }`      | Whether a draft exists. Which workflow the designer opens on - the draft where one exists - stays the data endpoint's decision.
+| `draft` | `PUT`    | the workflow + `draftRevision` | `{ draft, updated, revision }`   | The autosave. Refused with `409 { message, revision }` when the draft was saved on top of another revision, also when it was published or discarded meanwhile.
+| `draft` | `DELETE` | -                           | `204`                               | **Discard**, after a confirmation; the published workflow is loaded again.
+| `data`  | `PUT`    | the workflow                | `{ success, version }`              | **Publish.** The endpoint applies the workflow and ends the draft.
+
+Draft saves do not move `version`, so two designers drafting the same workflow tell each
+other's saves apart by the draft's own **revision**: the draft `GET` answers it, every draft
+`PUT` presents the revision it was edited on top of, and the answer names the new one. A save
+waits for the draft `GET`, so it never conflicts with a draft it did not know of yet.
+
+Publish drops a queued draft save rather than racing it - it would land after the publication
+and re-open the draft - and waits for one in flight; the publication carries the workflow
+itself, so nothing is lost. A change made while it runs is written to a new draft afterwards.
+
+On the server, `RestApiWorkflowDraft` implements the draft endpoint: `RetrieveDraft`,
+`StoreDraft` and `DeleteDraft`, holding the draft to the same `RetrieveStateCatalog` the
+workflow is held to. A workflow endpoint that answers the draft where one exists overrides
+`RestApiWorkflow.RetrieveVersion` with the published version, so a publication is refused
+when someone else published on top of the version the draft was started from, and ends the
+draft in `Update`.
+
+The footer shows **Publish** at its start and **Discard draft** at its end, beside the status
+(`Draft`, `Draft saved · 10:42`, `Published · 10:45`). One of the two is destructive, so they
+sit at opposite ends. The editor raises `WORKFLOW_EDITOR_DRAFT_SAVED_EVENT`,
+`WORKFLOW_EDITOR_PUBLISHED_EVENT` and `WORKFLOW_EDITOR_DRAFT_DISCARDED_EVENT`
+(`webexpress.webapp.Event`), and exposes `drafting`, `draft`, `publish()` and `discard()`.
+
 ## Keyboard Shortcuts
 
 The graph shortcuts (navigate, nudge, connect, waypoints, undo, delete, zoom) are listed in
 [graph.md](../../../WebExpress.WebUI/docs/js/graph.md). The workflow editor adds:
 
-| Key                | Action                                                          |
-| ------------------ | ---------------------------------------------------------------- |
-| `F2`               | Moves the focus into the label field of the selected state.     |
-| `Ctrl` + `S`       | Flushes the pending autosave immediately.                        |
+| Key                | Action
+| ------------------ | ----------------------------------------------------------------
+| `F2`               | Moves the focus into the label field of the selected state.
+| `Ctrl` + `S`       | Flushes the pending autosave immediately.
 
 `Ctrl` + `S` is scoped to the editor host, so it also works while a properties field has the
 focus. Every other shortcut follows the graph editor's ownership rule: a key pressed in a

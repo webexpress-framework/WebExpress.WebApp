@@ -100,70 +100,6 @@
     min-height: 12rem;
 }
 
-/* ───────── Header ───────── */
-/* Name and description of the workflow above the designer, laid out like the
-   header of the form editor. It keeps its own height; the split below takes the
-   rest of the editor. */
-.wx-workflow-editor-head {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.625rem 0.875rem;
-    border-bottom: 1px solid var(--wx-we-border);
-    background: var(--wx-we-surface-2);
-}
-
-.wx-workflow-editor-title {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.25rem;
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-/* SmartEditCtrl wrappers */
-.wx-workflow-editor-name,
-.wx-workflow-editor-description {
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    margin: 0;
-}
-
-.wx-workflow-editor-name {
-    font-weight: 600;
-    font-size: 1rem;
-    letter-spacing: -0.005em;
-}
-
-.wx-workflow-editor-description {
-    font-size: 12.5px;
-    color: var(--wx-we-text-2);
-    min-height: 1.2em;
-}
-
-    /* a description keeps the line breaks it was written with */
-    .wx-workflow-editor-description > span {
-        white-space: pre-wrap;
-        flex: 1 1 auto;
-        min-width: 0;
-    }
-
-.wx-workflow-editor-name input.wx-workflow-editor-name-input,
-.wx-workflow-editor-description textarea.wx-workflow-editor-description-input {
-    font: inherit;
-    color: inherit;
-    background: var(--wx-we-bg);
-    border-radius: var(--wx-border-radius);
-}
-
-.wx-workflow-editor-description textarea.wx-workflow-editor-description-input {
-    min-height: 2.4em;
-    resize: vertical;
-}
-
 /* The Split host fills the remaining vertical space. Both panes are capped by
    it (min-height: 0), so neither can push the editor taller than it is. */
 .wx-workflow-editor-split {
@@ -516,46 +452,109 @@
 }
 
 /* ───────── Persistence status ───────── */
+/* footer: the same bar the form editor closes with - publish, the hint, the status
+   badge and discard - so both designers report and publish in one place */
+.wx-workflow-editor-foot {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    border-top: 1px solid var(--wx-we-border);
+    background: var(--wx-tertiary-bg, var(--wx-body-bg));
+    font-size: 11.5px;
+    color: var(--wx-secondary-color, var(--wx-body-color));
+}
+
+.wx-workflow-editor-foot-hint {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .wx-workflow-editor-status {
     display: inline-flex;
     align-items: center;
-    gap: var(--wx-we-space-2);
     margin-left: auto;
-    padding: 0 var(--wx-we-space-2);
-    font-size: 0.8125rem;
+    padding: 1px 6px;
+    background: var(--wx-secondary-bg, var(--wx-tertiary-bg));
+    border-radius: 4px;
+    font-family: var(--wx-font-monospace);
+    font-size: 11px;
     white-space: nowrap;
-    color: var(--wx-we-text-muted, #6c757d);
 }
 
-.wx-workflow-editor-status--dirty {
-    color: var(--wx-we-text-muted, #6c757d);
-}
-
-.wx-workflow-editor-status--saving {
-    color: var(--wx-we-primary, #0d6efd);
-}
-
+/* quiet while it says nothing, legible the moment it does */
 .wx-workflow-editor-status--saved {
-    color: #198754;
+    color: var(--wx-success);
+}
+
+.wx-workflow-editor-status--dirty,
+.wx-workflow-editor-status--saving {
+    color: var(--wx-warning-text-emphasis, var(--wx-secondary-color));
 }
 
 .wx-workflow-editor-status--error {
-    color: #dc3545;
-    font-weight: 600;
+    color: var(--wx-danger-text-emphasis, var(--wx-danger));
 }
 
 .wx-workflow-editor-status__retry {
-    padding: 2px var(--wx-we-space-2);
+    padding: 1px 6px;
     border: 1px solid currentColor;
     border-radius: var(--wx-we-radius-sm);
     background: transparent;
-    color: inherit;
-    font: inherit;
+    color: var(--wx-danger-text-emphasis, var(--wx-danger));
+    font-size: 11px;
     cursor: pointer;
 }
 
 .wx-workflow-editor-status__retry:hover {
     background: rgba(220, 53, 69, 0.1);
+}
+
+/* publish: the one filled button of the toolbar, because it is the one decision the
+   designer asks for - the draft was saved while the user was working */
+.wx-workflow-editor-publish {
+    padding: 3px 12px;
+    border: 1px solid var(--wx-primary, #0d6efd);
+    border-radius: var(--wx-border-radius);
+    background: var(--wx-primary, #0d6efd);
+    color: var(--wx-primary-color, #fff);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.wx-workflow-editor-publish:hover:not(:disabled) {
+    filter: brightness(1.05);
+}
+
+.wx-workflow-editor-publish:disabled {
+    opacity: .55;
+    cursor: default;
+}
+
+/* discard sits behind the status it acts on, quiet until hovered, because it throws the
+   draft away */
+.wx-workflow-editor-discard {
+    padding: 1px 4px;
+    border: 0;
+    background: transparent;
+    color: var(--wx-secondary-color, var(--wx-body-color));
+    font-size: 11.5px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+}
+
+.wx-workflow-editor-discard:hover:not(:disabled) {
+    color: var(--wx-danger, #dc3545);
+}
+
+.wx-workflow-editor-discard:disabled {
+    opacity: .55;
+    cursor: default;
 }
 
 /* ───────── Sections (mirror prototype `.prop-section`) ───────── */

@@ -387,6 +387,12 @@ webexpress.webapp.Event = class {
     static FORM_EDITOR_STATE_EVENT = "webexpress.webapp.formeditor.state";
     // Event triggered when a structure save or publication fails validation.
     static FORM_EDITOR_VALIDATION_FAILED_EVENT = "webexpress.webapp.formeditor.validation.failed";
+    // Event triggered after the workflow was stored as the unpublished draft.
+    static WORKFLOW_EDITOR_DRAFT_SAVED_EVENT = "webexpress.webapp.workfloweditor.draft.saved";
+    // Event triggered after the unpublished draft of a workflow was dropped and the published workflow re-loaded.
+    static WORKFLOW_EDITOR_DRAFT_DISCARDED_EVENT = "webexpress.webapp.workfloweditor.draft.discarded";
+    // Event triggered after the workflow was published, which ends the draft.
+    static WORKFLOW_EDITOR_PUBLISHED_EVENT = "webexpress.webapp.workfloweditor.published";
     // Event triggered when a remote user joins a CollaborativeCtrl container.
     static COLLABORATIVE_USER_JOIN = "webexpress.webapp.collaborative.user.join";
     // Event triggered when a remote user leaves a CollaborativeCtrl container.

@@ -92,6 +92,37 @@ namespace WebExpress.WebApp.Test.WebControl
         }
 
         /// <summary>
+        /// A declared draft service is emitted as its own island beside the data service, which
+        /// is what turns the designer's autosave into a draft save; switched off by
+        /// <c>Draft</c>, nothing of it is emitted.
+        /// </summary>
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        public void DraftService_EmitsTheDraftIsland(bool draft, bool emitted)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
+            var context = UnitTestControlFixture.CreateRenderContextMock(application);
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlDataWorkflow()
+            {
+                ServiceFactory = _ => DataServiceDescriptor.Data("https://example.com/api/workflows"),
+                DraftServiceFactory = _ => DataServiceDescriptor.DraftData("https://example.com/api/workflows/draft"),
+                Draft = _ => draft
+            };
+
+            // act
+            var html = control.Render(context, visualTree).ToString();
+
+            // validation
+            Assert.Contains(@"name=""data""", html);
+            Assert.Equal(emitted, html.Contains(@"name=""draft"""));
+            Assert.Equal(emitted, html.Contains("https://example.com/api/workflows/draft"));
+        }
+
+        /// <summary>
         /// The fluent <c>Resource&lt;TResource&gt;()</c> binding sets the resource factory to the
         /// resource type name and preserves the concrete control type for chaining.
         /// </summary>

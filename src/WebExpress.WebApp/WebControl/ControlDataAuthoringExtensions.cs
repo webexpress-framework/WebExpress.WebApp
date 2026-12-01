@@ -252,6 +252,40 @@ namespace WebExpress.WebApp.WebControl
         }
 
         /// <summary>
+        /// Declares the draft service of the workflow editor, which stores the unpublished
+        /// workflow with PUT, answers whether one exists with GET and drops it with DELETE.
+        /// With it declared, the data service is reached only through publish, so the
+        /// running processes see a change only once it is published.
+        /// </summary>
+        /// <typeparam name="TEndpoint">The endpoint type that owns the route.</typeparam>
+        /// <param name="control">The workflow control.</param>
+        /// <param name="configure">An optional adjustment of the preset.</param>
+        /// <returns>The control for chaining.</returns>
+        public static ControlDataWorkflow DraftService<TEndpoint>(this ControlDataWorkflow control, Action<DataServiceDescriptor> configure = null)
+            where TEndpoint : IEndpoint
+        {
+            var endpoint = Endpoint<TEndpoint>();
+            var domains = Domains<TEndpoint>();
+
+            // the draft is declared apart from the ServiceFactories the presets add to,
+            // because assigning the single ServiceFactory replaces all of them
+            control.DraftServiceFactory = renderContext =>
+            {
+                var descriptor = DataServiceDescriptor.DraftData(endpoint(renderContext));
+
+                foreach (var domain in domains)
+                {
+                    descriptor.WithDomain(domain);
+                }
+
+                configure?.Invoke(descriptor);
+                return descriptor;
+            };
+
+            return control;
+        }
+
+        /// <summary>
         /// Declares the standard data service of the remote dropdown, which
         /// queries its items with GET.
         /// </summary>

@@ -119,12 +119,14 @@ namespace WebExpress.WebApp.WebRestApi
                 // editors on the same workflow would otherwise overwrite each
                 // other without either user noticing. A source that does not
                 // version its workflows leaves Version empty and is unaffected.
-                if (!string.IsNullOrEmpty(current.Version)
+                var version = RetrieveVersion(id, current, context, request);
+
+                if (!string.IsNullOrEmpty(version)
                     && !string.IsNullOrEmpty(workflow?.Version)
-                    && !string.Equals(current.Version, workflow.Version, StringComparison.Ordinal))
+                    && !string.Equals(version, workflow.Version, StringComparison.Ordinal))
                 {
                     return new ResponseConflict(new StatusMessage
-                        ($"The workflow '{id}' has been modified by someone else. Expected version '{workflow.Version}', found '{current.Version}'."));
+                        ($"The workflow '{id}' has been modified by someone else. Expected version '{workflow.Version}', found '{version}'."));
                 }
 
                 if (RetrieveStateCatalog(id, context, request) is { } catalog
@@ -212,6 +214,27 @@ namespace WebExpress.WebApp.WebRestApi
         /// </param>
         protected virtual void Update(string workflowId, RestApiWorkflowResult workflow, IQueryContext context, IRequest request)
         {
+        }
+
+        /// <summary>
+        /// Returns the version a save is checked against.
+        /// </summary>
+        /// <remarks>
+        /// By default it is the version of what <see cref="Retrieve(string, IQueryContext, IRequest)"/>
+        /// answers. An endpoint that answers the draft where one exists - so the designer opens
+        /// on the draft - overrides it with the version of the published workflow: a
+        /// publication is then refused when someone else published on top of the version the
+        /// draft was started from, and <see cref="Update(string, RestApiWorkflowResult, IQueryContext, IRequest)"/>
+        /// ends the draft once the publication went through.
+        /// </remarks>
+        /// <param name="workflowId">The id of the workflow.</param>
+        /// <param name="current">The workflow <see cref="Retrieve(string, IQueryContext, IRequest)"/> answered.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The version, or null or empty for a store that does not version.</returns>
+        protected virtual string RetrieveVersion(string workflowId, RestApiWorkflowResult current, IQueryContext context, IRequest request)
+        {
+            return current?.Version;
         }
 
         /// <summary>

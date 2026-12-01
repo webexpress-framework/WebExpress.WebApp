@@ -81,6 +81,15 @@ namespace WebExpress.WebApp.WebRestApi
         public IEnumerable<RestApiWorkflowForm> Forms { get; set; }
 
         /// <summary>
+        /// Gets or sets the revision of the draft a draft save was edited on top of. Only a
+        /// save to a <see cref="RestApiWorkflowDraft"/> carries it; draft saves do not move
+        /// <see cref="Version"/>, so two editors drafting the same workflow tell each other's
+        /// saves apart by this revision instead.
+        /// </summary>
+        [JsonPropertyName("draftRevision")]
+        public int DraftRevision { get; set; }
+
+        /// <summary>
         /// Converts the current instance into a response object.
         /// </summary>
         /// <returns>A Response object representing the result of the conversion.</returns>

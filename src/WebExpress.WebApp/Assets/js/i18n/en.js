@@ -114,8 +114,6 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     // form editor
     "formeditor.form.default.name": "New form",
     "formeditor.form.fallback.name": "Form",
-    "formeditor.form.name.placeholder": "Form name",
-    "formeditor.form.description.placeholder": "Add a form description…",
     "formeditor.tab.default.name": "Default",
     "formeditor.tab.new.name": "Tab {0}",
     "formeditor.tab.fallback.name": "Tab",
@@ -126,8 +124,6 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "formeditor.tab.remove.confirm": "Remove",
     "formeditor.tab.remove.error": "The tab could not be removed. Please try again.",
     "formeditor.tab.add": "+ Add tab",
-    "formeditor.preview.toggle.show": "Show preview",
-    "formeditor.preview.toggle.hide": "Hide preview",
     "formeditor.preview.title": "Live preview",
     "formeditor.preview.empty": "Empty tab - add fields from the structure pane.",
     "formeditor.preview.placeholder.enter": "Enter {0}",

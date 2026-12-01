@@ -90,45 +90,6 @@ async function settleSave() {
     }
 }
 
-test("the header shows name and description and saves an edit with the workflow", () => {
-    const { host, ctrl } = createEditor();
-    const calls = stubService(ctrl);
-    ctrl._applySlice({ data: { ...WORKFLOW, id: "wf1", name: "Approval", description: "Reviews a change", version: "3" } });
-
-    const head = host.querySelector(".wx-workflow-editor-head");
-    assert.ok(head, "the editor carries a header");
-    assert.match(head.querySelector(".wx-workflow-editor-name").textContent, /Approval/);
-    assert.match(head.querySelector(".wx-workflow-editor-description").textContent, /Reviews a change/);
-    assert.doesNotMatch(head.textContent, /v3/, "the header shows no version");
-
-    const [name] = ctrl._headerEdits;
-    name.onSave(null, "  Release  ");
-    ctrl._flushSave();
-
-    assert.equal(calls.length, 1, "an edited name is saved like any other change");
-    assert.equal(calls[0].payload.name, "Release", "surrounding blanks are no part of a name");
-    assert.equal(calls[0].payload.description, "Reviews a change", "the other field is kept");
-});
-
-test("a new background color moves no state on the canvas", () => {
-    const { ctrl } = createEditor();
-    ctrl.model = {
-        nodes: [...WORKFLOW.nodes, { id: "parked", label: "Parked" }],
-        edges: WORKFLOW.edges
-    };
-    ctrl._addNode();
-    // moving a placed state shifts the frame the states without a position were laid out in
-    const done = ctrl._nodes.find((n) => n.id === "done");
-    done.y += 300;
-    ctrl._syncModelPosition(done);
-    const before = ctrl._nodes.map((n) => `${n.id}:${n.x}:${n.y}`);
-
-    ctrl._mutateNode(ctrl._model.nodes.find((n) => n.id === "review"), { backgroundColor: "#00aa00" });
-
-    assert.deepEqual(ctrl._nodes.map((n) => `${n.id}:${n.x}:${n.y}`), before,
-        "a state without a stored position and a new state stay where they are shown");
-});
-
 test("overlapping saves coalesce edits and use each acknowledged version", async () => {
     const { ctrl } = createEditor();
     const { calls, replies } = deferSaves(ctrl);

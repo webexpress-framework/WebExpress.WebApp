@@ -254,7 +254,6 @@ form.wx-webapp-restwizard > .wx-wizard-page {
     overflow: hidden;
 }
 
-.wx-form-editor.wx-fill > .wx-form-editor-head,
 .wx-form-editor.wx-fill > .wx-form-editor-notices,
 .wx-form-editor.wx-fill > .wx-form-editor-foot {
     flex: 0 0 auto;
@@ -269,48 +268,6 @@ form.wx-webapp-restwizard > .wx-wizard-page {
    each scroll on their own, so a long form never moves the other side */
 .wx-form-editor.wx-fill .wx-form-editor-pane-body {
     overflow: auto;
-}
-
-/* header */
-.wx-form-editor-head {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.625rem 0.875rem;
-    border-bottom: 1px solid var(--wx-border-color);
-    background: var(--wx-tertiary-bg, var(--wx-body-bg));
-}
-
-.wx-form-editor-title {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.wx-form-editor-name {
-    font-weight: 600;
-    font-size: 1rem;
-    letter-spacing: -0.005em;
-}
-
-.wx-form-editor-version {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px 6px;
-    font-size: 11px;
-    font-family: var(--wx-font-monospace);
-    color: var(--wx-secondary-color, var(--wx-body-color));
-    background: var(--wx-secondary-bg, var(--wx-tertiary-bg));
-    border-radius: 4px;
-}
-
-.wx-form-editor-tools {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-left: auto;
 }
 
 /* layout switch */
@@ -345,29 +302,6 @@ form.wx-webapp-restwizard > .wx-wizard-page {
     background: var(--wx-fe-primary-soft);
     color: var(--wx-primary, #0d6efd);
 }
-
-.wx-form-editor-preview-toggle {
-    border: 1px solid var(--wx-border-color);
-    background: transparent;
-    color: var(--wx-secondary-color, var(--wx-body-color));
-    border-radius: var(--wx-border-radius);
-    padding: 3px 10px;
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-}
-
-    .wx-form-editor-preview-toggle:hover {
-        background: var(--wx-secondary-bg, var(--wx-tertiary-bg));
-        color: var(--wx-body-color);
-    }
-
-    .wx-form-editor-preview-toggle.active {
-        background: var(--wx-fe-primary-soft);
-        /* the emphasis variant of the hue reads on the soft surface in either theme */
-        color: var(--wx-primary-text-emphasis, #052c65);
-        border-color: var(--wx-fe-primary-border);
-    }
 
 /* publish: the one filled button in the chrome, because it is the one decision
    the editor asks for - the save happened while the user was working */
@@ -1377,62 +1311,6 @@ form.wx-webapp-restwizard > .wx-wizard-page {
         display: none;
     }
 
-/* title block: name + version row above the description */
-.wx-form-editor-title {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.25rem;
-}
-
-.wx-form-editor-title-main {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-width: 0;
-}
-
-/* SmartEditCtrl wrappers in the header */
-.wx-form-editor-name,
-.wx-form-editor-description {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    margin: 0;
-}
-
-.wx-form-editor-name {
-    font-weight: 600;
-    font-size: 1rem;
-    letter-spacing: -0.005em;
-}
-
-.wx-form-editor-description {
-    font-size: 12.5px;
-    color: var(--wx-secondary-color, var(--wx-body-color));
-    min-height: 1.2em;
-}
-
-.wx-form-editor-name input.wx-form-editor-name-input,
-.wx-form-editor-description textarea.wx-form-editor-description-input {
-    font: inherit;
-    color: inherit;
-    background: var(--wx-body-bg);
-    border-radius: var(--wx-border-radius);
-}
-
-.wx-form-editor-description textarea.wx-form-editor-description-input {
-    min-height: 2.4em;
-    resize: vertical;
-}
-
-/* preserve line breaks in the read-only header description */
-.wx-form-editor-description > span {
-    white-space: pre-wrap;
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
 /* Two-pane body now hosts a single child (split or structure pane). */
 .wx-form-editor-body {
     display: flex;
@@ -1456,23 +1334,26 @@ form.wx-webapp-restwizard > .wx-wizard-page {
     height: 100%;
 }
 
-.wx-form-editor-split.wx-split .wx-splitter
-{
-    background-color: inherit;
-}
-
 .wx-form-editor-split .wx-side-pane,
 .wx-form-editor-split .wx-main-pane {
     display: flex;
     min-height: 0;
 }
 
+/* the panes sit flush against the editor's frame and the footer, as the panes of the
+   workflow designer do; a card frame of their own would only double the frame lines,
+   so one line at the preview's edge is all that divides them */
 .wx-form-editor-split .wx-side-pane > .wx-form-editor-pane,
 .wx-form-editor-split .wx-main-pane > .wx-form-editor-pane {
     flex: 1 1 auto;
     min-width: 0;
-    margin-top: 0.5em;
-    margin-bottom: 0.5em;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+}
+
+.wx-form-editor-split .wx-main-pane > .wx-form-editor-pane {
+    border-left: 1px solid color-mix(in oklab, var(--wx-border-color) 80%, transparent);
 }
 
 /* drag handle (⠿) at the start of every tree row */

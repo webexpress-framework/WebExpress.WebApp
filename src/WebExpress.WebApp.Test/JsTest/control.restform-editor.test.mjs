@@ -321,7 +321,6 @@ test("publishing sends the structure to the form and ends the draft without dele
     assert.equal(editor.of("PUT", "/api/forms/f1").length, 1, "the publication is the PUT on the form");
     assert.equal(editor.of("DELETE", "/api/drafts/f1").length, 0, "ending the draft is the publish endpoint's job");
     assert.equal(editor.ctrl.getStructure().version, 4, "the published version is adopted");
-    assert.equal(editor.host.querySelector(".wx-form-editor-version").textContent, "v4", "and shown");
     assert.equal(editor.state().getAttribute("data-wx-state"), "idle");
     assert.ok(!editor.ctrl.draft, "there is no draft left");
     assert.equal(editor.publish().disabled, true, "so there is nothing to publish");
@@ -559,8 +558,6 @@ function tryEveryChange(ctrl) {
     ctrl.removeNode("n1");
     ctrl.renameNode("n1", "Renamed");
     ctrl.renameNode("t1", "Renamed tab");
-    ctrl._applyFormName("Renamed form");
-    ctrl._applyFormDescription("Renamed description");
     ctrl._applyTabName("t1", "Renamed tab");
     ctrl._dragId = "n1";
     ctrl._dropState = { id: "n2", pos: "after" };

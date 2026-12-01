@@ -147,7 +147,7 @@ test("the save status is state and shows the moment it changes", () => {
     ctrl._statusMessage = "500";
     ctrl._setSaveState("error", () => { });
 
-    assert.deepEqual({ ...ctrl.state.status, savedAt: null }, { state: "error", message: "500", savedAt: null, retry: true });
+    assert.deepEqual({ ...ctrl.state.status, savedAt: null }, { state: "error", message: "500", savedAt: null, retry: true, drafting: false, draft: false, busy: null, conflict: false });
     assert.ok(ctrl._statusEl.classList.contains("wx-workflow-editor-status--error"));
     assert.equal(ctrl._statusRetry.style.display, "", "the retry is offered at once");
 });
