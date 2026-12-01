@@ -100,6 +100,70 @@
     min-height: 12rem;
 }
 
+/* ───────── Header ───────── */
+/* Name and description of the workflow above the designer, laid out like the
+   header of the form editor. It keeps its own height; the split below takes the
+   rest of the editor. */
+.wx-workflow-editor-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    border-bottom: 1px solid var(--wx-we-border);
+    background: var(--wx-we-surface-2);
+}
+
+.wx-workflow-editor-title {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.25rem;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* SmartEditCtrl wrappers */
+.wx-workflow-editor-name,
+.wx-workflow-editor-description {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin: 0;
+}
+
+.wx-workflow-editor-name {
+    font-weight: 600;
+    font-size: 1rem;
+    letter-spacing: -0.005em;
+}
+
+.wx-workflow-editor-description {
+    font-size: 12.5px;
+    color: var(--wx-we-text-2);
+    min-height: 1.2em;
+}
+
+    /* a description keeps the line breaks it was written with */
+    .wx-workflow-editor-description > span {
+        white-space: pre-wrap;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+.wx-workflow-editor-name input.wx-workflow-editor-name-input,
+.wx-workflow-editor-description textarea.wx-workflow-editor-description-input {
+    font: inherit;
+    color: inherit;
+    background: var(--wx-we-bg);
+    border-radius: var(--wx-border-radius);
+}
+
+.wx-workflow-editor-description textarea.wx-workflow-editor-description-input {
+    min-height: 2.4em;
+    resize: vertical;
+}
+
 /* The Split host fills the remaining vertical space. Both panes are capped by
    it (min-height: 0), so neither can push the editor taller than it is. */
 .wx-workflow-editor-split {

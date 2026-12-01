@@ -109,6 +109,10 @@ second a URL rendered as a picture. A URL in `icon` renders nothing.
 
 The split host is structure the split control owns - it re-parents the two panes and puts its handle between them - so the editor builds it once and renders into the panes: the canvas pane is the render root of the graph editor, and the properties pane is patched from the same state after every render. The save status at the end of the toolbar, the action bar of the panel and the loading mark of the host follow the state. The properties view is built into a kept slot whenever the selection changes or a rule edit asks for a rebuild, so the field the user is typing in, and its focus, survive every render in between.
 
+## Header
+
+A header above the designer shows the `name` and the `description` of the workflow, both edited inline like the name and description of a form in the form editor: hovering shows the pen, a double click or the pen opens the field. An empty field shows its placeholder. An edited value is part of the definition the autosave writes, so it travels with the next `PUT` like any change on the canvas; a name is saved without surrounding blanks. The header lives outside the render root, so a render of the canvas never takes the field from under the user. It shows no version: the version is the concurrency token of the save, not something the user edits.
+
 ## Properties Panel
 
 Selecting a state or a transition renders its properties inline in the right pane; with

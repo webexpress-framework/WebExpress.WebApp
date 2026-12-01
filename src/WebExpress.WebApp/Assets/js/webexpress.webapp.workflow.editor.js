@@ -3,7 +3,9 @@
  *
  * Layout
  * ------
- * The host element is split horizontally with `webexpress.webui.SplitCtrl` into
+ * A header above the designer carries the name and the description of the
+ * workflow, edited inline like those of a form in the form editor.
+ * Below it the host element is split horizontally with `webexpress.webui.SplitCtrl` into
  * a designer canvas pane (left) and a properties panel pane (right). The
  * splitter handle lets the user drag the divider; double-clicking it
  * collapses / expands the properties pane. The split state persists across
@@ -72,6 +74,10 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
 
     // workflow header metadata kept for round-tripping
     _meta = { id: "", name: "", state: "", version: "", description: "" };
+
+    // header with the inline editors of name and description
+    _headHost = null;
+    _headerEdits = new Set();
 
     // split layout
     _splitHost = null;
@@ -206,6 +212,7 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
 
         const response = slice.data;
         this._meta = webexpress.webapp.workflowEditorModel.normalizeMeta(response);
+        this._renderHeader();
         this._catalog = webexpress.webapp.workflowEditorModel.normalizeCatalog(response);
         this.model = this._fromWireFormat(response);
         this._isLoading = false;
@@ -243,8 +250,95 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
         this._splitHost.appendChild(this._canvasPane);
         this._splitHost.appendChild(this._propsPane);
 
+        // the header sits outside the render root: its inline editors own their dom
+        // while the user types, which a reconciling render would take from under them
+        this._headHost = document.createElement("div");
+        this._headHost.className = "wx-workflow-editor-head";
+
+        host.appendChild(this._headHost);
         host.appendChild(this._splitHost);
         this._renderRoot = this._canvasPane;
+        this._renderHeader();
+    }
+
+    /**
+     * Renders the header: the name and the description of the workflow, each edited
+     * inline the way the form editor edits those of a form. Both are part of the
+     * definition the autosave writes, so a change takes the same path as an edit on
+     * the canvas.
+     */
+    _renderHeader() {
+        if (this._destroyed || !this._headHost) {
+            return;
+        }
+        this._releaseHeaderEdits();
+        this._headHost.textContent = "";
+
+        const title = document.createElement("div");
+        title.className = "wx-workflow-editor-title";
+        title.appendChild(this._renderHeaderEditor("name", "workflow.editor.name.placeholder"));
+        title.appendChild(this._renderHeaderEditor("description", "workflow.editor.description.placeholder"));
+        this._headHost.appendChild(title);
+    }
+
+    /**
+     * Renders the inline editor of one header field. The name is a single line, the
+     * description may span several.
+     * @param {"name"|"description"} key - The field of the workflow metadata.
+     * @param {string} placeholderKey - The translation key of the placeholder.
+     * @returns {HTMLElement} The wrapper the inline editor lives in.
+     */
+    _renderHeaderEditor(key, placeholderKey) {
+        const wrap = document.createElement("div");
+        wrap.className = "wx-workflow-editor-" + key;
+
+        const multiline = key === "description";
+        const input = document.createElement(multiline ? "textarea" : "input");
+        if (multiline) {
+            input.rows = 2;
+        } else {
+            input.type = "text";
+        }
+        input.className = "form-control form-control-sm wx-workflow-editor-" + key + "-input";
+        input.value = this._meta[key] || "";
+        input.placeholder = this._i18n("webexpress.webui:" + placeholderKey);
+        wrap.appendChild(input);
+
+        // created by hand rather than through its class name, which the controller
+        // would instantiate a second time once the wrapper enters the document
+        const edit = new webexpress.webui.SmartEditCtrl(wrap);
+        edit.onSave = (el, value) => {
+            if (!this._destroyed) {
+                this._applyMeta(key, value);
+            }
+        };
+        this._headerEdits.add(edit);
+        return wrap;
+    }
+
+    /**
+     * Applies a new name or description and queues the save.
+     * @param {"name"|"description"} key - The field of the workflow metadata.
+     * @param {string} value - The edited value.
+     */
+    _applyMeta(key, value) {
+        // a name is a single line, surrounding blanks are no part of it
+        const next = key === "name" ? String(value || "").trim() : String(value || "");
+        if (next === (this._meta[key] || "")) {
+            return;
+        }
+        this._meta[key] = next;
+        this._scheduleSave();
+    }
+
+    /**
+     * Tears down the inline editors of the header.
+     */
+    _releaseHeaderEdits() {
+        for (const edit of this._headerEdits) {
+            edit.destroy?.();
+        }
+        this._headerEdits.clear();
     }
 
     /**
@@ -540,6 +634,7 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
                 this._statusMessage = null;
                 const response = res.data;
                 this._meta = webexpress.webapp.workflowEditorModel.normalizeMeta(response);
+                this._renderHeader();
                 this._catalog = webexpress.webapp.workflowEditorModel.normalizeCatalog(response);
                 this.model = this._fromWireFormat(response);
                 this._isLoading = false;
@@ -1965,6 +2060,7 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
 
         // a load or save resolving after teardown must not touch the detached DOM
         this._destroyed = true;
+        this._releaseHeaderEdits();
         this._statePicker?.modal.hide();
         this._statePicker?.dialog.remove();
         this._statePicker = null;
