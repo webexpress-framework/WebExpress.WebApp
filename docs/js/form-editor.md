@@ -389,4 +389,4 @@ new ControlDataFormEditor("editor")
         }));
 ```
 
-These settings control the editor interface. The application still validates permitted changes when receiving the form definition.
+These settings control the editor interface only. To hold the lock on the server, answer the same kinds from `RetrieveNonRenamableNodeKinds` of the `RestApiFormEditor` endpoint, and of the `RestApiFormEditorDraft` endpoint together with `RetrievePublished` and `RetrieveCatalog`. A save is then refused with 400 when a node of a locked kind carries a label other than the one the catalog or the stored structure gives it. A node known to neither, such as a new group, is not checked.

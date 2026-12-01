@@ -327,4 +327,6 @@ new ControlDataWorkflow()
     }));
 ```
 
-Catalog mode lists unused states, keeps their IDs when inserting them, and displays their labels as read only. An empty catalog prevents adding states. An editor with neither option continues to support free-form states. Validate membership, authorization, and uniqueness on the server when saving a workflow.
+Catalog mode lists unused states, keeps their IDs when inserting them, and displays their labels as read only. An empty catalog prevents adding states. An editor with neither option continues to support free-form states.
+
+The options only shape the editor. To enforce the catalog on the server, override `RetrieveStateCatalog` of the `RestApiWorkflow` endpoint and answer the same states. A save is then refused with 400 when it brings a state that is neither in the catalog nor already part of the stored workflow, names a state twice, or labels a state other than the catalog or the stored workflow does. Authorization remains the endpoint's own concern.

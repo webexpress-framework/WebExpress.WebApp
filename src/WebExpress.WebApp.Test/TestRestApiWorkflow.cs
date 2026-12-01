@@ -48,6 +48,23 @@ namespace WebExpress.WebApp.Test
         }
 
         /// <inheritdoc/>
+        /// <summary>
+        /// Gets or sets the state catalog the saved states are checked against, null for free-form states.
+        /// </summary>
+        public IEnumerable<RestApiWorkflowState> Catalog { get; set; }
+
+        /// <summary>
+        /// Returns the configured state catalog.
+        /// </summary>
+        /// <param name="workflowId">The workflow id.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The catalog, or null.</returns>
+        protected override IEnumerable<RestApiWorkflowState> RetrieveStateCatalog(string workflowId, IQueryContext context, IRequest request)
+        {
+            return Catalog;
+        }
+
         protected override RestApiWorkflowResult Retrieve(string workflowId, IQueryContext context, IRequest request)
         {
             return _workflows.TryGetValue(workflowId, out var workflow) ? workflow : null;

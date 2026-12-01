@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using WebExpress.WebCore.WebAttribute;
@@ -130,6 +131,18 @@ namespace WebExpress.WebApp.WebRestApi
                     return Conflict(id, current);
                 }
 
+                var locked = new HashSet<string>(RetrieveNonRenamableNodeKinds(id, context, request) ?? [], StringComparer.Ordinal);
+                if (locked.Count > 0 && FindRenamedNode
+                (
+                    incoming,
+                    RetrieveItem(id, context, request),
+                    RetrieveCatalog(id, context, request),
+                    locked
+                ) is { } renamed)
+                {
+                    return new ResponseBadRequest(new StatusMessage($"The label of '{renamed}' may not be changed."));
+                }
+
                 var saved = UpdateItem(id, incoming, context, request);
 
                 var result = new RestApiFormEditorResult
@@ -233,6 +246,129 @@ namespace WebExpress.WebApp.WebRestApi
         protected virtual int? RetrieveVersion(string formId, IQueryContext context, IRequest request)
         {
             return RetrieveItem(formId, context, request)?.Version;
+        }
+
+        /// <summary>
+        /// Retrieves the kinds of nodes (<c>field</c>, <c>group</c>) whose label may not be changed.
+        /// </summary>
+        /// <remarks>
+        /// The editor's <c>nonRenamableNodeKinds</c> option only hides its rename actions; a
+        /// client may send any structure. An endpoint that locks labels answers the same kinds
+        /// here, and a save is then refused when a node of such a kind carries another label
+        /// than the catalog gives it - the label a field takes when it is inserted - or than
+        /// the stored structure. A node known to neither, such as a new group, is not checked.
+        /// The default locks nothing.
+        /// </remarks>
+        /// <param name="formId">The id of the form being saved. Never null or whitespace.</param>
+        /// <param name="context">The context in which the query is executed.</param>
+        /// <param name="request">The request that provides the operational context.</param>
+        /// <returns>The locked node kinds.</returns>
+        protected virtual IEnumerable<string> RetrieveNonRenamableNodeKinds(string formId, IQueryContext context, IRequest request)
+        {
+            return [];
+        }
+
+        /// <summary>
+        /// Finds a node of a locked kind whose label differs from the label it may carry.
+        /// </summary>
+        /// <remarks>
+        /// A label the catalog or the stored structure gives a node is accepted, so a field
+        /// renamed before its kind was locked keeps saving. The stored structure is what
+        /// <see cref="RetrieveItem"/> answers - possibly a draft, which the draft endpoint
+        /// checks against the published structure before it stores it.
+        /// </remarks>
+        /// <param name="incoming">The structure the client sent.</param>
+        /// <param name="stored">The stored structure, or null for a form not stored yet.</param>
+        /// <param name="catalog">The field catalog of the form.</param>
+        /// <param name="lockedKinds">The locked node kinds.</param>
+        /// <returns>The id of the first renamed node, or null when none was renamed.</returns>
+        internal static string FindRenamedNode
+        (
+            RestApiFormEditorItem incoming,
+            RestApiFormEditorItem stored,
+            IEnumerable<RestApiFormEditorFieldItem> catalog,
+            IReadOnlySet<string> lockedKinds
+        )
+        {
+            var labels = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+            void Permit(string id, string label)
+            {
+                if (!labels.TryGetValue(id, out var permitted))
+                {
+                    labels[id] = permitted = new HashSet<string>(StringComparer.Ordinal);
+                }
+
+                permitted.Add(label ?? string.Empty);
+            }
+
+            foreach (var (node, _, label) in Flatten(stored))
+            {
+                Permit(node.Id, label);
+            }
+
+            if (lockedKinds.Contains("field"))
+            {
+                foreach (var field in catalog ?? [])
+                {
+                    if (!string.IsNullOrEmpty(field?.Id))
+                    {
+                        Permit(field.Id, field.Label);
+                    }
+                }
+            }
+
+            foreach (var (node, kind, label) in Flatten(incoming))
+            {
+                if (lockedKinds.Contains(kind) && labels.TryGetValue(node.Id, out var permitted) && !permitted.Contains(label))
+                {
+                    return node.Id;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Returns every node of a structure with its kind and label, groups before their children.
+        /// </summary>
+        /// <param name="item">The structure.</param>
+        /// <returns>The nodes that carry an id.</returns>
+        private static IEnumerable<(RestApiFormEditorNodeItem Node, string Kind, string Label)> Flatten(RestApiFormEditorItem item)
+        {
+            var pending = new Stack<RestApiFormEditorNodeItem>();
+
+            foreach (var tab in (item?.Tabs ?? []).Reverse())
+            {
+                foreach (var node in (tab?.Children ?? []).Reverse())
+                {
+                    pending.Push(node);
+                }
+            }
+
+            while (pending.Count > 0)
+            {
+                var node = pending.Pop();
+
+                switch (node)
+                {
+                    case RestApiFormEditorFieldItem field when !string.IsNullOrEmpty(field.Id):
+                        yield return (field, "field", field.Label ?? string.Empty);
+                        break;
+                    case RestApiFormEditorGroupItem group:
+                        if (!string.IsNullOrEmpty(group.Id))
+                        {
+                            yield return (group, "group", group.Label ?? string.Empty);
+                        }
+
+                        foreach (var child in (group.Children ?? []).Reverse())
+                        {
+                            pending.Push(child);
+                        }
+
+                        break;
+                }
+            }
         }
 
         /// <summary>

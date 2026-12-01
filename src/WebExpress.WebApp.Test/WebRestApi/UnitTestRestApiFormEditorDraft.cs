@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using WebExpress.WebApp.Test.Fixture;
+using WebExpress.WebApp.WebRestApi;
 using WebExpress.WebCore.WebMessage;
 
 namespace WebExpress.WebApp.Test.WebRestApi
@@ -73,6 +74,41 @@ namespace WebExpress.WebApp.Test.WebRestApi
             using var doc = Read(result);
             Assert.False(doc.RootElement.GetProperty("draft").GetBoolean());
             Assert.Equal(0, doc.RootElement.GetProperty("revision").GetInt32());
+        }
+
+        /// <summary>
+        /// Verifies that a draft cannot carry a locked label past the check: the data endpoint
+        /// accepts the labels of the structure it stores, which may be the draft, so the draft
+        /// is checked against the published form and the catalog before it is stored.
+        /// </summary>
+        /// <param name="label">The label of the field in the draft.</param>
+        /// <param name="accepted">Whether the draft is expected to be stored.</param>
+        [Theory]
+        [InlineData("Headline", true)]
+        [InlineData("Title", true)]
+        [InlineData("Renamed", false)]
+        public void UpdateKeepsLockedLabels(string label, bool accepted)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestRestApiFormEditorDraft
+            {
+                LockedKinds = ["field"],
+                Catalog = [new RestApiFormEditorFieldItem { Id = "title", Label = "Title" }],
+                Published = new RestApiFormEditorItem
+                {
+                    FormId = "f1",
+                    Tabs = [new RestApiFormEditorTabItem { Id = "t1", Children = [new RestApiFormEditorFieldItem { Id = "title", Label = "Headline" }] }]
+                }
+            };
+            var body = $"{{\"formId\":\"f1\",\"version\":3,\"draftRevision\":0,\"tabs\":[{{\"id\":\"t1\",\"children\":[{{\"kind\":\"field\",\"id\":\"title\",\"label\":\"{label}\"}}]}}]}}";
+
+            // act
+            var result = api.Update(Request("PUT", "/draft?id=f1", body));
+
+            // validation
+            Assert.Equal(accepted ? 200 : 400, result.Status);
+            Assert.Equal(accepted, api.HasDraft("f1"));
         }
 
         /// <summary>

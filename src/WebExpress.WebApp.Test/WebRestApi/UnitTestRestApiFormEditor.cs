@@ -78,6 +78,52 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// Verifies that a locked label holds on the server: a field keeps the label the
+        /// catalog or the stored form gives it, while other kinds and unknown nodes stay free -
+        /// the editor's nonRenamableNodeKinds option only hides its rename actions.
+        /// </summary>
+        /// <param name="children">The children of the saved tab as JSON.</param>
+        /// <param name="accepted">Whether the save is expected to be applied.</param>
+        [Theory]
+        [InlineData("[{\"kind\":\"field\",\"id\":\"title\",\"label\":\"Title\"}]", true)]
+        [InlineData("[{\"kind\":\"field\",\"id\":\"title\",\"label\":\"Headline\"}]", true)]
+        [InlineData("[{\"kind\":\"field\",\"id\":\"title\",\"label\":\"Renamed\"}]", false)]
+        [InlineData("[{\"kind\":\"field\",\"id\":\"due\",\"label\":\"Due date\"}]", true)]
+        [InlineData("[{\"kind\":\"field\",\"id\":\"due\",\"label\":\"Deadline\"}]", false)]
+        [InlineData("[{\"kind\":\"group\",\"id\":\"g1\",\"label\":\"Renamed group\",\"layout\":\"vertical\",\"children\":[{\"kind\":\"field\",\"id\":\"title\",\"label\":\"Title\"}]}]", true)]
+        [InlineData("[{\"kind\":\"group\",\"id\":\"g1\",\"label\":\"Details\",\"layout\":\"vertical\",\"children\":[{\"kind\":\"field\",\"id\":\"title\",\"label\":\"Renamed\"}]}]", false)]
+        public void UpdateKeepsLockedLabels(string children, bool accepted)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestRestApiFormEditor
+            {
+                LockedKinds = ["field"],
+                Catalog = [new RestApiFormEditorFieldItem { Id = "title", Label = "Title" }, new RestApiFormEditorFieldItem { Id = "due", Label = "Due date" }]
+            };
+            api.Seed("f1", new RestApiFormEditorItem
+            {
+                FormId = "f1",
+                Version = 3,
+                Tabs =
+                [
+                    new RestApiFormEditorTabItem
+                    {
+                        Id = "t1",
+                        Children = [new RestApiFormEditorGroupItem { Id = "g1", Label = "Details", Children = [new RestApiFormEditorFieldItem { Id = "title", Label = "Headline" }] }]
+                    }
+                ]
+            });
+
+            // act
+            var result = api.Update(Request("PUT", "/form?id=f1", $"{{\"formId\":\"f1\",\"version\":3,\"tabs\":[{{\"id\":\"t1\",\"children\":{children}}}]}}"));
+
+            // validation
+            Assert.Equal(accepted ? 200 : 400, result.Status);
+            Assert.Equal(accepted ? 1 : 0, api.Updates.Count);
+        }
+
+        /// <summary>
         /// Verifies that a save presenting the stored version is applied and that the
         /// response carries the version the next save has to present.
         /// </summary>

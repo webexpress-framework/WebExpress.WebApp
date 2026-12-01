@@ -127,6 +127,12 @@ namespace WebExpress.WebApp.WebRestApi
                         ($"The workflow '{id}' has been modified by someone else. Expected version '{workflow.Version}', found '{current.Version}'."));
                 }
 
+                if (RetrieveStateCatalog(id, context, request) is { } catalog
+                    && FindStateOutsideCatalog(workflow?.States, RetrieveStates(id, context, request), catalog) is { } refused)
+                {
+                    return new ResponseBadRequest(new StatusMessage(refused));
+                }
+
                 Update(id, workflow, context, request);
 
                 // the caller needs the version its next save has to present, so
@@ -206,6 +212,93 @@ namespace WebExpress.WebApp.WebRestApi
         /// </param>
         protected virtual void Update(string workflowId, RestApiWorkflowResult workflow, IQueryContext context, IRequest request)
         {
+        }
+
+        /// <summary>
+        /// Retrieves the catalog the states of the workflow are picked from.
+        /// </summary>
+        /// <remarks>
+        /// The editor offers a catalog through its <c>stateCatalog</c> or <c>stateCatalogUri</c>
+        /// option, but that only shapes its surface: a client may send any definition. A
+        /// workflow whose states have to come from a catalog answers the same catalog here,
+        /// and a save is then refused when it brings a state that is neither in the catalog
+        /// nor already part of the workflow, names a state twice, or labels a state other
+        /// than the catalog or the stored workflow does. The default, null, keeps states
+        /// free-form.
+        /// </remarks>
+        /// <param name="workflowId">The unique identifier of the workflow being saved.</param>
+        /// <param name="context">The query context providing access to the underlying data store.</param>
+        /// <param name="request">The current API request.</param>
+        /// <returns>The catalog, or null when the states are free-form.</returns>
+        protected virtual IEnumerable<RestApiWorkflowState> RetrieveStateCatalog(string workflowId, IQueryContext context, IRequest request)
+        {
+            return null;
+        }
+
+        /// <summary>
+        /// Checks the states of a saved workflow against its catalog.
+        /// </summary>
+        /// <remarks>
+        /// A state stored before the catalog existed stays acceptable as long as its label is
+        /// left alone, so introducing a catalog does not make an existing workflow unsavable.
+        /// </remarks>
+        /// <param name="states">The states the client sent.</param>
+        /// <param name="stored">The states of the stored workflow.</param>
+        /// <param name="catalog">The catalog.</param>
+        /// <returns>The reason the save is refused, or null when every state is permitted.</returns>
+        internal static string FindStateOutsideCatalog(IEnumerable<RestApiWorkflowState> states, IEnumerable<RestApiWorkflowState> stored, IEnumerable<RestApiWorkflowState> catalog)
+        {
+            // a state keeps the label it is stored with, and one the catalog names - which the
+            // editor takes when it inserts the state - is accepted as well, so a catalog entry
+            // renamed after the state was placed neither strands the stored label nor the new one
+            var labels = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+
+            void Permit(string id, string label)
+            {
+                if (string.IsNullOrEmpty(id))
+                {
+                    return;
+                }
+
+                if (!labels.TryGetValue(id, out var permitted))
+                {
+                    labels[id] = permitted = new HashSet<string>(StringComparer.Ordinal);
+                }
+
+                permitted.Add(label ?? string.Empty);
+            }
+
+            foreach (var state in stored ?? [])
+            {
+                Permit(state?.Id, state?.Label);
+            }
+
+            foreach (var entry in catalog)
+            {
+                Permit(entry?.Id, string.IsNullOrEmpty(entry?.Label) ? entry?.Id : entry.Label);
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (var state in states ?? [])
+            {
+                if (string.IsNullOrEmpty(state?.Id) || !labels.TryGetValue(state.Id, out var permitted))
+                {
+                    return $"The state '{state?.Id}' is not part of the state catalog.";
+                }
+
+                if (!seen.Add(state.Id))
+                {
+                    return $"The state '{state.Id}' appears more than once.";
+                }
+
+                if (!permitted.Contains(state.Label ?? string.Empty))
+                {
+                    return $"The label of the state '{state.Id}' is defined by the state catalog.";
+                }
+            }
+
+            return null;
         }
 
         /// <summary>

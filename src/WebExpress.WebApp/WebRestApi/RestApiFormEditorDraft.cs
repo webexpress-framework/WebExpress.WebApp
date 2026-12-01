@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -126,6 +127,18 @@ namespace WebExpress.WebApp.WebRestApi
                     return Conflict(id, current);
                 }
 
+                var locked = new HashSet<string>(RetrieveNonRenamableNodeKinds(id, context, request) ?? [], StringComparer.Ordinal);
+                if (locked.Count > 0 && RestApiFormEditor<TIndexItem>.FindRenamedNode
+                (
+                    incoming,
+                    RetrievePublished(id, context, request),
+                    RetrieveCatalog(id, context, request),
+                    locked
+                ) is { } renamed)
+                {
+                    return new ResponseBadRequest(new StatusMessage($"The label of '{renamed}' may not be changed."));
+                }
+
                 var stored = StoreDraft(id, incoming, context, request);
                 if (stored is null)
                 {
@@ -215,6 +228,49 @@ namespace WebExpress.WebApp.WebRestApi
         /// <param name="context">The context in which the query is executed.</param>
         /// <param name="request">The request that provides the operational context.</param>
         protected abstract void DeleteDraft(string formId, IQueryContext context, IRequest request);
+
+        /// <summary>
+        /// Retrieves the kinds of nodes (<c>field</c>, <c>group</c>) whose label may not be changed.
+        /// </summary>
+        /// <remarks>
+        /// Answers the same kinds as the data endpoint. A draft is published through the data
+        /// endpoint, which accepts a label its stored structure carries; when that structure is
+        /// the draft, a label slipped into the draft would pass there, so the draft is checked
+        /// on its own against <see cref="RetrievePublished"/> and <see cref="RetrieveCatalog"/>.
+        /// The default locks nothing.
+        /// </remarks>
+        /// <param name="formId">The id of the form. Never null or whitespace.</param>
+        /// <param name="context">The context in which the query is executed.</param>
+        /// <param name="request">The request that provides the operational context.</param>
+        /// <returns>The locked node kinds.</returns>
+        protected virtual IEnumerable<string> RetrieveNonRenamableNodeKinds(string formId, IQueryContext context, IRequest request)
+        {
+            return [];
+        }
+
+        /// <summary>
+        /// Retrieves the published structure of the form, which the labels of a draft are checked against.
+        /// </summary>
+        /// <param name="formId">The id of the form. Never null or whitespace.</param>
+        /// <param name="context">The context in which the query is executed.</param>
+        /// <param name="request">The request that provides the operational context.</param>
+        /// <returns>The published structure, or <c>null</c> when the form is not published yet.</returns>
+        protected virtual RestApiFormEditorItem RetrievePublished(string formId, IQueryContext context, IRequest request)
+        {
+            return null;
+        }
+
+        /// <summary>
+        /// Retrieves the field catalog of the form, which gives a locked field its label.
+        /// </summary>
+        /// <param name="formId">The id of the form. Never null or whitespace.</param>
+        /// <param name="context">The context in which the query is executed.</param>
+        /// <param name="request">The request that provides the operational context.</param>
+        /// <returns>The catalog fields.</returns>
+        protected virtual IEnumerable<RestApiFormEditorFieldItem> RetrieveCatalog(string formId, IQueryContext context, IRequest request)
+        {
+            return [];
+        }
 
         /// <summary>
         /// Answers a draft save that was edited on top of another revision, naming

@@ -44,9 +44,31 @@ namespace WebExpress.WebApp.Test
         }
 
         /// <inheritdoc/>
+        /// <summary>
+        /// Gets or sets the field catalog of every form.
+        /// </summary>
+        public IEnumerable<RestApiFormEditorFieldItem> Catalog { get; set; } = [];
+
+        /// <summary>
+        /// Gets or sets the node kinds whose label may not be changed.
+        /// </summary>
+        public IEnumerable<string> LockedKinds { get; set; } = [];
+
         protected override IEnumerable<RestApiFormEditorFieldItem> RetrieveCatalog(string formId, IQueryContext context, IRequest request)
         {
-            return [];
+            return Catalog;
+        }
+
+        /// <summary>
+        /// Returns the configured locked node kinds.
+        /// </summary>
+        /// <param name="formId">The form id.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The locked node kinds.</returns>
+        protected override IEnumerable<string> RetrieveNonRenamableNodeKinds(string formId, IQueryContext context, IRequest request)
+        {
+            return LockedKinds;
         }
 
         /// <inheritdoc/>
