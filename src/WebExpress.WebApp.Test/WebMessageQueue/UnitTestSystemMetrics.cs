@@ -132,12 +132,31 @@ namespace WebExpress.WebApp.Test.WebMessageQueue
 
             manager.Release();
             await manager.WaitForSendsAsync(2);
+            // the count rises when the second send starts, but the tick only ends after it; a
+            // tick issued in between is rightly skipped, so the test waits for the end of the tick
+            await WaitUntilIdleAsync(dispatcher);
             onTick.Invoke(dispatcher, [null]);
             await manager.WaitForSendsAsync(4);
 
             // validation
             Assert.Equal(1, sendsWhileBlocked);
             Assert.Equal(4, manager.SendCount);
+        }
+
+        /// <summary>
+        /// Waits until the dispatcher has finished its current tick.
+        /// </summary>
+        /// <param name="dispatcher">The dispatcher.</param>
+        /// <returns>The task that completes once no tick is running, or after five seconds.</returns>
+        private static async Task WaitUntilIdleAsync(SystemMetricsDispatcher dispatcher)
+        {
+            var ticking = typeof(SystemMetricsDispatcher).GetField("_ticking", BindingFlags.NonPublic | BindingFlags.Instance);
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+
+            while ((int)ticking.GetValue(dispatcher) != 0 && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(10);
+            }
         }
 
         /// <summary>
