@@ -1,5 +1,5 @@
 /**
- * Headless contract test for the QuickFilterCtrl control (wx-webapp-quickfilter).
+ * Headless contract test for the QuickbarCtrl control (wx-webapp-quickbar).
  * The shared contract (controls.contract.mjs) verifies that the control
  * registers correctly and survives a construct / teardown lifecycle. The
  * focused test below covers the icon and badge visuals of the REST-loaded
@@ -12,14 +12,14 @@ import { appendServiceIsland } from "./harness.mjs";
 import { contract } from "./controls.contract.mjs";
 
 contract({
-    file: "webexpress.webapp.quickfilter.js",
-    selector: "wx-webapp-quickfilter",
-    ctrl: "QuickFilterCtrl"
+    file: "webexpress.webapp.quickbar.js",
+    selector: "wx-webapp-quickbar",
+    ctrl: "QuickbarCtrl"
 });
 
-test("wx-webapp-quickfilter renders REST-loaded filters with icon and badge", async () => {
+test("wx-webapp-quickbar renders REST-loaded filters with icon and badge", async () => {
     const rt = loadControl({
-        file: "webexpress.webapp.quickfilter.js",
+        file: "webexpress.webapp.quickbar.js",
         fetch: async () => ({
             ok: true,
             status: 200,
@@ -40,7 +40,7 @@ test("wx-webapp-quickfilter renders REST-loaded filters with icon and badge", as
     appendServiceIsland(rt.document, host, { name: "data", baseUri: "/api/filters", method: "GET" });
     rt.document.body.appendChild(host);
 
-    new rt.wxapp.QuickFilterCtrl(host);
+    new rt.wxapp.QuickbarCtrl(host);
 
     // let the fetch promise chain settle before inspecting the rendered chips
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -83,7 +83,7 @@ test("wx-webapp-quickfilter renders REST-loaded filters with icon and badge", as
 async function loadCustomQuickfilter(options = {}) {
     const calls = [];
     const rt = loadControl({
-        file: "webexpress.webapp.quickfilter.js",
+        file: "webexpress.webapp.quickbar.js",
         fetch: async (url, init) => {
             const method = (init && init.method) || "GET";
             calls.push({ url: String(url), method: method, body: init && init.body });
@@ -122,7 +122,7 @@ async function loadCustomQuickfilter(options = {}) {
 
     rt.document.body.appendChild(host);
 
-    const ctrl = new rt.wxapp.QuickFilterCtrl(host);
+    const ctrl = new rt.wxapp.QuickbarCtrl(host);
 
     await new Promise((resolve) => setTimeout(resolve, 0));
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -130,7 +130,7 @@ async function loadCustomQuickfilter(options = {}) {
     return { rt, host, ctrl, calls };
 }
 
-test("wx-webapp-quickfilter offers the options menu only on a user-defined filter", async () => {
+test("wx-webapp-quickbar offers the options menu only on a user-defined filter", async () => {
     const { host } = await loadCustomQuickfilter();
 
     const mine = host.querySelectorAll(".wx-quickfilter-btn-chip").find((c) => c.id === "mine");
@@ -159,7 +159,7 @@ test("wx-webapp-quickfilter offers the options menu only on a user-defined filte
     assert.equal(classics.querySelectorAll(".wx-quickfilter-menu-toggle").length, 0, "an application filter carries no menu");
 });
 
-test("wx-webapp-quickfilter removes a user-defined filter at once", async () => {
+test("wx-webapp-quickbar removes a user-defined filter at once", async () => {
     const { rt, host, ctrl, calls } = await loadCustomQuickfilter();
 
     assert.ok(rt.wx.FilterRegistry.getFilterConfig("mine"), "the filter is known before the removal");
@@ -178,7 +178,7 @@ test("wx-webapp-quickfilter removes a user-defined filter at once", async () => 
     assert.equal(rt.wx.FilterRegistry.getFilterConfig("mine"), null, "the definition is dropped from the registry");
 });
 
-test("wx-webapp-quickfilter shows a created filter at once and applies it", async () => {
+test("wx-webapp-quickbar shows a created filter at once and applies it", async () => {
     const { rt, host, ctrl, calls } = await loadCustomQuickfilter();
 
     ctrl._saveFilter({ id: null, name: "Fresh", icon: null, color: "#123456", criteria: "state:open" });
@@ -194,7 +194,7 @@ test("wx-webapp-quickfilter shows a created filter at once and applies it", asyn
     assert.ok(rt.wx.FilterRegistry.getActiveFilters().includes("fresh"), "the new filter is applied right away");
 });
 
-test("wx-webapp-quickfilter adopts a changed filter without a reload", async () => {
+test("wx-webapp-quickbar adopts a changed filter without a reload", async () => {
     const { rt, host, ctrl } = await loadCustomQuickfilter({
         write: { filters: [{ id: "mine", name: "Renamed", custom: true, criteria: "author:me" }] }
     });

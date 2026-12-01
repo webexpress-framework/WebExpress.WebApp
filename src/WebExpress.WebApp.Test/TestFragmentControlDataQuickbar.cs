@@ -10,12 +10,12 @@ namespace WebExpress.WebApp.Test
     /// </summary>
     [Section<SectionContentSecondary>()]
     [Scope<TestPageA>]
-    public sealed class TestFragmentControlDataQuickfilter : FragmentControlDataQuickfilter
+    public sealed class TestFragmentControlDataQuickbar : FragmentControlDataQuickbar
     {
         /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
-        public TestFragmentControlDataQuickfilter(IFragmentContext fragmentContext)
+        public TestFragmentControlDataQuickbar(IFragmentContext fragmentContext)
             : base(fragmentContext)
         {
         }

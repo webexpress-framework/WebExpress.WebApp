@@ -180,7 +180,7 @@ export function loadEngine(options = {}) {
     }
 
     // the WebUI view layer the Data base extends, which a page loads with the WebUI core
-    for (const file of ["webexpress.webui.renderer.js", "webexpress.webui.state.js"]) {
+    for (const file of ["webexpress.webui.renderer.js", "webexpress.webui.state.js", "webexpress.webui.arrange.js"]) {
         const full = path.join(webuiAssetsJs, file);
         vm.runInContext(fs.readFileSync(full, "utf8"), sandbox, { filename: full });
     }

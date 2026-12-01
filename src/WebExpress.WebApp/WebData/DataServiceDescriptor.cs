@@ -150,6 +150,8 @@ namespace WebExpress.WebApp.WebData
                 .MapQuery("pageSize", "l")
                 .MapQuery("orderBy", "o")
                 .MapQuery("orderDir", "d")
+                .MapQuery("groupBy", "g")
+                .MapQuery("hierarchy", "h")
                 .MapResponse("items", "items")
                 .MapResponse("total", "total");
         }
@@ -247,6 +249,8 @@ namespace WebExpress.WebApp.WebData
                 .MapQuery("pageSize", "l")
                 .MapQuery("orderBy", "o")
                 .MapQuery("orderDir", "d")
+                .MapQuery("groupBy", "g")
+                .MapQuery("hierarchy", "h")
                 .MapResponse("rows", "rows")
                 .MapResponse("total", "total");
         }

@@ -447,6 +447,8 @@ webexpress.webapp.RestService = class extends webexpress.webapp.Service {
             pageSize: "l",
             orderBy: "o",
             orderDir: "d",
+            groupBy: "g",
+            hierarchy: "h",
             id: "id"
         };
     }

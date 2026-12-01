@@ -9,7 +9,7 @@ namespace WebExpress.WebApp.WebFragment
     /// <summary>
     /// A quick-filter control made available as a fragment, so the framework can insert it into a WebApp page section.
     /// </summary>
-    public abstract class FragmentControlDataQuickfilter : ControlDataQuickfilter, IFragmentControl<ControlDataQuickfilter>
+    public abstract class FragmentControlDataQuickbar : ControlDataQuickbar, IFragmentControl<ControlDataQuickbar>
     {
         /// <summary>
         /// Gets the context of the fragment.
@@ -20,7 +20,7 @@ namespace WebExpress.WebApp.WebFragment
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="fragmentContext">The context of the fragment.</param>
-        public FragmentControlDataQuickfilter(IFragmentContext fragmentContext)
+        public FragmentControlDataQuickbar(IFragmentContext fragmentContext)
             : base(fragmentContext?.FragmentId?.ToString()?.Replace(".", "-"))
         {
             FragmentContext = fragmentContext;

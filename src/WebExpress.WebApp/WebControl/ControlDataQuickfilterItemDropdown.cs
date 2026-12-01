@@ -16,7 +16,7 @@ namespace WebExpress.WebApp.WebControl
     /// reflects server-side data such as the current set of labels, owners or
     /// states. Setting <see cref="Multiple"/> turns it into a multi-select.
     /// </summary>
-    public class ControlDataQuickfilterItemDropdown : IControlQuickfilterItem
+    public class ControlDataQuickfilterItemDropdown : IControlQuickbarItem
     {
         /// <summary>
         /// Gets the id of the control.

@@ -45,6 +45,16 @@ namespace WebExpress.WebApp.WebData
         /// Gets or sets the initial order direction.
         /// </summary>
         public string OrderDir { get; set; }
+
+        /// <summary>
+        /// Gets or sets the id of the initial grouping an endpoint offers, or null.
+        /// </summary>
+        public string GroupBy { get; set; }
+
+        /// <summary>
+        /// Gets or sets the id of the initial hierarchy an endpoint offers, or null.
+        /// </summary>
+        public string Hierarchy { get; set; }
     }
 
     /// <summary>

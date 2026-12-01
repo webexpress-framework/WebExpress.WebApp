@@ -774,7 +774,7 @@ namespace WebExpress.WebApp.WebControl
         /// <param name="control">The quickfilter control.</param>
         /// <param name="configure">An optional adjustment of the preset.</param>
         /// <returns>The control for chaining.</returns>
-        public static ControlDataQuickfilter DataService<TEndpoint>(this ControlDataQuickfilter control, Action<DataServiceDescriptor> configure = null)
+        public static ControlDataQuickbar DataService<TEndpoint>(this ControlDataQuickbar control, Action<DataServiceDescriptor> configure = null)
             where TEndpoint : IEndpoint
         {
             return AddPreset(control, DataServiceDescriptor.QueryData, Endpoint<TEndpoint>(), Domains<TEndpoint>(), configure);

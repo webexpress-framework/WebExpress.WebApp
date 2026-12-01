@@ -28,14 +28,14 @@ A source bind is declared **on the reader** — the data component that renders 
 | `data-wx-source-search`     | Selector of the search box, for example `#id_search`.
 | `data-wx-bind="paging"`     | The component is driven by a pager.
 | `data-wx-source-paging`     | Selector of the pager, for example `#id_pager`.
-| `data-wx-bind="filter"`     | The component is driven by the quickfilter registry.
+| `data-wx-bind="quickbar"`   | The component follows the quickbar of its scope: its filters, sort, grouping and hierarchy.
 
 Several binds are declared as one comma separated list, which is what `Binding` emits:
 
 ```html
 <div id="id_list"
      class="wx-webapp-list"
-     data-wx-bind="search,filter,paging"
+     data-wx-bind="search,quickbar,paging"
      data-wx-source-search="#id_search"
      data-wx-source-paging="#id_pager"></div>
 ```
@@ -46,11 +46,11 @@ Several binds are declared as one comma separated list, which is what `Binding` 
 
 `paging` subscribes to the pager's `CHANGE_PAGE_EVENT` and calls `page(index)`. Only the forward direction runs through the bind. The other one — the component telling the pager how many pages there are — stays inside the component, which learns the total only once a response has arrived, and pushes it into the pager through `updateState(page, total)` so that the update does not read as a user picking a page.
 
-`filter` is a marker. The quickfilter registry owns the active filters and writes them into the shared state itself, so nothing has to be wired; the bind exists so that declaring it is not reported as an unknown bind, and so that a quickfilter driven component can be told from one that is not.
+`quickbar` follows the bar of the reader's scope (`data-wx-quickbar-scope` on the reader or an ancestor). A change of the active filters calls `filter(ids)` with the ids joined by commas; a change of the sort, grouping or hierarchy calls `setSort(option)`, `setGroup(option)` or `setHierarchy(option)`, which re-query the server with `o`/`d`, `g` and `h`. A component bound to a ViewState resource is left alone: there the quickbar writes the selection into the shared state and the resource re-queries once for every control of it.
 
 ### Requirements on the reader
 
-A source bind expects the component to expose the matching method of the data dispatch surface — `search(pattern, searchType)` and `page(index)`. `ControlDataList`, `ControlDataTable` and `ControlDataTile` do. A component that does not is reported on the console rather than called, because the declaration is written on the server where nothing can check it.
+A source bind expects the component to expose the matching method of the data dispatch surface — `search(pattern, searchType)`, `page(index)` and, for the quickbar, `filter(pattern)` and the arrange setters. `ControlDataList`, `ControlDataTable` and `ControlDataTile` do. A component that does not is reported on the console rather than called, because the declaration is written on the server where nothing can check it.
 
 ### Resolution order
 
@@ -70,7 +70,7 @@ public ControlDataList List { get; } = new ControlDataList(ListId)
     ServiceFactory = _ => DataServiceDescriptor.QueryData(uri),
     Bind = _ => new Binding()
         .Add(new BindSearch() { Source = SearchFragment.ContentId })
-        .Add(new BindFilter())
+        .Add(new BindQuickbar())
         .Add(new BindPaging() { Source = PaginationFragment.ContentId })
 };
 ```

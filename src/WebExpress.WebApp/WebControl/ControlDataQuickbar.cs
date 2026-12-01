@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using WebExpress.WebApp.WebData;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebPage;
@@ -9,16 +10,18 @@ using WebExpress.WebUI.WebPage;
 namespace WebExpress.WebApp.WebControl
 {
     /// <summary>
-    /// Represents a control panel for API quickfilter interactions.
+    /// The quickbar of a REST-backed table or list. Its filter definitions come from a data
+    /// service, and inside a ViewState it writes the chosen filter, sort, grouping and hierarchy
+    /// into the shared state so the server shapes the result, instead of each control doing so.
     /// </summary>
-    public class ControlDataQuickfilter : ControlQuickfilter, IControlDataQuickfilter, IDataIsland, IViewStateModelBound
+    public class ControlDataQuickbar : ControlQuickbar, IControlDataQuickbar, IDataIsland, IViewStateModelBound
     {
         /// <summary>
         /// Gets or sets the resolver of the ViewState resource the quickfilter
         /// drives. When set through Resource&lt;TResource&gt;(), the quickfilter
         /// writes the active filter into the shared state and re-queries this
         /// resource; when null, the quickfilter is standalone and coordinates
-        /// through the change filter event and the BindFilter bind.
+        /// through the change filter event and the BindQuickbar bind.
         /// </summary>
         public Func<IRenderControlContext, string> ResourceFactory { get; set; }
 
@@ -76,7 +79,7 @@ namespace WebExpress.WebApp.WebControl
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="id">The control id.</param>
-        public ControlDataQuickfilter(string id = null)
+        public ControlDataQuickbar(string id = null)
             : base(id ?? RandomId.Create())
         {
         }
@@ -99,15 +102,17 @@ namespace WebExpress.WebApp.WebControl
         /// <param name="visualTree">The visual tree.</param>
         /// <param name="items">The quickfilter items to render.</param>
         /// <returns>An HTML node representing the rendered control.</returns>
-        public virtual IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree, IEnumerable<IControlQuickfilterItem> items)
+        public virtual IHtmlNode Render(IRenderControlContext renderContext, IVisualTreeControl visualTree, IEnumerable<IControlQuickbarItem> items)
         {
             var html = new HtmlElementTextContentDiv()
             {
                 Id = Id,
-                Class = Css.Concatenate("wx-webapp-quickfilter", GetClasses(renderContext)),
-                Style = GetStyles(renderContext)
+                Class = Css.Concatenate("wx-webapp-quickbar", GetClasses(renderContext)),
+                Style = GetStyles(renderContext),
+                Role = "group"
             }
-                .AddUserAttribute("data-wx-filter-scope", FilterScope?.Invoke(renderContext))
+                .AddUserAttribute("data-wx-quickbar-scope", Scope?.Invoke(renderContext))
+                .AddUserAttribute("aria-label", I18N.Translate(renderContext, "webexpress.webui:quickbar.label"))
                 .Add(items.Select(x => x.Render(renderContext, visualTree)))
                 // this control builds its own element instead of taking the base one, so the
                 // prototype the base emits has to be carried over by hand; without it the chips

@@ -2,6 +2,7 @@
 using System.Text.Json;
 using WebExpress.WebApp.Test.Fixture;
 using WebExpress.WebApp.Test.Model;
+using WebExpress.WebCore.WebParameter;
 
 namespace WebExpress.WebApp.Test.WebRestApi
 {
@@ -25,7 +26,43 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
-        /// Verifies that the Retrieve method returns the correct cell values for both joined 
+        /// Tests that a list orders its items by the property path the client names, and that a
+        /// path naming no property leaves the order alone instead of failing the response.
+        /// </summary>
+        [Theory]
+        [InlineData("Description", "asc", "a,b,c")]
+        [InlineData("description", "desc", "c,b,a")]
+        [InlineData("Key", "asc", "c,a,b")]
+        [InlineData("Nothing", "asc", "b,c,a")]
+        public void Retrieve_Sorted(string path, string direction, string expected)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var list = new TestRestApiList(
+            [
+                new TestIndexItem { Id = Guid.NewGuid(), Key = "3", Description = "b" },
+                new TestIndexItem { Id = Guid.NewGuid(), Key = "1", Description = "c" },
+                new TestIndexItem { Id = Guid.NewGuid(), Key = "2", Description = "a" }
+            ], "Title");
+            var request = UnitTestControlFixture.CreateRequestMock();
+            request.AddParameter(new Parameter("o", path, ParameterScope.Parameter));
+            request.AddParameter(new Parameter("d", direction, ParameterScope.Parameter));
+
+            // act
+            var result = list.Retrieve(request);
+
+            // validation
+            Assert.Equal(200, result.Status);
+
+            using var doc = JsonDocument.Parse((byte[])result.Content);
+            var texts = doc.RootElement.GetProperty("items").EnumerateArray()
+                .Select(x => x.GetProperty("text").GetString());
+
+            Assert.Equal(expected, string.Join(",", texts));
+        }
+
+        /// <summary>
+        /// Verifies that the Retrieve method returns the correct cell values for both joined
         /// and simple fields.
         /// </summary>
         [Fact]

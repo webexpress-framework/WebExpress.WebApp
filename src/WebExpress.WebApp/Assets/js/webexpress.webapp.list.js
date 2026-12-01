@@ -57,6 +57,8 @@ webexpress.webapp.ListCtrl = class extends webexpress.webui.ListCtrl {
             pageSize: 50,
             orderBy: null,
             orderDir: null,
+            groupBy: null,
+            hierarchy: null,
             total: 0,
             loading: false,
             error: null
@@ -169,6 +171,7 @@ webexpress.webapp.ListCtrl = class extends webexpress.webui.ListCtrl {
             listUl.classList.remove("placeholder-glow");
         }
 
+        this._serverGroups = Array.isArray(slice.data?.groups) && slice.data.groups.length ? slice.data.groups : null;
         const newItems = webexpress.webapp.listModel.mapItems({ items: slice.items || [] });
         this.setItems(newItems);
 
@@ -207,6 +210,111 @@ webexpress.webapp.ListCtrl = class extends webexpress.webui.ListCtrl {
 
     get _orderDir() { return this._store.getState().orderDir; }
     set _orderDir(value) { this._store.setState({ orderDir: value }); }
+
+    get _groupBy() { return this._store.getState().groupBy; }
+
+    get _hierarchy() { return this._store.getState().hierarchy; }
+
+    /**
+     * Orders the items on the server. A page holds only part of the result, so ordering it
+     * locally would order the page rather than the result. An option of a quickbar travels by
+     * its id, which the endpoint resolves to its own order; the sort button of the list sends
+     * the property path it sorts by.
+     * @param {{id: string, field: string, dir: string, adhoc: boolean}|null} spec - The order, or null.
+     */
+    setSort(spec) {
+        const orderBy = spec && spec.field ? (spec.adhoc || !spec.id ? spec.field : spec.id) : null;
+        const orderDir = orderBy ? (spec.dir === "desc" ? "desc" : "asc") : null;
+
+        this._sortDir = orderBy && spec.field === this._sortField ? orderDir : null;
+        this._updateSortIndicator();
+        this._query({ orderBy, orderDir });
+    }
+
+    /**
+     * Groups the items on the server, which knows every item and not only those of the page.
+     * @param {{id: string}|null} spec - The grouping option, or null.
+     */
+    setGroup(spec) {
+        this._query({ groupBy: spec && (spec.id || spec.field) || null });
+    }
+
+    /**
+     * Builds the hierarchy on the server, which can pull in the ancestors a filter hides.
+     * @param {{id: string}|null} spec - The hierarchy option, or null.
+     */
+    setHierarchy(spec) {
+        this._query({ hierarchy: spec && spec.id || null });
+    }
+
+    /**
+     * Writes a change of the query and loads the first page of the new result; a change
+     * that changes nothing loads nothing.
+     * @param {object} patch - The query fields to change.
+     */
+    _query(patch) {
+        const state = this._store.getState();
+
+        if (Object.keys(patch).every((key) => (state[key] ?? null) === patch[key])) {
+            return;
+        }
+
+        this._store.setState(Object.assign({ page: 0 }, patch));
+        this.update();
+    }
+
+    /**
+     * The items a REST list shows come arranged from the server; the page only draws the
+     * groups the server sent, and gives an item shown twice a place of its own.
+     * @returns {boolean} True when the server grouped the items or built a hierarchy.
+     */
+    _isArranged() {
+        // the base renders from its constructor, before this list has its store
+        return !!(this._serverGroups || this._store?.getState().hierarchy);
+    }
+
+    /**
+     * Builds the entries of the items the server arranged: the groups it listed, each led by
+     * its header, and the trees it nested.
+     * @returns {{entries: Array<Object>, tree: boolean}} The visible entries in display order.
+     */
+    _arrange() {
+        const mark = (node) => {
+            node.context = node.item.context === true;
+            node.children.forEach(mark);
+            return node;
+        };
+        const nodes = webexpress.webui.Arrange.nodes(this._items, (item) => item.children).map(mark);
+        const entries = [];
+        const visit = (items) => {
+            for (const item of items) {
+                entries.push(item);
+                if (item.children.length && item.expanded) {
+                    visit(item.children);
+                }
+            }
+        };
+
+        if (this._serverGroups) {
+            for (const group of this._serverGroups) {
+                const key = group.key ?? "";
+                const members = nodes.filter((node) => (node.item.group ?? "") === key);
+
+                if (!members.length) {
+                    continue;
+                }
+
+                entries.push({ header: { key, label: group.label ?? key, count: group.count ?? members.length } });
+                if (!this._collapsedGroups.has(key)) {
+                    visit(members.map((node) => this._standIn(node, null, "g:" + key + "|", 0)));
+                }
+            }
+        } else {
+            visit(nodes.map((node) => this._standIn(node, null, "", 0)));
+        }
+
+        return { entries, tree: nodes.some((node) => node.children.length > 0) };
+    }
 
     // in ViewState mode the total comes from the resource slice, not from a top
     // level state key, so several resources in one ViewState keep separate totals
@@ -260,6 +368,8 @@ webexpress.webapp.ListCtrl = class extends webexpress.webui.ListCtrl {
         if (listUl) {
             listUl.classList.remove("placeholder-glow");
         }
+
+        this._serverGroups = Array.isArray(response?.groups) && response.groups.length ? response.groups : null;
 
         // map response into list items and update the view
         const newItems = webexpress.webapp.listModel.mapItems(response);

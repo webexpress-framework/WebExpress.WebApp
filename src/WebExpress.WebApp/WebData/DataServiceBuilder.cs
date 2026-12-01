@@ -333,6 +333,20 @@ namespace WebExpress.WebApp.WebData
         public DataQueryMap OrderDir(string wire = "d") => Map("orderDir", wire);
 
         /// <summary>
+        /// Maps the grouping parameter, the id of a grouping the endpoint offers.
+        /// </summary>
+        /// <param name="wire">The wire name, default "g".</param>
+        /// <returns>The map for chaining.</returns>
+        public DataQueryMap GroupBy(string wire = "g") => Map("groupBy", wire);
+
+        /// <summary>
+        /// Maps the hierarchy parameter, the id of a hierarchy the endpoint offers.
+        /// </summary>
+        /// <param name="wire">The wire name, default "h".</param>
+        /// <returns>The map for chaining.</returns>
+        public DataQueryMap Hierarchy(string wire = "h") => Map("hierarchy", wire);
+
+        /// <summary>
         /// Maps the id parameter.
         /// </summary>
         /// <param name="wire">The wire name, default "id".</param>

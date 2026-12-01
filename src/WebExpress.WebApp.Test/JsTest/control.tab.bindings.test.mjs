@@ -4,7 +4,7 @@
  * The tab template item-binding vocabulary and the WebUI bind system share the
  * data-wx-bind attribute. A data control placed inside a tab template (for
  * example a DataTable, Tile or List wired to a shared search/filter/paging)
- * carries data-wx-bind="search,filter,paging" from the WebUI bind system, plus
+ * carries data-wx-bind="search,quickbar,paging" from the WebUI bind system, plus
  * its wx-service/wx-state islands as direct children. These tests pin that the
  * pane build only writes real item bindings and leaves a WebUI bind host - and
  * its islands - untouched, so the control still resolves its service and calls
@@ -38,7 +38,7 @@ test("a WebUI data-wx-bind host keeps its islands and wiring through the pane bu
     // system, carrying its wx-service island as a direct child
     const pane = rt.createElement("div");
     const table = rt.createElement("div");
-    table.setAttribute("data-wx-bind", "search,filter,paging");
+    table.setAttribute("data-wx-bind", "search,quickbar,paging");
     table.setAttribute("data-wx-source-search", "#search-host");
     const island = rt.createElement("wx-service");
     island.setAttribute("base-uri", "/api/table");
@@ -58,7 +58,7 @@ test("a WebUI data-wx-bind host keeps its islands and wiring through the pane bu
     );
     assert.equal(
         table.getAttribute("data-wx-bind"),
-        "search, filter, paging",
+        "search, quickbar, paging",
         "the WebUI bind keys are preserved so the controller still wires them"
     );
     assert.equal(

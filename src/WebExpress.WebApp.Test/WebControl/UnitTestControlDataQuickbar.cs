@@ -10,14 +10,14 @@ namespace WebExpress.WebApp.Test.WebControl
     /// <summary>
     /// Tests the api quickfilter control.
     /// </summary>
-    public class UnitTestControlDataQuickfilter
+    public class UnitTestControlDataQuickbar
     {
         /// <summary>
         /// Tests the id property of the api quickfilter control.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<div id=""*"" class=""wx-webapp-quickfilter""></div>")]
-        [InlineData("id", @"<div id=""id"" class=""wx-webapp-quickfilter""></div>")]
+        [InlineData(null, @"<div id=""*"" class=""wx-webapp-quickbar"" role=""group"" aria-label=""Filter""></div>")]
+        [InlineData("id", @"<div id=""id"" class=""wx-webapp-quickbar"" role=""group"" aria-label=""Filter""></div>")]
         public void Id(string id, string expected)
         {
             // arrange
@@ -25,7 +25,7 @@ namespace WebExpress.WebApp.Test.WebControl
             var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
             var context = UnitTestControlFixture.CreateRenderContextMock(application);
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlDataQuickfilter(id)
+            var control = new ControlDataQuickbar(id)
             {
             };
 
@@ -40,8 +40,8 @@ namespace WebExpress.WebApp.Test.WebControl
         /// Tests the service factory of the api quickfilter control.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<div id=""*"" class=""wx-webapp-quickfilter""></div>")]
-        [InlineData("https://example.com/api/data", @"<div id=""*"" class=""wx-webapp-quickfilter""><wx-service hidden name=""data"" kind=""rest"" base-uri=""https://example.com/api/data"" method=""GET""></wx-service></div>")]
+        [InlineData(null, @"<div id=""*"" class=""wx-webapp-quickbar"" role=""group"" aria-label=""Filter""></div>")]
+        [InlineData("https://example.com/api/data", @"<div id=""*"" class=""wx-webapp-quickbar"" role=""group"" aria-label=""Filter""><wx-service hidden name=""data"" kind=""rest"" base-uri=""https://example.com/api/data"" method=""GET""></wx-service></div>")]
         public void Service(string uriString, string expected)
         {
             // arrange
@@ -49,7 +49,7 @@ namespace WebExpress.WebApp.Test.WebControl
             var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
             var context = UnitTestControlFixture.CreateRenderContextMock(application);
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlDataQuickfilter()
+            var control = new ControlDataQuickbar()
             {
                 ServiceFactory = uriString is not null ? _ => DataServiceDescriptor.QueryData(uriString) : null
             };
@@ -73,7 +73,7 @@ namespace WebExpress.WebApp.Test.WebControl
             var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
             var context = UnitTestControlFixture.CreateRenderContextMock(application);
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlDataQuickfilter("bar");
+            var control = new ControlDataQuickbar("bar");
 
             // act
             control.Add(new ControlDataQuickfilterItemDropdown("games")
@@ -101,7 +101,7 @@ namespace WebExpress.WebApp.Test.WebControl
             var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
             var context = UnitTestControlFixture.CreateRenderContextMock(application);
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlDataQuickfilter("bar");
+            var control = new ControlDataQuickbar("bar");
 
             // act
             control.Add(new ControlDataQuickfilterItemDropdown("platform")
@@ -132,7 +132,7 @@ namespace WebExpress.WebApp.Test.WebControl
             var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
             var context = UnitTestControlFixture.CreateRenderContextMock(application);
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
-            var control = new ControlDataQuickfilter()
+            var control = new ControlDataQuickbar()
             {
                 ServiceFactory = _ => DataServiceDescriptor.QueryData("https://example.com/api/data"),
                 ResourceFactory = _ => "games",
@@ -143,7 +143,7 @@ namespace WebExpress.WebApp.Test.WebControl
             var html = control.Render(context, visualTree);
 
             // validation
-            AssertExtensions.EqualWithPlaceholders(@"<div id=""*"" class=""wx-webapp-quickfilter"" data-wx-resource=""games"" data-wx-model=""filter"" data-wx-model-query=""games""><wx-service hidden name=""data"" kind=""rest"" base-uri=""https://example.com/api/data"" method=""GET""></wx-service></div>", html);
+            AssertExtensions.EqualWithPlaceholders(@"<div id=""*"" class=""wx-webapp-quickbar"" role=""group"" aria-label=""Filter"" data-wx-resource=""games"" data-wx-model=""filter"" data-wx-model-query=""games""><wx-service hidden name=""data"" kind=""rest"" base-uri=""https://example.com/api/data"" method=""GET""></wx-service></div>", html);
         }
 
         /// <summary>
@@ -157,12 +157,42 @@ namespace WebExpress.WebApp.Test.WebControl
         {
             // arrange & act: Resource and Model mutate the same instance, so the
             // concrete control keeps carrying both factories
-            var control = new ControlDataQuickfilter("games");
+            var control = new ControlDataQuickbar("games");
             control.Resource<QuickfilterTestResource>().Model("filter");
 
             // validation
             Assert.Equal(DataTypeName.Of<QuickfilterTestResource>(), control.ResourceFactory(null));
             Assert.Equal("filter", control.ModelFactory(null));
+        }
+
+        /// <summary>
+        /// Tests that the REST arrange items name the endpoint they take their options from,
+        /// so the bar offers exactly what the endpoint of the records declares.
+        /// </summary>
+        [Fact]
+        public void ArrangeItemsNameTheirEndpoint()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
+            var context = UnitTestControlFixture.CreateRenderContextMock(application);
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var endpoint = new UriEndpoint("https://example.com/api/tasks");
+            var control = new ControlDataQuickbar("bar");
+
+            // act
+            control.Add
+            (
+                new ControlDataQuicksortItem("sort") { RestEndpoint = _ => endpoint },
+                new ControlDataQuickgroupItem("group") { RestEndpoint = _ => endpoint },
+                new ControlDataQuickhierarchyItem("tree") { RestEndpoint = _ => endpoint }
+            );
+            var html = control.Render(context, visualTree).ToString();
+
+            // validation
+            Assert.Contains(@"<div id=""sort"" class=""wx-quicksort"" data-rest-uri=""https://example.com/api/tasks""></div>", html);
+            Assert.Contains(@"<div id=""group"" class=""wx-quickgroup"" data-rest-uri=""https://example.com/api/tasks""></div>", html);
+            Assert.Contains(@"<div id=""tree"" class=""wx-quickhierarchy"" data-rest-uri=""https://example.com/api/tasks""></div>", html);
         }
 
         /// <summary>

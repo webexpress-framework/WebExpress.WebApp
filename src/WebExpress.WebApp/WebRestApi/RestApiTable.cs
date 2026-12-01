@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using WebExpress.WebApp.WebArrange;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -62,6 +63,11 @@ namespace WebExpress.WebApp.WebRestApi
 
             try
             {
+                if (RetrieveArrangements(request) is { } arrangements)
+                {
+                    return arrangements;
+                }
+
                 var columns = RetrieveColums(request);
 
                 if (!string.IsNullOrWhiteSpace(wql))
@@ -79,46 +85,46 @@ namespace WebExpress.WebApp.WebRestApi
                 // quickfilters
                 query = Filter(filters, query, request);
 
-                // sorting
-                if (!string.IsNullOrWhiteSpace(orderColumn))
-                {
-                    var sortProp = columns
-                        .FirstOrDefault(x => x.Id.Equals(orderColumn, StringComparison.InvariantCultureIgnoreCase));
-
-                    if (sortingDirection == "desc")
-                    {
-                        query = query.OrderByDesc
-                        (
-                            item =>
-                            sortProp.Name
-                        );
-                    }
-                    else
-                    {
-                        query = query.OrderByAsc
-                        (
-                            item =>
-                            sortProp.Name
-                        );
-                    }
-                }
+                // a quickbar names an order the endpoint declared; the header names a column by
+                // its id, and the property behind a column is the column's name
+                query = Sort(query, orderColumn, id => columns?
+                    .FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase))?.Name, sortingDirection == "desc");
 
                 using var context = CreateContext();
 
-                // the size of the whole result is asked for before paging narrows the query,
-                // because that is the only point at which it can still be counted
-                var total = RetrieveTotal(query, context, request);
+                var arranged = Arrange(request, query, context, pageNumber * pageSize, pageSize, out var fault);
 
-                // paging
-                query = query.WithPaging(pageNumber * pageSize, pageSize);
+                if (fault is not null)
+                {
+                    return fault;
+                }
 
-                var rows = RetrieveRows(query, context, columns, request) ?? [];
+                IEnumerable<RestApiTableRow> rows;
+                int total;
+
+                if (arranged is not null)
+                {
+                    rows = arranged.Page.Select(x => ToRow(x, columns, context, request)).Where(x => x is not null).ToList();
+                    total = arranged.Total;
+                }
+                else
+                {
+                    // the size of the whole result is asked for before paging narrows the query,
+                    // because that is the only point at which it can still be counted
+                    total = RetrieveTotal(query, context, request);
+
+                    // paging
+                    query = query.WithPaging(pageNumber * pageSize, pageSize);
+
+                    rows = RetrieveRows(query, context, columns, request) ?? [];
+                }
 
                 var result = new RestApiTableResult()
                 {
                     Title = I18N.Translate(request, Title),
                     Columns = columns,
                     Rows = rows,
+                    Groups = GroupsOf(arranged, request),
                     Pagination = new RestApiPaginationInfo()
                     {
                         PageNumber = pageNumber,
@@ -375,7 +381,60 @@ namespace WebExpress.WebApp.WebRestApi
         /// An enumerable collection of table rows that satisfy the query and
         /// context. The collection may be empty if no rows match the criteria.
         /// </returns>
-        protected abstract IEnumerable<RestApiTableRow> RetrieveRows(IQuery<TIndexItem> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request);
+        protected virtual IEnumerable<RestApiTableRow> RetrieveRows(IQuery<TIndexItem> query, IQueryContext context, IEnumerable<RestApiTableColumn> columns, IRequest request)
+        {
+            // an endpoint that describes its records once, through the source and the row of a
+            // record, needs no rows hook of its own
+            var source = RetrieveSource(context, request);
+
+            return source is null
+                ? []
+                : query.Apply(source).AsEnumerable().Select(x => CreateRow(x, columns, context, request)).Where(x => x is not null).ToList();
+        }
+
+        /// <summary>
+        /// Creates the row of one record. A grouping or hierarchy arranges records rather than
+        /// rows, so an endpoint that offers one describes here how a record becomes a row; the
+        /// framework adds the group, the context mark and the children. The cells follow the
+        /// order of the columns, as in <see cref="RetrieveRows"/>.
+        /// </summary>
+        /// <param name="item">The record.</param>
+        /// <param name="columns">The columns, in the order the response sends them.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The row, or null to leave the record out.</returns>
+        protected virtual RestApiTableRow CreateRow(TIndexItem item, IEnumerable<RestApiTableColumn> columns, IQueryContext context, IRequest request)
+        {
+            return null;
+        }
+
+        /// <summary>
+        /// Turns an arranged record into its row, with the rows below it.
+        /// </summary>
+        /// <param name="node">The arranged record.</param>
+        /// <param name="columns">The columns.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The row, or null when the endpoint creates none for the record.</returns>
+        private RestApiTableRow ToRow(ArrangeNode<TIndexItem> node, IEnumerable<RestApiTableColumn> columns, IQueryContext context, IRequest request)
+        {
+            var row = CreateRow(node.Item, columns, context, request);
+
+            if (row is null)
+            {
+                return null;
+            }
+
+            row.Group = node.Group;
+            row.Context = node.IsContext;
+
+            if (node.Children.Count > 0)
+            {
+                row.Children = node.Children.Select(x => ToRow(x, columns, context, request)).Where(x => x is not null).ToList();
+            }
+
+            return row;
+        }
 
         /// <summary>
         /// Returns how many rows the filtered result holds in total, before paging narrows it.

@@ -1,8 +1,10 @@
 /**
- * REST-enabled quick filter control.
- * Fetches available filters from a REST endpoint, registers them, sets up button configs, and renders the UI.
+ * The quickbar of REST-backed tables and lists. It fetches its filters from a REST endpoint
+ * and the options of its arrange items from the endpoint that serves the records; inside a
+ * ViewState it writes the filter, sort, grouping and hierarchy into the shared state, so the
+ * server shapes the result for every control of the resource.
  */
-webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCtrl {
+webexpress.webapp.QuickbarCtrl = class extends webexpress.webui.QuickbarCtrl {
 
     /**
      * Initializes the REST quick filter control instance.
@@ -220,11 +222,11 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
 
     /**
      * Wires the quickfilter to an enclosing ViewState when it was authored with
-     * Resource<T>().Model(path). Instead of the BindFilter control-to-control
+     * Resource<T>().Model(path). Instead of the BindQuickbar control-to-control
      * wire, the quickfilter writes the active filter set into the shared state
      * and re-queries the bound resource, so every control that renders it
      * re-renders. A quickfilter without a resource binding stays standalone and
-     * keeps coordinating through the change filter event and the BindFilter bind.
+     * keeps coordinating through the change filter event and the BindQuickbar bind.
      * @param {HTMLElement} element - the host element carrying the binding.
      */
     _attachViewState(element) {
@@ -250,6 +252,10 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
             if (this._registry.getActiveFilters().length > 0) {
                 this._writeFilterToViewState();
             }
+            const arrangement = this._arrange.getState();
+            if (arrangement.sort || arrangement.group || arrangement.hierarchy) {
+                this._writeArrangeToViewState();
+            }
         });
 
         this._listenDocument(webexpress.webui.Event.CHANGE_FILTER_EVENT, (event) => {
@@ -257,6 +263,36 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
                 this._writeFilterToViewState();
             }
         });
+
+        // the sort, grouping and hierarchy travel the same way: into the shared state, where
+        // the resource sends them as o, d, g and h and every control of it re-renders
+        this._listenDocument(webexpress.webui.Event.CHANGE_ARRANGE_EVENT, (event) => {
+            if (element.isConnected && (event.detail?.scope || "") === this._arrange.scope) {
+                this._writeArrangeToViewState();
+            }
+        });
+    }
+
+    /**
+     * Writes the arrangement of the scope into the bound ViewState and re-queries the
+     * resource from its first page. An option travels by its id, which the endpoint resolves
+     * to its own definition; a header sort by the column it names.
+     */
+    _writeArrangeToViewState() {
+        if (!this._viewState) {
+            return;
+        }
+
+        const { sort, group, hierarchy } = this._arrange.getState();
+        const patch = {
+            page: 0,
+            orderBy: sort ? (sort.adhoc ? sort.field : sort.id) : null,
+            orderDir: sort ? sort.dir : null,
+            groupBy: group ? group.id : null,
+            hierarchy: hierarchy ? hierarchy.id : null
+        };
+
+        this._viewState.dispatch("viewstate/query", { resource: this._viewStateResource, patch: patch });
     }
 
     /**
@@ -440,6 +476,19 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
     }
 
     /**
+     * Asks the endpoint of an arrange item which orders, groupings and hierarchies it offers.
+     * @param {string} uri - The endpoint.
+     * @returns {Promise<object|null>} The definitions { sorts, groupings, hierarchies }.
+     */
+    _fetchArrangeOptions(uri) {
+        const url = uri + (uri.indexOf("?") >= 0 ? "&" : "?") + "arrange=true";
+
+        return webexpress.webapp.ServiceRegistry.request(url)
+            .then((res) => (res && res.ok && res.data && typeof res.data === "object" ? res.data : null))
+            .catch(() => null);
+    }
+
+    /**
      * Loads the dropdown options of a REST quick-filter item through the service
      * layer, narrowing the result by the search query when one is given so huge
      * option sets are filtered on the server, and normalising the response into
@@ -478,4 +527,4 @@ webexpress.webapp.QuickFilterCtrl = class extends webexpress.webui.QuickFilterCt
 };
 
 // register the REST quick filter control as a component class
-webexpress.webui.Controller.registerClass("wx-webapp-quickfilter", webexpress.webapp.QuickFilterCtrl);
+webexpress.webui.Controller.registerClass("wx-webapp-quickbar", webexpress.webapp.QuickbarCtrl);

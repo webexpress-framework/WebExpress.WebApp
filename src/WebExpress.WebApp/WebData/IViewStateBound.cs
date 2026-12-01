@@ -69,7 +69,7 @@ namespace WebExpress.WebApp.WebData
     ///
     /// When the resource is left unset the surface is standalone and behaves
     /// exactly as before, owning its islands and coordinating through events and
-    /// the BindSearch/BindFilter binds. See WebExpress/docs/view-state-service.md.
+    /// the BindSearch/BindQuickbar binds. See WebExpress/docs/view-state-service.md.
     /// </summary>
     public interface IViewStateModelBound : IViewStateBound
     {
