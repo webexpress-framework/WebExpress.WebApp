@@ -369,9 +369,9 @@ webexpress.webapp.Event = class {
     static FORM_EDITOR_NODE_MOVED_EVENT = "webexpress.webapp.formeditor.node.moved";
     // Event triggered when a tab is added in the form editor.
     static FORM_EDITOR_TAB_ADDED_EVENT = "webexpress.webapp.formeditor.tab.added";
-    /** Fires after an editable form tab and its contents have been removed. */
+    // Event triggered when a tab and its contents are removed in the form editor.
     static FORM_EDITOR_TAB_REMOVED_EVENT = "webexpress.webapp.formeditor.tab.removed";
-    // event triggered when a tab is renamed in the form editor
+    // Event triggered when a tab is renamed in the form editor.
     static FORM_EDITOR_TAB_RENAMED_EVENT = "webexpress.webapp.formeditor.tab.renamed";
     // Event triggered when the form editor's layout (two-pane / tree-table / three-pane) changes.
     static FORM_EDITOR_LAYOUT_CHANGED_EVENT = "webexpress.webapp.formeditor.layout.changed";

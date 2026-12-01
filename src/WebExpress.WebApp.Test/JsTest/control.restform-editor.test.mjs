@@ -1265,6 +1265,38 @@ test("removing an inactive tab preserves selection and its close action is acces
     } finally { editor.ctrl.destroy(); }
 });
 
+test("the remove button asks before a tab with fields is lost, an empty tab goes at once", async () => {
+    const rt = runtime();
+    const editor = build(rt, { answers: { "GET /api/forms/f1": { data: wide() } } });
+    await settle();
+    try {
+        let asked = null;
+        editor.ctrl._confirm = {
+            confirmation: (header, message, action) => { asked = { header, message, action }; return true; },
+            show: () => {},
+            destroy: () => {}
+        };
+        const [full, empty] = editor.ctrl._structure.tabs;
+
+        editor.ctrl._renderTab(full, true).querySelector(".wx-form-editor-tab-remove").click();
+        assert.ok(asked, "a tab holding fields is not removed on a single click");
+        assert.equal(asked.header, "webexpress.webapp:formeditor.tab.remove.title");
+        assert.match(asked.message, /Details/);
+        assert.match(asked.message, /3 fields/);
+        assert.equal(editor.ctrl._structure.tabs.length, 2, "nothing is removed before the answer");
+        assert.equal(await asked.action(), true);
+        assert.deepEqual(editor.ctrl._structure.tabs.map(tab => tab.id), ["t2"]);
+
+        asked = null;
+        editor.ctrl.addTab();
+        const added = editor.ctrl._structure.tabs.find(tab => tab.id !== "t2");
+        editor.ctrl._renderTab(added, true).querySelector(".wx-form-editor-tab-remove").click();
+        assert.equal(asked, null, "an empty tab loses nothing and needs no answer");
+        assert.deepEqual(editor.ctrl._structure.tabs.map(tab => tab.id), ["t2"]);
+        assert.ok(empty);
+    } finally { editor.ctrl.destroy(); }
+});
+
 test("tab removal respects readonly mode and application ownership hooks", async () => {
     const rt = runtime();
     const locked = build(rt, { readonly: true, answers: { "GET /api/forms/f1": { data: wide() } } });

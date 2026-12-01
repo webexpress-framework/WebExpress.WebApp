@@ -348,6 +348,34 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
+     * Asks before a tab that holds content is removed: the removal is saved at once and the
+     * editor has no undo, so a stray click on the remove button would lose every field of the
+     * tab. An empty tab loses nothing and goes without asking.
+     * @param {object} tab - The tab to remove.
+     */
+    _confirmRemoveTab(tab) {
+        if (!Array.isArray(tab?.children) || tab.children.length === 0) {
+            this.removeTab(tab?.id);
+            return;
+        }
+
+        this._confirm = this._confirm || new webexpress.webui.ModalConfirm();
+        const accepted = this._confirm.confirmation(
+            "webexpress.webapp:formeditor.tab.remove.title",
+            this._t("formeditor.tab.remove.message", tab.name || this._t("formeditor.tab.fallback.name"), this._countFields(tab.children)),
+            () => this.removeTab(tab.id),
+            {
+                confirmLabel: this._t("formeditor.tab.remove.confirm"),
+                errorMessage: this._t("formeditor.tab.remove.error"),
+                fallbackFocus: () => this._element.querySelector(".wx-form-editor-tab.active")
+            }
+        );
+        if (accepted) {
+            this._confirm.show();
+        }
+    }
+
+    /**
      * Adds a node to the active tab. spec is { kind: 'field', name, type, required?, help? }
      * or { kind: 'group', layout, label }.
      * @param {object} spec - Node specification.
@@ -2182,11 +2210,10 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             remove.addEventListener("click", event => {
                 event.preventDefault();
                 event.stopPropagation();
-                this.removeTab(tab.id);
+                this._confirmRemoveTab(tab);
             });
             tabEl.appendChild(remove);
         }
-
 
         tabEl.addEventListener("click", (e) => {
             // ignore clicks routed through the inline rename form (input,
