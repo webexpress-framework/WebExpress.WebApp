@@ -80,3 +80,19 @@ test("model searches and maps the result through the shared request end to end",
     assert.equal(mapped[0].label, "One");
     assert.equal(mapped[0].value, "1");
 });
+
+test("map api items writes a heading wherever the group changes and escapes it", () => {
+    const { wxapp } = load();
+    const items = wxapp.inputSelectionModel.mapApiItems([
+        { id: "g1", text: "Admins", group: "Groups", icon: "wx-icon-users" },
+        { id: "g2", text: "Support", group: "Groups" },
+        { id: "p1", text: "Alice", group: "<People>", image: "/a.png" },
+        { id: "x", text: "Loose" }
+    ]);
+
+    assert.deepEqual(items.map((x) => x.type === "header" ? "[" + x.content + "]" : x.id),
+        ["[Groups]", "g1", "g2", "[&lt;People&gt;]", "p1", "x"]);
+    assert.equal(items[1].icon, "wx-icon-users");
+    assert.equal(items[4].image, "/a.png");
+    assert.deepEqual(wxapp.inputSelectionModel.mapApiItems([{ id: "a", text: "A" }]).map((x) => x.id), ["a"], "items without a group get no heading");
+});

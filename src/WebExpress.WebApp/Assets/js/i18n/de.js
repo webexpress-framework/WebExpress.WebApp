@@ -4,6 +4,9 @@
 webexpress.webui.I18N.register("de", "webexpress.webapp", {
 
     "dropdown.search.placeholder": "Suche...",
+    "dropdown.starred": "Gesternt",
+    "dropdown.star": "Sternen",
+    "dropdown.unstar": "Stern entfernen",
     "search.suggestion.empty": "Keine Treffer gefunden.",
 
     "statustask.none": "Unbekannt",

@@ -8,12 +8,12 @@ A [quickbar](../../WebExpress.WebUI/docs/js/quickbar.md) reshapes a table or lis
 
 ## Query parameters
 
-| Parameter | Meaning |
-|---|---|
-| `o`, `d` | The order: the id of an order the endpoint declared, else a column id (table) or a property path (list), and its direction `asc` or `desc`. An unknown value leaves the order alone. |
-| `g` | The id of a grouping the endpoint declared. |
-| `h` | The id of a hierarchy the endpoint declared. |
-| `arrange` | Present: the endpoint answers with what it offers instead of records - `{ sorts, groupings, hierarchies }`, each entry `{ id, label, icon }`. |
+|Parameter |Meaning
+|----------|-------------------------------------------------------------
+|`o`, `d`  |The order: the id of an order the endpoint declared, else a column id (table) or a property path (list), and its direction `asc` or `desc`. An unknown value leaves the order alone.
+|`g`       |The id of a grouping the endpoint declared.
+|`h`       |The id of a hierarchy the endpoint declared. 
+|`arrange` |Present: the endpoint answers with what it offers instead of records - `{ sorts, groupings, hierarchies }`, each entry `{ id, label, icon, custom, section }`. `custom` marks an arrangement the user defined (`IArrangeDefinition.Custom`), which the quickbar offers to edit through the `EditAction` of its item and opens its `ManageAction` on; `section` is the heading the chip's menu lists the entry under. 
 
 Unknown ids of `g` and `h` are ignored, so a stale bookmark shows the flat result rather than an error.
 
@@ -46,13 +46,13 @@ public sealed class TaskTable : RestApiTable<TaskItem>
 
 ## The model
 
-| Type | Purpose |
-|---|---|
-| `IArrangeSort<T>` | An order. It works on the query (`Apply(query, descending)`), so a database carries it out and it spans the whole result. `ArrangeSortByProperty<T>` orders by a property path; a missing intermediate object sorts as no value. |
-| `IArrangeGrouping<T>` | A grouping: `KeysOf(item)` yields the keys of the groups a record falls into - several keys put it into several groups - and `Describe(key)` labels, colors and places a group (`ArrangeGroup.Order`, then the label). `ArrangeGroupingBy<T>` groups by a selector. |
-| `IArrangeHierarchy<T>` | A hierarchy: `ParentsOf(item)` yields the ids of the records a record hangs below. `ArrangeHierarchyBy<T>` reads them from a selector, `ArrangeHierarchyByRelation<T>` from links of one `IRelationType` - a record hangs below the records that link to it, or below those it links to with `Inverse`. |
-| `ArrangeDefinitions<T>` | What an endpoint offers, filled in `ConfigureArrange`. |
-| `ArrangePipeline<T>` | Arranges the matches of a query: builds the forest, groups its roots and cuts out a page. |
+|Type                    |Purpose
+|------------------------|-----------------------------------------------------------------
+|`IArrangeSort<T>`       |An order. It works on the query (`Apply(query, descending)`), so a database carries it out and it spans the whole result. `ArrangeSortByProperty<T>` orders by a property path; a missing intermediate object sorts as no value.
+|`IArrangeGrouping<T>`   |A grouping: `KeysOf(item)` yields the keys of the groups a record falls into - several keys put it into several groups - and `Describe(key)` labels, colors and places a group (`ArrangeGroup.Order`, then the label). `ArrangeGroupingBy<T>` groups by a selector.
+|`IArrangeHierarchy<T>`  |A hierarchy: `ParentsOf(item)` yields the ids of the records a record hangs below. `ArrangeHierarchyBy<T>` reads them from a selector, `ArrangeHierarchyByRelation<T>` from links of one `IRelationType` - a record hangs below the records that link to it, or below those it links to with `Inverse`.
+|`ArrangeDefinitions<T>` |What an endpoint offers, filled in `ConfigureArrange`.
+|`ArrangePipeline<T>`    |Arranges the matches of a query: builds the forest, groups its roots and cuts out a page.
 
 An application extends the model by implementing the interfaces - a grouping into "overdue" and "due this week" from a due date, or a hierarchy that follows a reporting line kept in another system.
 

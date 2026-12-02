@@ -173,18 +173,37 @@ webexpress.webapp.ListCtrl = class extends webexpress.webui.ListCtrl {
 
         this._serverGroups = Array.isArray(slice.data?.groups) && slice.data.groups.length ? slice.data.groups : null;
         const newItems = webexpress.webapp.listModel.mapItems({ items: slice.items || [] });
-        this.setItems(newItems);
-
-        if (this._selectable) {
-            let selected = this._items.find((i) => i.id === this._selectedItem?.id) || null;
-            if (!selected && this._items.length > 0) {
-                selected = this._items[0];
-                this._handleSelectionChange(selected, null, true);
-                this._triggerPrimaryAction(selected);
-            }
-        }
+        this._applyLoadedItems(newItems);
 
         this._syncPagerAndInfo();
+    }
+
+    /**
+     * Shows the items of a load and keeps the selection across it. setItems() starts the
+     * selection afresh, so the selected id is read before: an item still listed under it stays
+     * selected - quietly, since nothing was chosen anew and its detail is already shown. Only a
+     * selectable list without a selection, on its first load or after its item went away,
+     * selects the first item and runs its primary action, so a paired panel fills.
+     * @param {Array<Object>} newItems The mapped items.
+     */
+    _applyLoadedItems(newItems) {
+        const selectedId = this._selectedItem?.id ?? null;
+
+        this.setItems(newItems);
+
+        if (!this._selectable) {
+            return;
+        }
+
+        const kept = selectedId !== null ? this._flatItems().find((i) => i.id === selectedId) : null;
+
+        if (kept) {
+            this._handleSelectionChange(kept, null, false);
+        } else if (this._items.length > 0) {
+            const first = this._items[0];
+            this._handleSelectionChange(first, null, true);
+            this._triggerPrimaryAction(first);
+        }
     }
 
     // state accessors backed by the store, so the single source of truth is the
@@ -373,16 +392,7 @@ webexpress.webapp.ListCtrl = class extends webexpress.webui.ListCtrl {
 
         // map response into list items and update the view
         const newItems = webexpress.webapp.listModel.mapItems(response);
-        this.setItems(newItems);
-
-        if (this._selectable) {
-            let selected = this._items.find((i) => i.id === this._selectedItem?.id) || null;
-            if (!selected && this._items.length > 0) {
-                selected = this._items[0];
-                this._handleSelectionChange(selected, null, true);
-                this._triggerPrimaryAction(selected);
-            }
-        }
+        this._applyLoadedItems(newItems);
 
         // update paging display
         this._syncPagerAndInfo();

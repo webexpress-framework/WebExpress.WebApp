@@ -60,6 +60,48 @@ webexpress.webapp.inputSelectionModel = {
     },
 
     /**
+     * Maps the raw API items to the internal input selection items and writes a heading
+     * wherever the group an item names changes.
+     * @param {Array<object>} apiItems - The raw items from the API, the entries of a group
+     *     one after another.
+     * @param {Function} [map] - Maps one raw item; defaults to mapApiItem.
+     * @returns {Array<object>} The input selection items with their headings.
+     */
+    mapApiItems(apiItems, map) {
+        const items = [];
+        let group = null;
+
+        for (const apiItem of apiItems || []) {
+            const next = apiItem && apiItem.group ? String(apiItem.group) : null;
+
+            // a heading opens every run of entries of one group; the selection drops a heading
+            // whose entries a filter took away
+            if (next && next !== group) {
+                items.push({ type: "header", content: this.escape(next) });
+            }
+
+            group = next;
+            items.push(map ? map(apiItem) : this.mapApiItem(apiItem));
+        }
+
+        return items;
+    },
+
+    /**
+     * Escapes a text for the markup a heading is rendered from.
+     * @param {string} text - The text.
+     * @returns {string} The escaped text.
+     */
+    escape(text) {
+        return String(text)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    },
+
+    /**
      * Maps a raw API item to the internal input selection item format, choosing
      * field aliases defensively and turning the data and aria objects into
      * prefixed attribute tuples.

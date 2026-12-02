@@ -54,6 +54,8 @@ namespace WebExpress.WebApp.Test.WebRestApi
             Assert.Equal("Status", root.GetProperty("groupings")[0].GetProperty("label").GetString());
             Assert.Equal("parent", root.GetProperty("hierarchies")[0].GetProperty("id").GetString());
             Assert.Equal("sitemap", root.GetProperty("hierarchies")[0].GetProperty("icon").GetString());
+            // an arrangement the endpoint ships is not the user's to edit
+            Assert.False(root.GetProperty("hierarchies")[0].GetProperty("custom").GetBoolean());
         }
 
         /// <summary>

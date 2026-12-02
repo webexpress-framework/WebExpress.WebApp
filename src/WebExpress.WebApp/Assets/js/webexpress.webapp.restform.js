@@ -584,7 +584,7 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
                 if (result.error && result.error.kind === "abort") {
                     return;
                 }
-                const failure = new Error(this._i18n("webexpress.webapp:error.load_failed", { status: result.status }));
+                const failure = new Error(this._applyParams(this._i18n("webexpress.webapp:error.load_failed", "Failed to load data: {status}"), { status: result.status }));
                 failure.result = result;
                 throw failure;
             }

@@ -145,6 +145,17 @@ main {
     display: none;
 }
 
+/* an item of a REST dropdown the user can star: the link and its star share a row. The star
+   shows on hover and focus; a starred item keeps it, in the warning colour, as in the quickbar */
+.wx-dropdown-row { display: flex; align-items: center; }
+.wx-dropdown-row > .dropdown-item { flex: 1 1 auto; min-width: 0; }
+.wx-dropdown-star { border: 0; background: transparent; color: inherit; opacity: 0; margin-right: 0.35rem; }
+.wx-dropdown-row:hover .wx-dropdown-star,
+.wx-dropdown-star:focus-visible { opacity: 0.65; }
+.wx-dropdown-star:hover { opacity: 1; }
+.wx-dropdown-star.active { opacity: 1; color: var(--bs-warning); }
+.wx-dropdown-star i { margin-right: 0; }
+
 .wx-appnavigation {
     font-size: clamp(0.8em, 1.3vw, 1em);
     display: flex;

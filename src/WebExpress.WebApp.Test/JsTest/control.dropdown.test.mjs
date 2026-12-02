@@ -44,3 +44,77 @@ test("wx-webapp-dropdown scrolls only the loaded items, never the search or the 
     assert.deepEqual(texts(region), ["Gamma"], "a new result replaces the previous one inside the region");
     assert.equal(texts(menu).filter((t) => t === "Manage").length, 1, "the static entry is neither lost nor doubled");
 });
+
+/**
+ * Builds a REST dropdown with a star address and the given loaded items.
+ * @param {Array<object>} items - The items as an endpoint answers them.
+ * @returns {{rt: object, host: object, ctrl: object}} The runtime, the host and the controller.
+ */
+function starredDropdown(items) {
+    const rt = loadControl({ file: "webexpress.webapp.dropdown.js" });
+    const host = rt.createElement("div");
+    host.classList.add("wx-webapp-dropdown");
+    host.dataset.starUri = "/api/star";
+    rt.document.body.appendChild(host);
+
+    const ctrl = new rt.wxapp.DropdownCtrl(host);
+    ctrl._allItems = items.map((x) => ctrl._mapApiItem(x));
+    ctrl._applyFilter("");
+    return { rt, host, ctrl };
+}
+
+/**
+ * Reads the scroll region as the sequence a user sees: headings in brackets, a rule as a dash.
+ * @param {object} host - The dropdown host.
+ * @returns {Array<string>} The outline.
+ */
+function outline(host) {
+    // the dom stub reads no child combinator, so the list is taken from the region itself
+    const region = host.querySelector(".wx-dropdown-scroll").querySelector("ul");
+    return Array.from(region.children)
+        .filter((li) => !li.classList.contains("wx-dynamic-anchor"))
+        .map((li) => li.classList.contains("dropdown-divider") ? "-"
+            : li.querySelector(".dropdown-header") ? "[" + li.textContent + "]"
+                : li.querySelector("a.dropdown-item").textContent);
+}
+
+test("wx-webapp-dropdown lists the starred items first and stars an item through its star address", async () => {
+    const { rt, host, ctrl } = starredDropdown([
+        { id: "a", text: "Alpha", starred: false },
+        { id: "b", text: "Beta", starred: true },
+        { id: "c", text: "Gamma" }
+    ]);
+
+    assert.deepEqual(outline(host), ["[Starred]", "Beta", "-", "Alpha", "Gamma"]);
+    assert.equal(host.querySelectorAll(".wx-dropdown-star").length, 2, "an item without a starred value carries no star");
+
+    const posted = [];
+    rt.wxapp.ServiceRegistry.request = async (url, init) => {
+        posted.push([url, init.method, JSON.parse(init.body)]);
+        return { ok: true, status: 200, data: {} };
+    };
+    const starOf = (id) => Array.from(host.querySelectorAll(".wx-dropdown-star")).find((x) => x.dataset.item === id);
+
+    assert.equal(await ctrl.toggleStar("a"), true);
+    assert.deepEqual(posted, [["/api/star", "POST", { id: "a", starred: true }]]);
+    assert.deepEqual(outline(host), ["[Starred]", "Alpha", "Beta", "-", "Gamma"]);
+    assert.equal(starOf("a").getAttribute("aria-pressed"), "true");
+
+    // a refusal puts the star back
+    rt.wxapp.ServiceRegistry.request = async () => ({ ok: false, status: 403, data: null });
+    assert.equal(await ctrl.toggleStar("b"), false);
+    assert.deepEqual(outline(host), ["[Starred]", "Alpha", "Beta", "-", "Gamma"]);
+});
+
+test("wx-webapp-dropdown without a star address shows no stars and keeps the order of the endpoint", () => {
+    const rt = loadControl({ file: "webexpress.webapp.dropdown.js" });
+    const host = rt.createElement("div");
+    host.classList.add("wx-webapp-dropdown");
+    rt.document.body.appendChild(host);
+    const ctrl = new rt.wxapp.DropdownCtrl(host);
+    ctrl._allItems = [{ id: "a", text: "Alpha", starred: false }, { id: "b", text: "Beta", starred: true }].map((x) => ctrl._mapApiItem(x));
+    ctrl._applyFilter("");
+
+    assert.deepEqual(outline(host), ["Alpha", "Beta"]);
+    assert.equal(host.querySelector(".wx-dropdown-star"), null);
+});

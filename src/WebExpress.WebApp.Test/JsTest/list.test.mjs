@@ -27,9 +27,14 @@ const LIST_BASE_STUB = `
             this._selectedItem = null;
         }
         render() { }
-        setItems(items) { this._items = Array.isArray(items) ? items : (items == null ? [] : [items]); }
-        _handleSelectionChange() { }
-        _triggerPrimaryAction() { }
+        // like the static list, a full update starts the selection afresh
+        setItems(items) { this._items = Array.isArray(items) ? items : (items == null ? [] : [items]); this._selectedItem = null; }
+        _flatItems() { return this._items; }
+        _handleSelectionChange(item, originalEvent, dispatch = true) {
+            this._selectedItem = item;
+            (this.selections = this.selections || []).push({ id: item?.id ?? null, dispatch });
+        }
+        _triggerPrimaryAction(item) { (this.actions = this.actions || []).push(item?.id ?? null); }
     };
 `;
 
@@ -197,4 +202,42 @@ test("standalone list shows the progress for every load, and a superseded load l
     answers[answers.length - 1]({ ok: true, status: 200, json: async () => ({ items: [], total: 0 }) });
     await settle();
     assert.equal(progress.style.visibility, "hidden", "until the newer query is answered");
+});
+
+test("a selectable list keeps its selection across a reload and selects the first item only without one", async () => {
+    const engine = load();
+    let items = [{ id: "a", text: "A" }, { id: "b", text: "B" }];
+    engine.setFetch(async () => ({ ok: true, status: 200, json: async () => ({ items, total: items.length }) }));
+
+    const listHost = engine.createElement("div");
+    appendServiceIsland(engine.document, listHost, {
+        name: "data", kind: "rest", baseUri: "/api/paths", method: "GET",
+        query: { page: "p", search: "q" }, response: { items: "items", total: "total" }
+    });
+    engine.document.body.appendChild(listHost);
+    const list = new engine.wxapp.ListCtrl(listHost);
+    list._selectable = true;
+    list._isVisible = () => true;
+
+    list.load();
+    await settle();
+    assert.deepEqual(list.actions, ["a"], "the first load selects the first item and runs its action");
+
+    // the user chose the second item
+    list._selectedItem = list._items[1];
+    list.selections = [];
+    list.actions = [];
+
+    list.load();
+    await settle();
+    assert.deepEqual(list.selections, [{ id: "b", dispatch: false }], "a reload keeps the chosen item, quietly");
+    assert.deepEqual(list.actions, [], "and runs no action, so the detail stays");
+
+    // the chosen item went away
+    items = [{ id: "a", text: "A" }];
+    list.selections = [];
+    list.load();
+    await settle();
+    assert.deepEqual(list.selections, [{ id: "a", dispatch: true }], "without the chosen item the first is selected");
+    assert.deepEqual(list.actions, ["a"]);
 });

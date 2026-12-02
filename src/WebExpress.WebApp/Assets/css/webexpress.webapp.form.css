@@ -14,10 +14,13 @@
     align-self: stretch;
 }
 
+/* the theme's recessed surface (the light value of --wx-light in the light theme), so the
+   prolog stays legible in the dark one */
 .wx-restform-prolog-container {
     margin-bottom: 1em;
     padding: 0.5em;
-    background: var(--wx-light);
+    background: var(--wx-tertiary-bg);
+    color: var(--wx-body-color);
     border-radius: 0.25em;
 }
 

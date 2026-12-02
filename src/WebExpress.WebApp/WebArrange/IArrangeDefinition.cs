@@ -21,5 +21,18 @@ namespace WebExpress.WebApp.WebArrange
         /// Returns the name of the icon of the icon set the quickbar shows, or null.
         /// </summary>
         string Icon { get; }
+
+        /// <summary>
+        /// Returns whether the user defined the arrangement, so the quickbar offers to change it
+        /// through the edit action of its item. The arrangements an application ships are not
+        /// the user's to change.
+        /// </summary>
+        bool Custom => false;
+
+        /// <summary>
+        /// Returns the section the quickbar lists the arrangement under, as an
+        /// internationalization key or plain text, or null for none.
+        /// </summary>
+        string Section => null;
     }
 }

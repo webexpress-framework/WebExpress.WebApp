@@ -144,7 +144,9 @@ namespace WebExpress.WebApp.WebArrange
             {
                 id = x.Id,
                 label = I18N.Translate(request, x.Label ?? x.Id),
-                icon = x.Icon
+                icon = x.Icon,
+                custom = x.Custom,
+                section = x.Section is null ? null : I18N.Translate(request, x.Section)
             };
 
             return new
