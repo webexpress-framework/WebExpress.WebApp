@@ -7,6 +7,7 @@ using WebExpress.WebCore;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
+using WebExpress.WebUI.WebFragment;
 using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 using WebExpress.WebUI.WebSection;
@@ -242,6 +243,7 @@ namespace WebExpress.WebApp.WebControl
                 .Add(templatePrimary.Select(x => x.Render(renderContext, visualTree)))
                 .Add(_templates.Select(x => x.Render(renderContext, visualTree)))
                 .Add(templateSecondary.Select(x => x.Render(renderContext, visualTree)))
+                .Add(RenderToolbar(renderContext, visualTree))
                 .Add(RenderEmptyState(renderContext, visualTree));
 
             html.EmitDataIslands(this, renderContext);
@@ -272,6 +274,56 @@ namespace WebExpress.WebApp.WebControl
                 TypeColor.Highlight => "var(--wx-highlight)",
                 var systemColor => $"var(--wx-{systemColor.ToClass()})"
             };
+        }
+
+        /// <summary>
+        /// Renders the toolbar beside the tabs from the fragments of the tab toolbar
+        /// sections, as the static tab control does. The client places it in the header
+        /// row, ahead of the slot tab-toolbar the controls of the panes fill in the browser
+        /// (<see cref="SlotTarget.TabToolbar"/>), so both land in the same place.
+        /// </summary>
+        /// <param name="renderContext">The context in which the control is rendered.</param>
+        /// <param name="visualTree">The visual tree.</param>
+        /// <returns>The toolbar, or nothing when no fragment contributes to it.</returns>
+        private IEnumerable<IHtmlNode> RenderToolbar(IRenderControlContext renderContext, IVisualTreeControl visualTree)
+        {
+            var fragmentManager = WebEx.ComponentHub.FragmentManager;
+            var applicationContext = renderContext?.PageContext?.ApplicationContext;
+
+            var toolbarPreferences = fragmentManager.GetFragments<IFragmentControlToolbarItem, SectionTabToolbarPreferences>
+            (
+                applicationContext,
+                [GetType()]
+            );
+            var toolbarPrimary = fragmentManager.GetFragments<IFragmentControlToolbarItem, SectionTabToolbarPrimary>
+            (
+                applicationContext,
+                [GetType()]
+            );
+            var toolbarSecondary = fragmentManager.GetFragments<IFragmentControlToolbarItem, SectionTabToolbarSecondary>
+            (
+                applicationContext,
+                [GetType()]
+            );
+
+            var items = toolbarPreferences
+                .Concat(toolbarPrimary)
+                .Concat(toolbarSecondary)
+                .OfType<IControlToolbarItem>()
+                .ToList();
+
+            if (items.Count == 0)
+            {
+                return [];
+            }
+
+            return
+            [
+                new HtmlElementTextContentDiv(items.Select(x => x.Render(renderContext, visualTree)))
+                {
+                    Class = "wx-tab-toolbar"
+                }
+            ];
         }
 
         /// <summary>
