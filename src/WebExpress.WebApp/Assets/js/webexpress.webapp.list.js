@@ -183,7 +183,9 @@ webexpress.webapp.ListCtrl = class extends webexpress.webui.ListCtrl {
      * selection afresh, so the selected id is read before: an item still listed under it stays
      * selected - quietly, since nothing was chosen anew and its detail is already shown. Only a
      * selectable list without a selection, on its first load or after its item went away,
-     * selects the first item and runs its primary action, so a paired panel fills.
+     * selects the first item and runs its primary action, so a paired panel fills. A load that
+     * leaves nothing to select drops a previous selection aloud, so a paired panel empties
+     * rather than keeping an item the list no longer shows.
      * @param {Array<Object>} newItems The mapped items.
      */
     _applyLoadedItems(newItems) {
@@ -203,6 +205,8 @@ webexpress.webapp.ListCtrl = class extends webexpress.webui.ListCtrl {
             const first = this._items[0];
             this._handleSelectionChange(first, null, true);
             this._triggerPrimaryAction(first);
+        } else if (selectedId !== null) {
+            this._handleSelectionChange(null, null, true);
         }
     }
 

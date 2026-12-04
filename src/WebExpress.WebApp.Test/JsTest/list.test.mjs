@@ -240,4 +240,19 @@ test("a selectable list keeps its selection across a reload and selects the firs
     await settle();
     assert.deepEqual(list.selections, [{ id: "a", dispatch: true }], "without the chosen item the first is selected");
     assert.deepEqual(list.actions, ["a"]);
+
+    // a filter left nothing: the selection is dropped aloud, so a paired detail empties
+    items = [];
+    list.selections = [];
+    list.actions = [];
+    list.load();
+    await settle();
+    assert.deepEqual(list.selections, [{ id: null, dispatch: true }], "an empty load announces that nothing is selected");
+    assert.deepEqual(list.actions, []);
+
+    // and an empty list without a selection stays silent
+    list.selections = [];
+    list.load();
+    await settle();
+    assert.deepEqual(list.selections, [], "nothing was selected, so nothing is announced");
 });
