@@ -725,28 +725,6 @@ namespace WebExpress.WebApp.WebRestApi
         }
 
         /// <summary>
-        /// Serializes the specified object as JSON and sets the response content 
-        /// accordingly.
-        /// </summary>
-        /// <param name="response">
-        /// The response whose content and Content-Type header will be updated.
-        /// </param>
-        /// <param name="data">
-        /// The object to serialize as JSON and write into the response. Cannot 
-        /// be null.
-        /// </param>
-        /// <returns>
-        /// The updated response containing the JSON‑serialized content and the 
-        /// Content-Type header
-        /// set to "application/json".
-        /// </returns>
-        private static Response Json(Response response, object data)
-        {
-            response.Content = JsonSerializer.SerializeToUtf8Bytes(data, _jsonOptions);
-            return response.AddHeaderContentType("application/json");
-        }
-
-        /// <summary>
         /// Deserializes the content of the specified request into an object of the 
         /// given type.
         /// </summary>
