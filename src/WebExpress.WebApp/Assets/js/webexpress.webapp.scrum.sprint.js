@@ -19,9 +19,24 @@
  *   "completedItems": 2,
  *   "burndown": {
  *     "ideal":  [47, 43.6, 40.2, ...],
- *     "actual": [47, 46, 44, 41, 39, 35, 31, 29]
+ *     "actual": [47, 46, 44, 41, 39, 35, 31, 29],
+ *     "points": [
+ *       { "day": 0,    "remaining": 47 },
+ *       { "day": 1.4,  "remaining": 42, "key": "DEV-12", "title": "Login", "at": "2026-04-30T09:12:00Z" },
+ *       { "day": 7.3,  "remaining": 29, "now": true }
+ *     ]
  *   }
  * }
+ *
+ * "actual" holds the remaining points per sprint day; the optional "points" are the measured
+ * moments - one per completed item, at the fraction of the sprint day it was completed in,
+ * the first being the start and a last one marked "now" the present. With points the actual
+ * line is drawn as steps through them and every completed item is a point of its own; without
+ * them the daily values are drawn.
+ *
+ * The card reads itself again, without a loading state, whenever a Kanban board or a backlog
+ * on the same page announces a stored change (webexpress.webui.Event.SAVED_EVENT): finishing
+ * an item on the board moves the progress and the burndown at once.
  *
  * It is ViewState-capable: when the host carries a data-wx-resource binding the
  * sprint is a slice of an enclosing ViewState, so the control subscribes
@@ -85,6 +100,59 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
             this._attachToViewState(element);
         } else if (this._restUri && !this._sprint) {
             this._load();
+        }
+
+        this._followSaves(element);
+    }
+
+    /**
+     * Reads the sprint again whenever a board or a backlog on the page announces a stored
+     * change. Bursts (a drop that also re-ranks) are gathered into one read, and the card
+     * keeps showing the previous figures until the new ones arrive.
+     * @param {HTMLElement} element - The host element.
+     * @returns {void}
+     */
+    _followSaves(element) {
+        const savedEvent = webexpress.webui.Event.SAVED_EVENT || "webexpress.webui.saved";
+        const handler = (e) => {
+            const source = e.target;
+
+            if (!source || source === element || source.nodeType !== 1 || element.contains(source)) {
+                return;
+            }
+
+            const ctrl = webexpress.webui.Controller.getInstanceByElement(source);
+            const Kanban = webexpress.webapp.KanbanCtrl;
+            const Backlog = webexpress.webapp.ScrumBacklogCtrl;
+
+            if (!((Kanban && ctrl instanceof Kanban) || (Backlog && ctrl instanceof Backlog))) {
+                return;
+            }
+
+            clearTimeout(this._savedTimer);
+            this._savedTimer = setTimeout(() => {
+                if (element.isConnected !== false) {
+                    this._refreshQuietly();
+                }
+            }, 250);
+        };
+
+        document.addEventListener(savedEvent, handler);
+        (element._wxCleanup = element._wxCleanup || []).push(() => {
+            document.removeEventListener(savedEvent, handler);
+            clearTimeout(this._savedTimer);
+        });
+    }
+
+    /**
+     * Reloads the sprint without showing the loading state over figures already shown.
+     * @returns {void}
+     */
+    _refreshQuietly() {
+        if (this._viewState && this._resource) {
+            this._viewState.reload(this._resource);
+        } else if (this._restUri) {
+            this._load(true);
         }
     }
 
@@ -187,10 +255,13 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
 
     /**
      * Loads the sprint payload from the REST API.
+     * @param {boolean} [quiet=false] - Keep showing the current sprint while loading.
      * @returns {void}
      */
-    _load() {
-        this._state = "loading";
+    _load(quiet = false) {
+        if (!quiet || !this._sprint) {
+            this._state = "loading";
+        }
         this._error = null;
         this._dispatch(webexpress.webui.Event.DATA_REQUESTED_EVENT, { uri: this._restUri });
 
@@ -279,6 +350,11 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
 
         const ideal = Array.isArray(s.burndown?.ideal) ? s.burndown.ideal : this._idealLine(committed, daysTotal);
         const actual = Array.isArray(s.burndown?.actual) ? s.burndown.actual : [];
+        const points = Array.isArray(s.burndown?.points) && s.burndown.points.length > 0
+            ? s.burndown.points
+                .map((p) => Object.assign({}, p, { day: num(p.day), remaining: num(p.remaining) }))
+                .sort((a, b) => a.day - b.day)
+            : null;
 
         return {
             raw: s,
@@ -297,7 +373,8 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
             capacityDelta: Math.abs(committed - capacity),
 
             ideal,
-            actual
+            actual,
+            points
         };
     }
 
@@ -458,7 +535,8 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
 
         // x is anchored to the ideal length so actual stays aligned
         const lengthForX = (v.ideal.length || v.actual.length);
-        const max = Math.max(v.committed, ...v.ideal, ...v.actual, 1);
+        const measured = v.points ? v.points.map((p) => p.remaining) : [];
+        const max = Math.max(v.committed, ...v.ideal, ...v.actual, ...measured, 1);
 
         const xs = (i) => (lengthForX > 1 ? (i / (lengthForX - 1)) * W : 0);
         const ys = (val) => H - (val / max) * H;
@@ -490,13 +568,47 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
             svg.appendChild(todayLine);
         }
 
+        const startDate = this._parseDate(v.start);
+
+        // measured points: the actual line steps down at every completed item
+        if (v.points) {
+            const lastDay = Math.max(lengthForX - 1, 0);
+            const xd = (day) => xs(Math.max(0, Math.min(day, lastDay)));
+
+            if (v.points.length > 1) {
+                svg.appendChild(this._svgPath(this._buildStepPath(v.points, xd, ys), "actual"));
+            }
+
+            for (const p of v.points) {
+                if (!p.key && !p.now) {
+                    continue;
+                }
+
+                const dot = this._svg("circle");
+                dot.setAttribute("cx", xd(p.day).toFixed(1));
+                dot.setAttribute("cy", ys(p.remaining).toFixed(1));
+                dot.setAttribute("r", p.now ? "2.5" : "1.8");
+                dot.setAttribute("class", p.now ? "marker" : "point");
+
+                const tip = this._svg("title");
+                tip.textContent = this._pointLabel(p, startDate);
+                dot.appendChild(tip);
+
+                svg.appendChild(dot);
+            }
+
+            sec.appendChild(svg);
+            sec.appendChild(this._buildCaption(this._trendLabel(v.ideal, v.actual.length ? v.actual : [v.points[v.points.length - 1].remaining], v.daysElapsed)));
+
+            return sec;
+        }
+
         // actual line
         if (v.actual.length > 1) {
             svg.appendChild(this._svgPath(this._buildPath(v.actual, xs, ys), "actual"));
         }
 
         // hover-able actual data points (above lines so they catch pointer events)
-        const startDate = this._parseDate(v.start);
         for (let i = 0; i < v.actual.length; i++) {
             const cx = xs(i);
             const cy = ys(v.actual[i]);
@@ -535,6 +647,56 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
         return values
             .map((v, i) => (i === 0 ? "M" : "L") + xs(i).toFixed(1) + " " + ys(v).toFixed(1))
             .join(" ");
+    }
+
+    /**
+     * Builds the "d" attribute of a step line through measured points: level until the
+     * moment of a point, then down (or up) to its value.
+     * @param {Array<{day:number, remaining:number}>} points - The points, in time order.
+     * @param {(day:number)=>number} xd - Maps a sprint day to x.
+     * @param {(v:number)=>number} ys - Maps a value to y.
+     * @returns {string}
+     */
+    _buildStepPath(points, xd, ys) {
+        let d = "M" + xd(points[0].day).toFixed(1) + " " + ys(points[0].remaining).toFixed(1);
+
+        for (let i = 1; i < points.length; i++) {
+            const x = xd(points[i].day).toFixed(1);
+            d += " L" + x + " " + ys(points[i - 1].remaining).toFixed(1)
+                + " L" + x + " " + ys(points[i].remaining).toFixed(1);
+        }
+
+        return d;
+    }
+
+    /**
+     * Returns the hover text of a measured point: the item completed and when, or today,
+     * and the points still open.
+     * @param {Object} p - The point.
+     * @param {Date|null} startDate - The start of the sprint.
+     * @returns {string}
+     */
+    _pointLabel(p, startDate) {
+        const at = this._parseDate(p.at);
+        let when = null;
+
+        if (at) {
+            try {
+                when = at.toLocaleString(webexpress.webui.I18N.language, { dateStyle: "short", timeStyle: "short" });
+            } catch (_) {
+                when = at.toISOString().replace("T", " ").substring(0, 16);
+            }
+        } else if (!p.now) {
+            when = this._dayLabel(startDate, Math.floor(p.day));
+        }
+
+        const head = p.now
+            ? this._i18n("webexpress.webapp:scrum.today", "Today")
+            : [p.key, p.title].filter((x) => x).join(" ");
+
+        return [head, when, this._formatPoints(p.remaining) + " pts"]
+            .filter((x) => x)
+            .join(" · ");
     }
 
     /**

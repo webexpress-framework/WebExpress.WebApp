@@ -544,8 +544,14 @@ webexpress.webapp.KanbanCtrl = class extends webexpress.webui.KanbanCtrl {
 
             if (!result.ok && result.error.kind !== "abort") {
                 this._reject(payload.action || "move", result);
-            } else if (result.ok && reload) {
-                this.update();
+            } else if (result.ok) {
+                // a stored change is announced, so a summary of the same items on the page
+                // (a sprint header, a team workload) can read itself again
+                this._dispatch(webexpress.webui.Event.SAVED_EVENT, { action: payload.action || "move", payload: payload });
+
+                if (reload) {
+                    this.update();
+                }
             }
         });
     }

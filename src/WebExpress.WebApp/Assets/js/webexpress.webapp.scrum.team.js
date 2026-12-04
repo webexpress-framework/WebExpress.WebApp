@@ -76,6 +76,47 @@ webexpress.webapp.ScrumTeamCtrl = class extends webexpress.webapp.Data {
         } else if (this._members.length === 0) {
             this._load();
         }
+
+        this._followSaves(element);
+    }
+
+    /**
+     * Reads the workload again whenever a board or a backlog on the page announces a stored
+     * change (webexpress.webui.Event.SAVED_EVENT), so the points done per member follow the
+     * cards; bursts are gathered into one read.
+     * @param {HTMLElement} element - The host element.
+     * @returns {void}
+     */
+    _followSaves(element) {
+        const savedEvent = webexpress.webui.Event.SAVED_EVENT || "webexpress.webui.saved";
+        const handler = (e) => {
+            const source = e.target;
+
+            if (!source || source.nodeType !== 1 || element.contains(source)) {
+                return;
+            }
+
+            const ctrl = webexpress.webui.Controller.getInstanceByElement(source);
+            const Kanban = webexpress.webapp.KanbanCtrl;
+            const Backlog = webexpress.webapp.ScrumBacklogCtrl;
+
+            if (!((Kanban && ctrl instanceof Kanban) || (Backlog && ctrl instanceof Backlog))) {
+                return;
+            }
+
+            clearTimeout(this._savedTimer);
+            this._savedTimer = setTimeout(() => {
+                if (element.isConnected !== false) {
+                    this.refresh();
+                }
+            }, 250);
+        };
+
+        document.addEventListener(savedEvent, handler);
+        (element._wxCleanup = element._wxCleanup || []).push(() => {
+            document.removeEventListener(savedEvent, handler);
+            clearTimeout(this._savedTimer);
+        });
     }
 
     /**

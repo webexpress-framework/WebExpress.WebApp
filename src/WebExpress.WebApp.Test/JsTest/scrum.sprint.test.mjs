@@ -111,3 +111,72 @@ test("scrum sprint in a ViewState renders the central resource slice the ViewSta
     assert.ok(ctrl.sprint, "the card renders the slice");
     assert.equal(ctrl.sprint.name, "Sprint 24");
 });
+
+test("scrum sprint draws a point per completed item from the measured points", () => {
+    const { wxapp, createElement, setFetch, document } = load();
+    setFetch(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+
+    const element = createElement("div");
+    appendStateIsland(document, element, {
+        sprint: {
+            name: "Sprint 24", committedPoints: 10, completedPoints: 8, capacity: 20, daysTotal: 4, daysElapsed: 3,
+            burndown: {
+                ideal: [10, 7.5, 5, 2.5, 0],
+                actual: [10, 10, 5, 2],
+                points: [
+                    { day: 0, remaining: 10 },
+                    { day: 2.5, remaining: 2, key: "DEV-2", title: "Second" },
+                    { day: 1.25, remaining: 5, key: "DEV-1", title: "First" },
+                    { day: 3.5, remaining: 2, now: true }
+                ]
+            }
+        }
+    });
+
+    const ctrl = new wxapp.ScrumSprintCtrl(element);
+    const view = ctrl._buildView(ctrl.sprint);
+
+    assert.deepEqual(view.points.map((p) => p.day), [0, 1.25, 2.5, 3.5], "the points are put in time order");
+
+    const svg = ctrl._renderBurndown(view).childNodes.find((n) => n.tagName && n.tagName.toLowerCase() === "svg");
+    const dots = svg.childNodes.filter((n) => n.tagName && n.tagName.toLowerCase() === "circle");
+    assert.equal(dots.length, 3, "one dot per completed item and one for today");
+    assert.equal(dots[0].childNodes[0].textContent.startsWith("DEV-1 First"), true);
+
+    const step = ctrl._buildStepPath(view.points, (d) => d * 10, (v) => v);
+    assert.equal(step, "M0.0 10.0 L12.5 10.0 L12.5 5.0 L25.0 5.0 L25.0 2.0 L35.0 2.0 L35.0 2.0");
+});
+
+test("scrum sprint reads itself again, quietly, after a board stored a change", async () => {
+    const { wx, wxapp, createElement, setFetch, document } = load();
+    let fetchCount = 0;
+    setFetch(async () => {
+        fetchCount++;
+        return { ok: true, status: 200, headers: { get: () => "application/json" }, json: async () => ({ name: "Sprint 9", completedPoints: fetchCount }) };
+    });
+
+    const board = createElement("div");
+    wxapp.KanbanCtrl = class { };
+    const boardCtrl = new wxapp.KanbanCtrl();
+    wx.Controller.getInstanceByElement = (el) => (el === board ? boardCtrl : null);
+
+    const element = createElement("div");
+    appendServiceIsland(document, element, { name: "data", kind: "rest", baseUri: "/api/sprint", method: "GET" });
+    document.body.appendChild(board);
+    document.body.appendChild(element);
+    const ctrl = new wxapp.ScrumSprintCtrl(element);
+    await settle();
+    assert.equal(fetchCount, 1);
+
+    // a stored change of something else is no reason to read again
+    document.dispatchEvent({ type: "webexpress.webui.saved", target: createElement("div") });
+    // two saves of the board in a row are read once
+    document.dispatchEvent({ type: "webexpress.webui.saved", target: board });
+    document.dispatchEvent({ type: "webexpress.webui.saved", target: board });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await settle();
+
+    assert.equal(fetchCount, 2);
+    assert.equal(ctrl.sprint.completedPoints, 2);
+    assert.notEqual(ctrl._state, "loading");
+});
