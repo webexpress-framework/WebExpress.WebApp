@@ -6,12 +6,12 @@ The `DashboardCtrl` (`wx-webapp-dashboard`) arranges widgets into independent ve
 
 ```
 ┌───────────────────────────────────────────────── ⋮ (board menu) ┐
-│  ● Locations        │  ● Inventory      │  ● Crew           ⋮    │
-│  ┌───────────── ⋮ ┐  │  ┌──────────── ⋮ ┐ │  ┌──────────── ⋮ ┐    │
+│  ● Locations        │  ● Inventory      │  ● Crew           ⋮   │
+│  ┌───────────── ⋮ ┐  │  ┌──────────── ⋮ ┐ │  ┌──────────── ⋮ ┐   │
 │  │⠿ Scumm Bar    │  │  │⠿ Inventory   │ │  │⠿ Velocity     │    │
 │  │ …content…     │  │  │ …content…    │ │  │ …chart…       │    │
 │  └───────────────┘  │  └──────────────┘ │  └───────────────┘    │
-└──────────────────────────────────────────────────────────────────┘
+└─────────────────────────────────────────────────────────────────┘
    ● = column color   ⠿ = move handle   ⋮ = "…" menu (hover)
 ```
 
@@ -31,6 +31,7 @@ The controller bootstraps from a host element carrying the `wx-webapp-dashboard`
 | `data-addable-column`        | The board "…" menu entry **New column**.                                                    |
 | `data-addable-widget`        | The board "…" menu **Add item** section, populated from the server's `availableWidgets`.    |
 | `data-configurable-widget`   | The **Settings** entry in each widget's "…" menu (always name + color, plus type fields).    |
+| `data-menu-target`           | Places the board "…" menu into that target (`slot:tab-toolbar`, the header of the enclosing tab) instead of a row above the columns; it is shown while the board is. Without a target, or when it does not exist, the menu keeps its row. Server side: `ControlDataDashboard.MenuTarget`. |
 
 Each attribute is emitted only when its `ControlDataDashboard` flag is set, so a read-only board carries none of them and offers no affordances.
 

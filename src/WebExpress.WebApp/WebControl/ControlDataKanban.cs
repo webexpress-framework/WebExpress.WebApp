@@ -64,6 +64,16 @@ namespace WebExpress.WebApp.WebControl
         public Func<IRenderControlContext, bool> AddableSwimlane { get; set; }
 
         /// <summary>
+        /// Gets or sets where the board "…" menu is placed: null keeps it in a row of its
+        /// own above the columns; a target of <see cref="SlotTarget"/> places it there in
+        /// the browser, for example <see cref="SlotTarget.TabToolbar"/> into the header of
+        /// the enclosing tab beside the view switch, where it is shown while the board is.
+        /// The row above the columns is then dropped. A target that does not exist leaves
+        /// the menu above the columns.
+        /// </summary>
+        public Func<IRenderControlContext, string> MenuTarget { get; set; }
+
+        /// <summary>
         /// Gets or sets a value indicating whether a swimlane can be renamed
         /// through its "…" menu. The new swimlane list is persisted to the REST
         /// endpoint.
@@ -209,6 +219,7 @@ namespace WebExpress.WebApp.WebControl
             var selectable = Selectable?.Invoke(renderContext) ?? true;
             var fill = Fill?.Invoke(renderContext) ?? false;
             var moveDialogModal = MoveDialogModal?.Invoke(renderContext);
+            var menuTarget = MenuTarget?.Invoke(renderContext);
 
             var html = new HtmlElementTextContentDiv()
             {
@@ -230,6 +241,7 @@ namespace WebExpress.WebApp.WebControl
                 // selectable board and the client default carries it
                 .AddUserAttribute("data-selectable", selectable ? null : "false")
                 .AddUserAttribute("data-move-dialog-modal", string.IsNullOrWhiteSpace(moveDialogModal) ? null : moveDialogModal)
+                .AddUserAttribute("data-menu-target", string.IsNullOrWhiteSpace(menuTarget) ? null : menuTarget)
                 .EmitDataIslands(this, renderContext);
 
             return html;
