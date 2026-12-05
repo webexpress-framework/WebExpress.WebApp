@@ -564,8 +564,33 @@
                 component.filter(filters.join(","));
             };
 
+            // the definition of an active filter may change while the selection stays: the
+            // reader is told the same selection again, so it re-queries what the changed
+            // filter now means rather than keeping the rows of its old definition
+            const definitionHandler = (event) => {
+                if ((event.detail?.scope || "") !== scope) {
+                    return;
+                }
+
+                const active = webexpress.webui.FilterRegistry.forElement(element).getActiveFilters();
+
+                if (!active.includes(event.detail?.id)) {
+                    return;
+                }
+
+                const component = readerOf(element, ["filter"]);
+
+                if (typeof component?.filter === "function") {
+                    component.filter(active.join(","));
+                }
+            };
+
             document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, handler);
-            onRemove(element, () => document.removeEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, handler));
+            document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_DEFINITION_EVENT, definitionHandler);
+            onRemove(element, () => {
+                document.removeEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, handler);
+                document.removeEventListener(webexpress.webui.Event.CHANGE_FILTER_DEFINITION_EVENT, definitionHandler);
+            });
         }
     });
 })();

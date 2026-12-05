@@ -382,3 +382,19 @@ test("a filter bind leaves a viewstate bound control to the shared state", () =>
 function rtFire(engine, type, detail) {
     engine.document.dispatchEvent({ type: type, detail: detail });
 }
+
+test("a filter bind tells the control the selection again when the definition of an active filter changes", () => {
+    const DEFINITION_EVENT = "webexpress.webui.change.filter.definition";
+    const component = recorder();
+    const rt = loadRuntime(component);
+    rt.engine.wx.Event.CHANGE_FILTER_DEFINITION_EVENT = DEFINITION_EVENT;
+    rt.engine.wx.FilterRegistry = { forElement: () => ({ scope: "left", getActiveFilters: () => ["qf_mine", "qf_open"] }) };
+    rt.bindFilter({ "data-wx-quickbar-scope": "left" });
+
+    // a filter that is not selected, one of another bar and one of the own bar change
+    rt.fire(DEFINITION_EVENT, { scope: "left", id: "qf_other" });
+    rt.fire(DEFINITION_EVENT, { scope: "right", id: "qf_open" });
+    rt.fire(DEFINITION_EVENT, { scope: "left", id: "qf_open" });
+
+    assert.deepEqual(component.filtered, ["qf_mine,qf_open"], "only the changed active filter of the own bar re-queries");
+});

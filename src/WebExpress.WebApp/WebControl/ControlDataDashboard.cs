@@ -108,6 +108,13 @@ namespace WebExpress.WebApp.WebControl
         public Func<IRenderControlContext, int?> HeadingLevel { get; set; }
 
         /// <summary>
+        /// Gets or sets the binding of the board to other controls: a <see cref="WebExpress.WebUI.WebControl.BindSearch"/>
+        /// and a <see cref="WebExpress.WebUI.WebControl.BindQuickbar"/> hand their query to the widgets whose type is
+        /// registered as queryable, which draw themselves again when it changes.
+        /// </summary>
+        public Func<IRenderControlContext, IBinding> Bind { get; set; }
+
+        /// <summary>
         /// Gets the data service descriptors of the control, emitted together as
         /// the data-wx-service island that the JavaScript engine consumes in
         /// preference to the legacy data-uri fallback, which keeps the endpoint
@@ -189,6 +196,8 @@ namespace WebExpress.WebApp.WebControl
                 .AddUserAttribute("data-heading-level", HeadingLevel?.Invoke(renderContext)?.ToString())
                 .AddUserAttribute("data-menu-target", string.IsNullOrWhiteSpace(menuTarget) ? null : menuTarget)
                 .EmitDataIslands(this, renderContext);
+
+            Bind?.Invoke(renderContext)?.ApplyUserAttributes(html);
 
             return html;
         }

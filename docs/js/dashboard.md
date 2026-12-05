@@ -198,6 +198,23 @@ new ControlDataDashboard("board")
 
 The host is marked `wx-fill`, and a flex column host then drives the board: the columns scroll together below a menu bar that stays. In a `WebExpress.WebApp` shell the content panel becomes a flex column on its own as soon as a filling control is on the page, so `Fill` is all a page there has to set; elsewhere, make the host a flex column with `min-height: 0`. A host that hands nothing down leaves the board at `--wx-dashboard-height` (default `70vh`), **never at its content height** — the columns only scroll while the board is bounded. `max-height: 100%` keeps it inside a host that does have an extent.
 
+## Search and quickbar
+
+A board follows a search box and a quickbar the way a table does: `Bind` takes a `BindSearch` naming the search box and a `BindQuickbar` (on `ControlDashboard` as on `ControlDataDashboard`). The search term and the active filters reach the widgets whose type is registered as `queryable` (see the widget definition in the [WebUI reference](../../../WebExpress.WebUI/docs/js/webexpress.webui.md)), which draw themselves again with the new query; when the definition of an active filter changes, the quickbar bind tells the board the same selection again.
+
+```csharp
+new ControlDataDashboard("board")
+{
+    Fill = _ => true,
+    Bind = _ => new Binding()
+        .Add(new BindSearch() { Source = "board-search" })
+        .Add(new BindQuickbar())
+}
+    .DataService<MyDashboardApi>(svc => svc.Method(HttpMethod.Get).UpdateMethod(HttpMethod.Put));
+```
+
+The board marks itself `wx-dashboard-queryable` while it holds a queryable widget; a page shows its search box and quickbar only then by a rule on their common host. The quickbar bind leaves a board bound to a ViewState resource alone, since the shared state owns the selection there; a board whose widgets follow a quickbar is therefore bound standalone.
+
 ## ViewState Binding
 
 `ControlDataDashboard` is **ViewState-capable**. Bound to a resource of an enclosing `ControlViewState` with `.Resource<TResource>()`, the board becomes a slice of that ViewState's shared state: the control emits only the `data-wx-resource` binding, the ViewState owns the central load, and the control re-renders when the ViewState re-queries the resource. Layout changes still persist through the ViewState's update service. Left unbound, the control owns its own `wx-service` island and loads itself.
