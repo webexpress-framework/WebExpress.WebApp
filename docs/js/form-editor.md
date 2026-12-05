@@ -7,10 +7,7 @@ The `RestFormEditorCtrl` is a self-contained visual editor for form definitions.
 A form definition has the two meanings of save a document has: *do not lose what I have built* and *let the forms out there use this*. With only the **data** service declared the two coincide and every mutation is written to it. With a **draft** service declared as well, every mutation goes to the draft instead — no version, nothing the forms in use see — and the data service is reached only through the publish button, whose `PUT` **is** the publication and ends the draft in its own transaction.
 
 ```
-   ┌─────────────────────────────────────────────────────────────────┐
-   │  FormName  v3                        [Hide preview] [ Publish ] │  // .wx-form-editor-head
-   │  Form description                                               │
-   ├──────────────────────────────┬──────────────────────────────────┤
+   ┌──────────────────────────────┬──────────────────────────────────┐
    │  Structure · Details    5    │   Live preview                   │
    │  [Details] [Environment] [+] │  ┌────────────────────────────┐  │
    │   ▾ Title          string    │  │ Title:  ___________        │  │
@@ -19,7 +16,7 @@ A form definition has the two meanings of save a document has: *do not lose what
    │  [Quick add… ____]  [+ Add]  │                                  │
    │  ↑↓ Navigate  F2 Rename …    │                                  │
    ├──────────────────────────────┴──────────────────────────────────┤
-   │  Drag nodes to reorder · …        Draft saved · 19:12  Discard  │  // .wx-form-editor-foot
+   │ [Publish]  Drag nodes to reorder … Draft saved · 19:12  Discard │
    └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -172,7 +169,7 @@ The same coordination serves the direct save and the draft:
 Where a draft service is declared, the editor drafts:
 
 - **Every change** goes to the draft (see *Save coordination*).
-- **Publish.** The button in the header sends the structure on screen to the data service; editing is locked meanwhile. A queued draft save is dropped rather than raced against the publication — it would otherwise land after it and re-open the draft — and one already in flight is waited for. The publication carries the structure itself, so nothing is lost by that. A publication the endpoint rejected leaves the draft standing, reports the reason, and writes the dropped change to the draft after all.
+- **Publish.** The button at the start of the footer - at the opposite end from Discard - sends the structure on screen to the data service; editing is locked meanwhile. A queued draft save is dropped rather than raced against the publication — it would otherwise land after it and re-open the draft — and one already in flight is waited for. The publication carries the structure itself, so nothing is lost by that. A publication the endpoint rejected leaves the draft standing, reports the reason, and writes the dropped change to the draft after all.
 - **Discard.** The link in the footer, behind a confirmation, sends `DELETE` to the draft service, then re-loads the structure from the data service so the editor shows what the forms in use see; editing is locked meanwhile. The page is deliberately **not** reloaded: a control does not get to navigate its host. A re-load that fails leaves the editor `stale` (see above).
 - **Nothing unpublished.** The publish button is disabled and the discard link hidden until a draft exists (or a change is unsaved), because the form is then already what the endpoint has.
 
@@ -232,31 +229,31 @@ const editor = new webexpress.webapp.RestFormEditorCtrl(host);
 
 ### Public API
 
-| Member                       | Description                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| `preview` (get/set)          | Whether the live preview pane is shown.                                                           |
-| `indent` (get/set)           | Tree indent in pixels (clamped to `8`–`32`).                                                      |
-| `drafting` (get)             | Whether changes go to a draft: a draft service is declared and the editor is not read-only.       |
-| `draft` (get)                | Whether an unpublished draft exists on the server.                                                |
-| `state` (get)                | The save state the footer shows (see above). The whole state is `store.getState()`.               |
-| `phase` (get)                | The phase of the definition on screen (see above).                                                |
-| `dirty` (get)                | Whether the definition holds changes the server has not confirmed.                                |
-| `addTab()`                   | Adds a new empty tab and selects it. Refused while the editor is locked.                          |
-| `addNode(spec)`              | Adds a field or group node to the active tab. Refused while the editor is locked.                 |
-| `removeNode(nodeId)`         | Removes the node with the given id. Refused while the editor is locked.                           |
-| `renameNode(nodeId, name)`   | Renames a group or field of the active tab, or a tab. Refused while the editor is locked.         |
-| `getStructure()`             | Returns a deep clone of the current in-memory structure, or `null` without a definition.          |
-| `save()`                     | Writes the unsaved changes now. Resolves to `true` when nothing unsaved is left.                  |
-| `retry()`                    | Repeats what failed: the load, the publication or the write.                                      |
-| `reload()`                   | Loads the server's definition and replaces what is on screen, unsaved changes included.           |
-| `resolveConflict(choice)`    | Resolves a conflict with `"reload"` (take theirs) or `"overwrite"` (keep mine).                   |
-| `restore()`                  | Writes the content kept in the `stale` phase back as a draft.                                     |
-| `recover()`                  | Takes over the changes the browser kept from an earlier session and writes them.                  |
-| `dismissRecovery()`          | Drops the changes the browser kept from an earlier session.                                       |
-| `publish()`                  | Publishes the structure on screen. Resolves to `true` when the endpoint accepted it.              |
-| `discard()`                  | Drops the draft and re-loads the published structure. Resolves to `true` only when both succeeded.|
-| `render()`                   | Triggers a full re-render of header, body and footer.                                             |
-| `destroy()`                  | Tears the editor down; safe to call twice. Removes its listeners, timers, ViewState subscription and inline editors, writes a pending change (see *Save coordination*) and ignores every later answer. |
+| Member                       | Description
+| ---------------------------- | -------------------------------------------------------------------------------------------------
+| `preview` (get/set)          | Whether the live preview pane is shown.
+| `indent` (get/set)           | Tree indent in pixels (clamped to `8`–`32`).
+| `drafting` (get)             | Whether changes go to a draft: a draft service is declared and the editor is not read-only. 
+| `draft` (get)                | Whether an unpublished draft exists on the server.
+| `state` (get)                | The save state the footer shows (see above). The whole state is `store.getState()`.
+| `phase` (get)                | The phase of the definition on screen (see above).
+| `dirty` (get)                | Whether the definition holds changes the server has not confirmed.
+| `addTab()`                   | Adds a new empty tab and selects it. Refused while the editor is locked.
+| `addNode(spec)`              | Adds a field or group node to the active tab. Refused while the editor is locked.
+| `removeNode(nodeId)`         | Removes the node with the given id. Refused while the editor is locked.
+| `renameNode(nodeId, name)`   | Renames a group or field of the active tab, or a tab. Refused while the editor is locked.
+| `getStructure()`             | Returns a deep clone of the current in-memory structure, or `null` without a definition.
+| `save()`                     | Writes the unsaved changes now. Resolves to `true` when nothing unsaved is left.
+| `retry()`                    | Repeats what failed: the load, the publication or the write.
+| `reload()`                   | Loads the server's definition and replaces what is on screen, unsaved changes included.
+| `resolveConflict(choice)`    | Resolves a conflict with `"reload"` (take theirs) or `"overwrite"` (keep mine).
+| `restore()`                  | Writes the content kept in the `stale` phase back as a draft.
+| `recover()`                  | Takes over the changes the browser kept from an earlier session and writes them.
+| `dismissRecovery()`          | Drops the changes the browser kept from an earlier session.
+| `publish()`                  | Publishes the structure on screen. Resolves to `true` when the endpoint accepted it.
+| `discard()`                  | Drops the draft and re-loads the published structure. Resolves to `true` only when both succeeded.
+| `render()`                   | Triggers a full re-render of body and footer.
+| `destroy()`                  | Tears the editor down; safe to call twice. Removes its listeners, timers, ViewState subscription and inline editors, writes a pending change (see *Save coordination*) and ignores every later answer.
 
 ## Events
 
@@ -369,3 +366,24 @@ new ControlDataFormEditor("editor")
 ```
 
 The host is marked `wx-fill`, and a flex column host then drives the editor: it grows into the free space and shrinks with it, and the structure tree and the preview scroll on their own between chrome that stays. In a `WebExpress.WebApp` shell the content panel becomes one on its own as soon as a filling control is on the page, so `Fill` is all a page there has to set; elsewhere, make the host a flex column with `min-height: 0`. A host that hands nothing down leaves the editor at `--wx-form-editor-height` (default `70vh`), **never at its content height** - the panes are scrollports, and a scrollport only exists while its container is bounded. `max-height: 100%` keeps the editor inside a host that does have an extent.
+
+
+### Removing tabs
+
+The editable tab bar exposes a danger-colored close button on hover, keyboard focus and touch devices. The public `removeTab(tabId)` method removes the tab and its contents through the ordinary save lifecycle, selects an adjacent tab when needed and emits `FORM_EDITOR_TAB_REMOVED_EVENT` with the removed tab. Removing an inactive tab preserves the active tab. Read-only controls, protected tabs and the final remaining tab cannot be removed. Applications can override `canRemoveTab(tab)` to protect inherited or managed definitions without replacing the framework rendering or save logic.
+
+## Configuring node labels and badges
+
+The initial state can specify `nonRenamableNodeKinds` to keep labels of selected node kinds read only. Use `field` or `group` as kind values. The option applies to keyboard, pointer, and programmatic renames. Tab naming follows its existing behavior. The editor can also render a text badge beside any tree node using `nodeBadges`, a map keyed by the node ID in the layout. Use it for information such as the source of a shared field.
+
+```csharp
+new ControlDataFormEditor("editor")
+    .State(s => s
+        .Set("nonRenamableNodeKinds", new[] { "field" })
+        .Set("nodeBadges", new Dictionary<string, string>
+        {
+            ["customer-email"] = "Shared field"
+        }));
+```
+
+These settings control the editor interface only. To hold the lock on the server, answer the same kinds from `RetrieveNonRenamableNodeKinds` of the `RestApiFormEditor` endpoint, and of the `RestApiFormEditorDraft` endpoint together with `RetrievePublished` and `RetrieveCatalog`. A save is then refused with 400 when a node of a locked kind carries a label other than the one the catalog or the stored structure gives it. A node known to neither, such as a new group, is not checked.

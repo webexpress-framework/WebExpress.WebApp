@@ -103,3 +103,14 @@ new ControlDataTable("issues")
     .AddSelectionAction(new ControlButton("assign") { Text = _ => "Assign" })
     .DataService<RestApiIssues>();
 ```
+
+## Selecting a row for a detail pane
+
+Set `ControlDataTable.Selectable` to enable single row selection with the pointer and keyboard. The resulting selection can drive a `ControlMasterDetail`. Each selectable row needs a stable identifier from the data service. `MultiSelect` independently enables the checkbox selection used for bulk actions.
+
+```csharp
+var table = new ControlDataTable("records")
+{
+    Selectable = _ => true
+};
+```

@@ -114,7 +114,6 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
     _destroyed = false;
     _instanceId = null;
     _bindings = [];
-    _headerEdits = new Set();
     _bodyEdits = new Set();
     _confirm = null;
     _unwatch = null;
@@ -147,14 +146,12 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
     _noticeKey = "";
 
     // dom hosts
-    _headerHost = null;
     _noticeHost = null;
     _bodyHost = null;
     _footerHost = null;
     _publishButton = null;
     _stateElement = null;
     _discardButton = null;
-    _versionElement = null;
 
     /**
      * Creates a form editor controller for the root element.
@@ -175,6 +172,8 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         this._readonly = webexpress.webapp.RestFormEditorCtrl._attribute(element, "data-readonly", "readonly") === "true";
         this._resource = webexpress.webapp.RestFormEditorCtrl._attribute(element, "data-wx-resource", "wxResource") || null;
         this._create = seed.create === true;
+        this._lockedNodeKinds = new Set(Array.isArray(seed.nonRenamableNodeKinds) ? seed.nonRenamableNodeKinds : []);
+        this._nodeBadges = new Map(Object.entries(seed.nodeBadges || {}));
         this._seed = seed.structure && typeof seed.structure === "object" && !Array.isArray(seed.structure) ? seed.structure : null;
         this._instanceId = webexpress.webapp.RestFormEditorCtrl._uid("fe");
 
@@ -254,7 +253,6 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             return;
         }
         this._patchUi({ preview: next });
-        this._renderHeader();
         this._renderBody();
     }
 
@@ -306,6 +304,71 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         this._patchUi({ activeTabId: tab.id, selectedId: null });
         this._dispatch(webexpress.webapp.Event.FORM_EDITOR_TAB_ADDED_EVENT, { tab: webexpress.webapp.RestFormEditorCtrl._clone(tab) });
         this._renderBody();
+    }
+
+    /**
+     * Reports whether a tab may be removed, preserving at least one tab for field insertion.
+     * Applications may override this hook to protect inherited or managed tabs.
+     * @param {object} tab - The tab to inspect.
+     * @returns {boolean} Whether the tab can be removed from the editable definition.
+     */
+    canRemoveTab(tab) {
+        const tabs = this._structure?.tabs || [];
+        return this._canEdit() && tabs.length > 1 && tabs.some(item => item.id === tab?.id);
+    }
+
+    /**
+     * Removes a tab through the normal edit and save lifecycle and repairs the active selection.
+     * @param {string} tabId - The identifier of the tab to remove.
+     * @returns {boolean} Whether the tab was removed.
+     */
+    removeTab(tabId) {
+        const tab = this._structure?.tabs?.find(item => item.id === tabId);
+        if (!this.canRemoveTab(tab)) { return false; }
+        let next = this._ui.activeTabId;
+        const changed = this._commit(definition => {
+            const index = definition.tabs.findIndex(item => item.id === tabId);
+            if (index < 0 || definition.tabs.length <= 1) { return false; }
+            definition.tabs.splice(index, 1);
+            if (next === tabId) {
+                next = definition.tabs[Math.min(index, definition.tabs.length - 1)].id;
+            }
+            return true;
+        });
+        if (!changed) { return false; }
+        this._patchUi({ activeTabId: next, selectedId: null, editingId: null });
+        this._dispatch(webexpress.webapp.Event.FORM_EDITOR_TAB_REMOVED_EVENT,
+            { tab: webexpress.webapp.RestFormEditorCtrl._clone(tab) });
+        this.render();
+        return true;
+    }
+
+    /**
+     * Asks before a tab that holds content is removed: the removal is saved at once and the
+     * editor has no undo, so a stray click on the remove button would lose every field of the
+     * tab. An empty tab loses nothing and goes without asking.
+     * @param {object} tab - The tab to remove.
+     */
+    _confirmRemoveTab(tab) {
+        if (!Array.isArray(tab?.children) || tab.children.length === 0) {
+            this.removeTab(tab?.id);
+            return;
+        }
+
+        this._confirm = this._confirm || new webexpress.webui.ModalConfirm();
+        const accepted = this._confirm.confirmation(
+            "webexpress.webapp:formeditor.tab.remove.title",
+            this._t("formeditor.tab.remove.message", tab.name || this._t("formeditor.tab.fallback.name"), this._countFields(tab.children)),
+            () => this.removeTab(tab.id),
+            {
+                confirmLabel: this._t("formeditor.tab.remove.confirm"),
+                errorMessage: this._t("formeditor.tab.remove.error"),
+                fallbackFocus: () => this._element.querySelector(".wx-form-editor-tab.active")
+            }
+        );
+        if (accepted) {
+            this._confirm.show();
+        }
     }
 
     /**
@@ -374,7 +437,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             const tab = this._tabOf(definition);
             const node = tab ? this._findById(tab.children, nodeId) : null;
             if (node) {
-                if (node.label === next) {
+                if (this._lockedNodeKinds.has(node.kind) || node.label === next) {
                     return false;
                 }
                 node.label = next;
@@ -768,7 +831,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
 
     /**
      * Renders the editor.
-     * Triggers a full re-render of header, body and footer. Used after configuration
+     * Triggers a full re-render of body and footer. Used after configuration
      * changes that affect the whole UI.
      */
     render() {
@@ -776,7 +839,6 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             return;
         }
         this._lastEditable = this._canEdit();
-        this._renderHeader();
         this._renderBody();
         this._renderFooter();
     }
@@ -822,7 +884,6 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         this._bindings = [];
 
         this._detachViewState();
-        this._releaseEdits(this._headerEdits);
         this._releaseEdits(this._bodyEdits);
 
         if (this._confirm) {
@@ -890,7 +951,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
      * rendered again so no editing affordance is left on a locked definition.
      */
     onUpdate() {
-        if (this._destroyed || !this._headerHost) {
+        if (this._destroyed || !this._footerHost) {
             return;
         }
         if (this._lastEditable !== undefined && this._canEdit() !== this._lastEditable) {
@@ -940,15 +1001,12 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
-     * Builds the static skeleton (head, notice, body and foot containers). Tab bars
+     * Builds the static skeleton (notice, body and foot containers). Tab bars
      * live inside the structure and preview panes, not at the editor root.
      */
     _buildSkeleton() {
         const root = this._element;
         root.textContent = "";
-
-        this._headerHost = document.createElement("div");
-        this._headerHost.className = "wx-form-editor-head";
 
         this._noticeHost = document.createElement("div");
         this._noticeHost.className = "wx-form-editor-notices";
@@ -960,7 +1018,6 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         this._footerHost = document.createElement("div");
         this._footerHost.className = "wx-form-editor-foot";
 
-        root.appendChild(this._headerHost);
         root.appendChild(this._noticeHost);
         root.appendChild(this._bodyHost);
         root.appendChild(this._footerHost);
@@ -1706,8 +1763,8 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
-     * Takes the version the data endpoint answered with, which is what the header
-     * shows next to the form name and what the next write presents. It is a token
+     * Takes the version the data endpoint answered with, which is what the next
+     * write presents. It is a token
      * of the server, not a change of the user, so the revision stays.
      * @param {object} body - The response body.
      */
@@ -1856,62 +1913,9 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
-     * Renders the header (form name + description + version + preview toggle,
-     * and the publish button while the editor drafts).
-     *
-     * Form name and description are wired up as SmartEditCtrl inline editors
-     * while the definition may be changed; each inline save runs through the
-     * common change path.
-     */
-    _renderHeader() {
-        if (this._destroyed) {
-            return;
-        }
-        this._releaseEdits(this._headerEdits);
-        this._headerHost.textContent = "";
-
-        const title = document.createElement("div");
-        title.className = "wx-form-editor-title";
-
-        const titleMain = document.createElement("div");
-        titleMain.className = "wx-form-editor-title-main";
-
-        titleMain.appendChild(this._renderNameEditor());
-
-        this._versionElement = document.createElement("span");
-        this._versionElement.className = "wx-form-editor-version";
-        this._versionElement.textContent = this._versionText();
-        titleMain.appendChild(this._versionElement);
-
-        title.appendChild(titleMain);
-        title.appendChild(this._renderDescriptionEditor());
-
-        const tools = document.createElement("div");
-        tools.className = "wx-form-editor-tools";
-        tools.appendChild(this._renderPreviewToggle());
-
-        this._publishButton = this.drafting ? this._renderPublishButton() : null;
-        if (this._publishButton) {
-            tools.appendChild(this._publishButton);
-        }
-
-        this._headerHost.appendChild(title);
-        this._headerHost.appendChild(tools);
-        this._syncActions();
-    }
-
-    /**
-     * Returns the version label of the header.
-     * @returns {string}
-     */
-    _versionText() {
-        return this._structure ? "v" + (this._structure.version || 1) : "";
-    }
-
-    /**
      * Renders the publish button. It is the publication decision, not the save -
-     * the save happened while the user was working - so it sits apart from the
-     * preview toggle and is the only filled button in the chrome.
+     * the save happened while the user was working - so it is the only filled
+     * button in the chrome.
      * @returns {HTMLElement}
      */
     _renderPublishButton() {
@@ -1921,104 +1925,6 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         btn.textContent = this._t("formeditor.publish");
         btn.addEventListener("click", () => { void this.publish(); });
         return btn;
-    }
-
-    /**
-     * Renders an inline-editable form-name field driven by SmartEditCtrl.
-     *
-     * The wrapper deliberately omits the `wx-webui-smart-edit` class - the
-     * Controller's MutationObserver auto-instantiates that class on append,
-     * which would conflict with the manual instantiation below. We follow
-     * the same pattern used by the table renderers in templates/default.js.
-     * @returns {HTMLElement}
-     */
-    _renderNameEditor() {
-        const wrap = document.createElement("div");
-        wrap.className = "wx-form-editor-name";
-
-        const value = (this._structure && this._structure.formName) || "";
-
-        if (!this._canEdit()) {
-            const span = document.createElement("span");
-            span.textContent = value || (this._structure ? this._t("formeditor.form.fallback.name") : "");
-            wrap.appendChild(span);
-            return wrap;
-        }
-
-        const input = document.createElement("input");
-        input.type = "text";
-        input.className = "form-control form-control-sm wx-form-editor-name-input";
-        input.value = value;
-        input.placeholder = this._t("formeditor.form.name.placeholder");
-        wrap.appendChild(input);
-
-        this._smartEdit(wrap, this._headerEdits, (val) => this._applyFormName(val));
-        return wrap;
-    }
-
-    /**
-     * Renders an inline-editable form-description field driven by SmartEditCtrl.
-     * @returns {HTMLElement}
-     */
-    _renderDescriptionEditor() {
-        const wrap = document.createElement("div");
-        wrap.className = "wx-form-editor-description";
-
-        const value = (this._structure && this._structure.formDescription) || "";
-
-        if (!this._canEdit()) {
-            const span = document.createElement("span");
-            span.textContent = value;
-            wrap.appendChild(span);
-            return wrap;
-        }
-
-        const input = document.createElement("textarea");
-        input.className = "form-control form-control-sm wx-form-editor-description-input";
-        input.rows = 2;
-        input.value = value;
-        input.placeholder = this._t("formeditor.form.description.placeholder");
-        wrap.appendChild(input);
-
-        this._smartEdit(wrap, this._headerEdits, (val) => this._applyFormDescription(val));
-        return wrap;
-    }
-
-    /**
-     * Applies a new form name and refreshes the preview that mirrors it.
-     * @param {string} value
-     */
-    _applyFormName(value) {
-        const next = (value || "").trim();
-        const changed = this._commit((definition) => {
-            if (next === (definition.formName || "")) {
-                return false;
-            }
-            definition.formName = next;
-            return true;
-        });
-        if (changed) {
-            // the inline editor is still finishing its own update of the header
-            this._later(() => this._renderBody());
-        }
-    }
-
-    /**
-     * Applies a new form description and refreshes the preview that mirrors it.
-     * @param {string} value
-     */
-    _applyFormDescription(value) {
-        const next = value || "";
-        const changed = this._commit((definition) => {
-            if (next === (definition.formDescription || "")) {
-                return false;
-            }
-            definition.formDescription = next;
-            return true;
-        });
-        if (changed) {
-            this._later(() => this._renderBody());
-        }
     }
 
     /**
@@ -2047,20 +1953,6 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         this._later(() => this._renderBody());
     }
 
-    /**
-     * Renders the preview toggle.
-     * @returns {HTMLElement}
-     */
-    _renderPreviewToggle() {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "wx-form-editor-preview-toggle" + (this._ui.preview ? " active" : "");
-        btn.textContent = this._ui.preview
-            ? this._t("formeditor.preview.toggle.hide")
-            : this._t("formeditor.preview.toggle.show");
-        btn.addEventListener("click", () => { this.preview = !this._ui.preview; });
-        return btn;
-    }
 
     /**
      * Renders a tab bar for a single pane.
@@ -2132,6 +2024,21 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         count.className = "wx-form-editor-tab-count";
         count.textContent = String(this._countFields(tab.children));
         tabEl.appendChild(count);
+
+        if (allowEdit && this.canRemoveTab(tab)) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "wx-form-editor-tab-remove";
+            remove.textContent = "×";
+            remove.title = this._t("formeditor.tab.remove");
+            remove.setAttribute("aria-label", this._t("formeditor.tab.remove.label", tab.name || ""));
+            remove.addEventListener("click", event => {
+                event.preventDefault();
+                event.stopPropagation();
+                this._confirmRemoveTab(tab);
+            });
+            tabEl.appendChild(remove);
+        }
 
         tabEl.addEventListener("click", (e) => {
             // ignore clicks routed through the inline rename form (input,
@@ -2311,19 +2218,25 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
-     * Renders the footer: the keyboard hint, the save state, and - while a draft
-     * exists - the way back to the published form.
+     * Renders the footer: while the editor drafts the publish button, then the
+     * keyboard hint, the save state, and - while a draft exists - the way back to
+     * the published form.
      *
-     * Discard sits down here beside the state it acts on rather than up in the
-     * tools next to publish: one of the two is destructive, and a user reaching
-     * for the publish button must not be able to throw away their work by being
-     * slightly off.
+     * Publish opens the bar and discard closes it, beside the state it acts on:
+     * one of the two is destructive, and a user reaching for the publish button
+     * must not be able to throw away their work by being slightly off, so the two
+     * sit at opposite ends.
      */
     _renderFooter() {
         if (this._destroyed) {
             return;
         }
         this._footerHost.textContent = "";
+
+        this._publishButton = this.drafting ? this._renderPublishButton() : null;
+        if (this._publishButton) {
+            this._footerHost.appendChild(this._publishButton);
+        }
 
         const hint = document.createElement("span");
         hint.className = "wx-form-editor-foot-hint";
@@ -2376,8 +2289,8 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
 
     /**
      * Writes the derived surface - the status line, the actions it enables, the
-     * notices and the validation marks - without rebuilding either bar: the header
-     * carries the inline name editors, and a rebuild would tear one down mid-edit.
+     * notices and the validation marks - without rebuilding the footer, so a button
+     * under the pointer is not replaced between press and release.
      *
      * The state is one attribute rather than a set of classes, so the stylesheet
      * selects on a value and this method swaps one instead of juggling a set.
@@ -2410,10 +2323,6 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         if (this._discardButton) {
             this._discardButton.disabled = !!p.busy || !settled;
             this._discardButton.hidden = !p.draft;
-        }
-
-        if (this._versionElement) {
-            this._versionElement.textContent = this._versionText();
         }
 
         this._syncNotice();
@@ -3106,7 +3015,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             label.textContent = isGroup
                 ? (node.label || this._t("formeditor.group.default_label"))
                 : (node.label || "");
-            if (editable) {
+            if (editable && !this._lockedNodeKinds.has(node.kind)) {
                 label.addEventListener("dblclick", (e) => {
                     e.stopPropagation();
                     this._startRename(node.id);
@@ -3119,6 +3028,14 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
                 req.textContent = this._t("formeditor.structure.required");
                 rowEl.appendChild(req);
             }
+        }
+
+        const badgeText = this._nodeBadges.get(node.id);
+        if (typeof badgeText === "string" && badgeText) {
+            const badge = document.createElement("span");
+            badge.className = "badge text-bg-secondary";
+            badge.textContent = badgeText;
+            rowEl.appendChild(badge);
         }
 
         // meta (type / FormGroup<name>)
@@ -3182,16 +3099,18 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         const actions = document.createElement("span");
         actions.className = "wx-form-editor-tree-actions";
 
-        const edit = document.createElement("button");
-        edit.type = "button";
-        edit.className = "wx-form-editor-icon-btn";
-        edit.title = this._t("formeditor.row.action.rename");
-        edit.textContent = "✎";
-        edit.addEventListener("click", (e) => {
-            e.stopPropagation();
-            this._startRename(node.id);
-        });
-        actions.appendChild(edit);
+        if (!this._lockedNodeKinds.has(node.kind)) {
+            const edit = document.createElement("button");
+            edit.type = "button";
+            edit.className = "wx-form-editor-icon-btn";
+            edit.title = this._t("formeditor.row.action.rename");
+            edit.textContent = "✎";
+            edit.addEventListener("click", (e) => {
+                e.stopPropagation();
+                this._startRename(node.id);
+            });
+            actions.appendChild(edit);
+        }
 
         const del = document.createElement("button");
         del.type = "button";
@@ -3489,7 +3408,9 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
      * @param {string} id
      */
     _startRename(id) {
-        if (!this._canEdit()) {
+        const tab = this._tabOf(this._s.definition);
+        const node = tab ? this._findById(tab.children, id) : null;
+        if (!this._canEdit() || this._lockedNodeKinds.has(node?.kind)) {
             return;
         }
         this._patchUi({ editingId: id });

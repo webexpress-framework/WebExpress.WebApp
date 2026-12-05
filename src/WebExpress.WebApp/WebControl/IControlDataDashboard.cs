@@ -44,5 +44,11 @@ namespace WebExpress.WebApp.WebControl
         /// offers instead of growing with its longest column.
         /// </summary>
         Func<IRenderControlContext, bool> Fill { get; }
+
+        /// <summary>
+        /// Gets the binding of the board to other controls, for example a search box and a
+        /// quickbar whose query the queryable widgets apply.
+        /// </summary>
+        Func<IRenderControlContext, IBinding> Bind { get; }
     }
 }

@@ -57,7 +57,28 @@ namespace WebExpress.WebApp.WebMessageQueue
             _messageQueueManager = messageQueueManager
                 ?? throw new ArgumentNullException(nameof(messageQueueManager));
 
-            _timer = new Timer(OnTick, null, intervalMilliseconds, intervalMilliseconds);
+            // the runtime roots an active timer together with its callback and the execution
+            // context it was created in. The callback would root this dispatcher, its message
+            // queue manager and the whole component hub, and the context carries the hub that
+            // WebEx binds to the calling flow; either way a hub that is merely dropped would never
+            // be collected. The timer therefore reaches the dispatcher through a weak reference
+            // only, captures no context, and stops once the dispatcher is gone.
+            using (ExecutionContext.SuppressFlow())
+            {
+                _timer = new Timer(Tick, new WeakReference<SystemMetricsDispatcher>(this), intervalMilliseconds, intervalMilliseconds);
+            }
+        }
+
+        /// <summary>
+        /// Forwards a tick of the timer to its dispatcher, as long as that is alive.
+        /// </summary>
+        /// <param name="state">The weak reference to the dispatcher.</param>
+        private static void Tick(object state)
+        {
+            if (state is WeakReference<SystemMetricsDispatcher> reference && reference.TryGetTarget(out var dispatcher))
+            {
+                dispatcher.OnTick(null);
+            }
         }
 
         /// <summary>
@@ -124,7 +145,13 @@ namespace WebExpress.WebApp.WebMessageQueue
         /// <param name="message">The reading.</param>
         private Task SendAsync(string metric, SystemMetricMessage message)
         {
-            var address = new AddressDomain(SystemMetricMessageTypes.Channel(metric));
+            // a client names the domains it observes itself, so subscribing the channel is not
+            // enough: the load of the server is shown to system administrators only
+            var address = new AddressDescriptor
+            {
+                Domains = [SystemMetricMessageTypes.Channel(metric)],
+                SystemAccessOnly = true
+            };
 
             return _messageQueueManager.SendAsync(address, message);
         }

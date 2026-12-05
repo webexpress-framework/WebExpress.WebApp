@@ -199,9 +199,8 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
                 const rawData = response.items;
                 this._allItems = rawData;
                 const limitedItems = this._allItems.slice(0, this._maxItems);
-                this.options = limitedItems.map((x) => {
-                    return this._mapApiItem(x);
-                });
+                // entries naming a group are listed under a heading per group
+                this.options = webexpress.webapp.inputSelectionModel.mapApiItems(limitedItems, (x) => this._mapApiItem(x));
 
                 // dispatch "data arrived" event (success)
                 const finishedAt = performance.now();

@@ -67,5 +67,24 @@ namespace WebExpress.WebApp.WebRestApi
         /// </summary>
         [JsonPropertyName("image")]
         public string Image { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the user starred the item. A dropdown with a star address
+        /// (<c>ControlDataDropdown.StarUri</c>) lists starred items first, under a heading of
+        /// their own, and gives every item that carries a value a star to toggle; null leaves the
+        /// item without a star, for an item the user cannot star.
+        /// </summary>
+        [JsonPropertyName("starred")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? Starred { get; set; }
+
+        /// <summary>
+        /// Gets or sets the group the item belongs to, shown as a heading above it. The client
+        /// writes a heading wherever the group changes, so the items of a group are returned one
+        /// after another.
+        /// </summary>
+        [JsonPropertyName("group")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string Group { get; set; }
     }
 }

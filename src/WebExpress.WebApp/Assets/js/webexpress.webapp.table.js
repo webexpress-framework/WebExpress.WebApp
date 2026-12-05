@@ -115,6 +115,8 @@ webexpress.webapp.TableCtrl = class extends webexpress.webui.TableReorderableCtr
                 pageSize: 50,
                 orderBy: null,
                 orderDir: null,
+                groupBy: null,
+                hierarchy: null,
                 total: 0,
                 loading: false,
                 error: null
@@ -275,6 +277,109 @@ webexpress.webapp.TableCtrl = class extends webexpress.webui.TableReorderableCtr
 
     get _orderDir() { return this._queryStore.getState().orderDir; }
     set _orderDir(value) { this._queryStore.setState({ orderDir: value }); }
+
+    get _groupBy() { return this._queryStore.getState().groupBy; }
+
+    get _hierarchy() { return this._queryStore.getState().hierarchy; }
+
+    /**
+     * Orders the rows on the server. A page holds only part of the result, so ordering it
+     * locally would order the page rather than the result; the order goes into the query
+     * instead. An option of a quickbar travels by its id, which the endpoint resolves to its
+     * own sort definition; a column travels by its id, as the header always sent it.
+     * @param {{id: string, field: string, dir: string, adhoc: boolean}|null} spec - The order, or null.
+     */
+    setSort(spec) {
+        const orderBy = spec && spec.field ? (spec.adhoc || !spec.id ? spec.field : spec.id) : null;
+        const orderDir = orderBy ? (spec.dir === "desc" ? "desc" : "asc") : null;
+
+        for (const c of this._columns) {
+            c.sort = orderBy && c.id === spec.field ? orderDir : null;
+        }
+
+        this._query({ orderBy, orderDir });
+    }
+
+    /**
+     * Groups the rows on the server, which knows every row and not only those of the page.
+     * @param {{id: string}|null} spec - The grouping option, or null.
+     */
+    setGroup(spec) {
+        this._query({ groupBy: spec && (spec.id || spec.field) || null });
+    }
+
+    /**
+     * Builds the hierarchy on the server, which can pull in the ancestors a filter hides.
+     * @param {{id: string}|null} spec - The hierarchy option, or null.
+     */
+    setHierarchy(spec) {
+        this._query({ hierarchy: spec && spec.id || null });
+    }
+
+    /**
+     * The rows a REST table shows come arranged from the server, so nothing is ordered or
+     * nested on the page; the page only draws the groups the server sent, and gives a row
+     * shown twice - in two groups or below two parents - a place of its own.
+     * @returns {boolean} True when the server grouped the rows or built a hierarchy.
+     */
+    _isArranged() {
+        return !!(this._serverGroups || this._hierarchy);
+    }
+
+    /**
+     * Builds the view of the rows the server arranged: the groups it listed, each with the
+     * top-level rows that carry its key, and the trees it nested.
+     * @param {object} state - The state.
+     * @returns {{roots: Array<Object>, groups: Array<Object>|null, tree: boolean}} The view.
+     */
+    _arrange(state) {
+        const mark = (node) => {
+            node.context = node.item.context === true;
+            node.children.forEach(mark);
+            return node;
+        };
+        const nodes = webexpress.webui.Arrange.nodes(state.rows, (row) => row.children).map(mark);
+        const groups = this._serverGroups
+            ? this._serverGroups.map((group) => ({
+                key: group.key ?? "",
+                label: group.label ?? group.key ?? "",
+                count: group.count ?? 0,
+                rows: nodes
+                    .filter((node) => (node.item.group ?? "") === (group.key ?? ""))
+                    .map((node) => this._standIn(node, null, "g:" + (group.key ?? "") + "|"))
+            })).filter((group) => group.rows.length)
+            : null;
+
+        return {
+            roots: groups ? [] : nodes.map((node) => this._standIn(node, null, "")),
+            groups,
+            tree: nodes.some((node) => node.children.length > 0)
+        };
+    }
+
+    /**
+     * Writes a change of the query and loads the first page of the new result; a change
+     * that changes nothing loads nothing.
+     * @param {object} patch - The query fields to change.
+     */
+    _query(patch) {
+        const state = this._queryStore.getState();
+
+        if (Object.keys(patch).every((key) => (state[key] ?? null) === patch[key])) {
+            this.render();
+            return;
+        }
+
+        this._queryStore.setState(Object.assign({ page: 0 }, patch));
+
+        if (this._viewState) {
+            this._viewState.reload(this._resource);
+        } else if (this._restUri) {
+            this._load();
+        } else {
+            this.render();
+        }
+    }
 
     // the total and the loading flag are the table's own: inside a ViewState the total
     // comes from the resource slice, so several resources in one ViewState keep their own
@@ -641,6 +746,12 @@ webexpress.webapp.TableCtrl = class extends webexpress.webui.TableReorderableCtr
             }
 
             const detail = e.detail || {};
+
+            // the table's own header already wrote its order through setSort
+            if (detail.sender === this._element) {
+                return;
+            }
+
             if (detail.id) {
                 if (detail.id === this._element.id) {
                     targetMatches = true;
@@ -847,6 +958,7 @@ webexpress.webapp.TableCtrl = class extends webexpress.webui.TableReorderableCtr
         }
 
         const previous = this._selectedRow;
+        this._serverGroups = Array.isArray(response.groups) && response.groups.length ? response.groups : null;
         this._rows = model.normalizeRows(response, this._pageSize);
 
         if (this._sourceColumnIds) {
@@ -1206,6 +1318,9 @@ webexpress.webapp.TableCtrl = class extends webexpress.webui.TableReorderableCtr
         }
         if (this._restUri) {
             if (this._isVisible()) {
+                // the query a hidden table remembered is the one loaded now; left pending,
+                // the visibility event that follows a view switch would load it a second time
+                this._pendingLoad = false;
                 this._load();
             }
         }

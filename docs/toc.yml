@@ -4,6 +4,8 @@
   href: api/
 - name: Real-time collaboration
   href: collaboration.md
+- name: Arranging tables and lists
+  href: arrange.md
 - name: JavaScript Components
   href: js/
 - name: User Guide

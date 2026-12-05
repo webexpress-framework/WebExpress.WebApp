@@ -1,4 +1,4 @@
-﻿webexpress.webapp = webexpress.webapp || {};
+webexpress.webapp = webexpress.webapp || {};
 
 /**
  * MessageQueue class for inter-control eventing and single-WebSocket communication.
@@ -369,6 +369,8 @@ webexpress.webapp.Event = class {
     static FORM_EDITOR_NODE_MOVED_EVENT = "webexpress.webapp.formeditor.node.moved";
     // Event triggered when a tab is added in the form editor.
     static FORM_EDITOR_TAB_ADDED_EVENT = "webexpress.webapp.formeditor.tab.added";
+    // Event triggered when a tab and its contents are removed in the form editor.
+    static FORM_EDITOR_TAB_REMOVED_EVENT = "webexpress.webapp.formeditor.tab.removed";
     // Event triggered when a tab is renamed in the form editor.
     static FORM_EDITOR_TAB_RENAMED_EVENT = "webexpress.webapp.formeditor.tab.renamed";
     // Event triggered when the form editor's layout (two-pane / tree-table / three-pane) changes.
@@ -385,6 +387,12 @@ webexpress.webapp.Event = class {
     static FORM_EDITOR_STATE_EVENT = "webexpress.webapp.formeditor.state";
     // Event triggered when a structure save or publication fails validation.
     static FORM_EDITOR_VALIDATION_FAILED_EVENT = "webexpress.webapp.formeditor.validation.failed";
+    // Event triggered after the workflow was stored as the unpublished draft.
+    static WORKFLOW_EDITOR_DRAFT_SAVED_EVENT = "webexpress.webapp.workfloweditor.draft.saved";
+    // Event triggered after the unpublished draft of a workflow was dropped and the published workflow re-loaded.
+    static WORKFLOW_EDITOR_DRAFT_DISCARDED_EVENT = "webexpress.webapp.workfloweditor.draft.discarded";
+    // Event triggered after the workflow was published, which ends the draft.
+    static WORKFLOW_EDITOR_PUBLISHED_EVENT = "webexpress.webapp.workfloweditor.published";
     // Event triggered when a remote user joins a CollaborativeCtrl container.
     static COLLABORATIVE_USER_JOIN = "webexpress.webapp.collaborative.user.join";
     // Event triggered when a remote user leaves a CollaborativeCtrl container.
@@ -417,6 +425,8 @@ webexpress.webapp.Event = class {
     static WATCHER_ADDED_EVENT = "webexpress.webapp.watcher.added";
     // Event triggered when a watcher is removed
     static WATCHER_REMOVED_EVENT = "webexpress.webapp.watcher.removed";
+    // Event triggered when the assignee of an object was changed or removed
+    static ASSIGNMENT_CHANGED_EVENT = "webexpress.webapp.assignment.changed";
     // Event triggered when a tag is added
     static TAG_ADDED_EVENT = "webexpress.webapp.tag.added";
     // Event triggered when a tag is removed

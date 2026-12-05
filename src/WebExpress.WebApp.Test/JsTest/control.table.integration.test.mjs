@@ -44,8 +44,9 @@ async function afterDebounce() {
 async function crewTable() {
     const rt = loadControl({ deps: ["webexpress.webapp.table.model.js"], file: "webexpress.webapp.table.js" });
     rt.wxapp.MessageQueue = { dispatchLocal() { } };
-    const net = { reads: 0, writes: 0, refuse: false };
+    const net = { reads: 0, writes: 0, refuse: false, urls: [] };
     rt.setFetch(async (url, init) => {
+        net.urls.push(String(url));
         if (init && init.method && init.method !== "GET") {
             net.writes += 1;
             return net.refuse
@@ -115,14 +116,19 @@ test("reorder, sort, edit, reload and a refused change leave footer and selectio
     assert.deepEqual(columnIds(table), ["ship", "name", "role"]);
     assertFooterUnderHeaders(table);
 
-    // a sort by the name sorts by the name, wherever its column stands now
+    // a sort by the name asks the server for the name order, wherever its column stands
+    // now; a page holds only part of the result, so it is not ordered on the page
     const nameHeader = table._head.querySelectorAll(".wx-col-header").find((el) => el.dataset.columnId === "name");
+    const readsBeforeSort = net.reads;
     table._onHeadClick({ target: nameHeader });
     table._store.flush();
-    assert.deepEqual(table._rows.map((r) => r.id), ["r2", "r1", "r3"], "Emma, Grace, Leo");
     assert.equal(table._orderBy, "name");
     assert.equal(table._orderDir, "asc");
     await settle();
+    assert.equal(net.reads, readsBeforeSort + 1, "the header sort loads once");
+    assert.match(net.urls.at(-1), /[?&]o=name(&|$)/);
+    assert.match(net.urls.at(-1), /[?&]d=asc(&|$)/);
+    assert.equal(nameHeader.getAttribute("aria-sort"), "ascending", "the header shows the order the server applied");
 
     // an edit in the role of the selected row changes that cell only
     table.selectRow("r2");

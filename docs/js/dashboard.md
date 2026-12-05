@@ -6,12 +6,12 @@ The `DashboardCtrl` (`wx-webapp-dashboard`) arranges widgets into independent ve
 
 ```
 ┌───────────────────────────────────────────────── ⋮ (board menu) ┐
-│  ● Locations        │  ● Inventory      │  ● Crew           ⋮    │
-│  ┌───────────── ⋮ ┐  │  ┌──────────── ⋮ ┐ │  ┌──────────── ⋮ ┐    │
+│  ● Locations        │  ● Inventory      │  ● Crew           ⋮   │
+│  ┌───────────── ⋮ ┐  │  ┌──────────── ⋮ ┐ │  ┌──────────── ⋮ ┐   │
 │  │⠿ Scumm Bar    │  │  │⠿ Inventory   │ │  │⠿ Velocity     │    │
 │  │ …content…     │  │  │ …content…    │ │  │ …chart…       │    │
 │  └───────────────┘  │  └──────────────┘ │  └───────────────┘    │
-└──────────────────────────────────────────────────────────────────┘
+└─────────────────────────────────────────────────────────────────┘
    ● = column color   ⠿ = move handle   ⋮ = "…" menu (hover)
 ```
 
@@ -31,6 +31,7 @@ The controller bootstraps from a host element carrying the `wx-webapp-dashboard`
 | `data-addable-column`        | The board "…" menu entry **New column**.                                                    |
 | `data-addable-widget`        | The board "…" menu **Add item** section, populated from the server's `availableWidgets`.    |
 | `data-configurable-widget`   | The **Settings** entry in each widget's "…" menu (always name + color, plus type fields).    |
+| `data-menu-target`           | Places the board "…" menu into that target (`slot:tab-toolbar`, the header of the enclosing tab) instead of a row above the columns; it is shown while the board is. Without a target, or when it does not exist, the menu keeps its row. Server side: `ControlDataDashboard.MenuTarget`. |
 
 Each attribute is emitted only when its `ControlDataDashboard` flag is set, so a read-only board carries none of them and offers no affordances.
 
@@ -196,6 +197,23 @@ new ControlDataDashboard("board")
 ```
 
 The host is marked `wx-fill`, and a flex column host then drives the board: the columns scroll together below a menu bar that stays. In a `WebExpress.WebApp` shell the content panel becomes a flex column on its own as soon as a filling control is on the page, so `Fill` is all a page there has to set; elsewhere, make the host a flex column with `min-height: 0`. A host that hands nothing down leaves the board at `--wx-dashboard-height` (default `70vh`), **never at its content height** — the columns only scroll while the board is bounded. `max-height: 100%` keeps it inside a host that does have an extent.
+
+## Search and quickbar
+
+A board follows a search box and a quickbar the way a table does: `Bind` takes a `BindSearch` naming the search box and a `BindQuickbar` (on `ControlDashboard` as on `ControlDataDashboard`). The search term and the active filters reach the widgets whose type is registered as `queryable` (see the widget definition in the [WebUI reference](../../../WebExpress.WebUI/docs/js/webexpress.webui.md)), which draw themselves again with the new query; when the definition of an active filter changes, the quickbar bind tells the board the same selection again.
+
+```csharp
+new ControlDataDashboard("board")
+{
+    Fill = _ => true,
+    Bind = _ => new Binding()
+        .Add(new BindSearch() { Source = "board-search" })
+        .Add(new BindQuickbar())
+}
+    .DataService<MyDashboardApi>(svc => svc.Method(HttpMethod.Get).UpdateMethod(HttpMethod.Put));
+```
+
+The board marks itself `wx-dashboard-queryable` while it holds a queryable widget; a page shows its search box and quickbar only then by a rule on their common host. The quickbar bind leaves a board bound to a ViewState resource alone, since the shared state owns the selection there; a board whose widgets follow a quickbar is therefore bound standalone.
 
 ## ViewState Binding
 

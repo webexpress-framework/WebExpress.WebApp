@@ -37,6 +37,9 @@ webexpress.webapp.DropdownCtrl = class extends webexpress.webui.DropdownCtrl {
         this._searchPlaceholder = element.dataset.searchplaceholder || this._i18n(
             "webexpress.webapp:dropdown.search.placeholder", "");
 
+        // the address starring an item; without it the dropdown shows no stars
+        this._starUri = element.dataset.starUri || null;
+
         // data service used to fetch the dropdown items through the service
         // layer; the endpoint is authored in C# through the wx-service island
         const islandServices = webexpress.webapp.ServiceRegistry.fromElement(element);
@@ -253,7 +256,144 @@ webexpress.webapp.DropdownCtrl = class extends webexpress.webui.DropdownCtrl {
         });
 
         li.appendChild(a);
+
+        // an item the user can star carries its star beside the link, so the two share a row
+        if (this._starUri && typeof item.starred === "boolean" && item.id) {
+            li.classList.add("wx-dropdown-row");
+            li.appendChild(this._createStar(item));
+        }
+
         return li;
+    }
+
+    /**
+     * Creates the star of an item. A star is no entry: it marks the item and keeps the menu
+     * open, refilled with the item moved into or out of the starred section.
+     * @param {Object} item - The item.
+     * @returns {HTMLElement} The star button.
+     */
+    _createStar(item) {
+        const on = item.starred === true;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "wx-dropdown-star btn btn-sm" + (on ? " active" : "");
+        button.title = on
+            ? this._i18n("webexpress.webapp:dropdown.unstar", "Remove star")
+            : this._i18n("webexpress.webapp:dropdown.star", "Star");
+        button.setAttribute("aria-label", button.title);
+        button.setAttribute("aria-pressed", on ? "true" : "false");
+        button.dataset.item = String(item.id);
+        button.appendChild(webexpress.webui.Icon.create("star"));
+
+        // the menu closes on a click of an entry and on a press outside the scroll region's
+        // links; the star stops both
+        for (const type of ["mousedown", "pointerdown"]) {
+            button.addEventListener(type, (e) => e.stopPropagation());
+        }
+        button.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.toggleStar(item.id);
+        });
+
+        return button;
+    }
+
+    /**
+     * Stars an item or takes its star away. The menu shows the change at once and posts it to
+     * the star address; a refusal puts the star back.
+     * @param {string} id - The item id.
+     * @returns {Promise<boolean>} Whether the change was stored.
+     */
+    async toggleStar(id) {
+        const key = String(id);
+        const item = this._allItems.find((x) => String(x.id) === key);
+
+        if (!this._starUri || !item || typeof item.starred !== "boolean") {
+            return false;
+        }
+
+        const next = !item.starred;
+        const apply = (value) => {
+            for (const x of this._allItems) {
+                if (String(x.id) === key) {
+                    x.starred = value;
+                }
+            }
+            this._applyFilter(this._searchTerm);
+            Array.from(this._dynamicList?.querySelectorAll(".wx-dropdown-star") || [])
+                .find((x) => x.dataset.item === key)?.focus({ preventScroll: true });
+        };
+
+        apply(next);
+
+        let ok = false;
+        try {
+            const res = await webexpress.webapp.ServiceRegistry.request(this._starUri, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({ id: key, starred: next })
+            });
+            ok = Boolean(res && res.ok);
+        } catch (err) {
+            console.error("failed to star the dropdown item:", err);
+        }
+
+        if (!ok) {
+            apply(!next);
+        }
+
+        return ok;
+    }
+
+    /**
+     * Arranges the loaded items: the starred ones first, under a heading of their own, then
+     * the others under the groups they name, a heading wherever the group changes. Items an
+     * endpoint already arranged with headings or dividers keep its order.
+     * @param {Array<Object>} items - The items.
+     * @returns {Array<Object>} The items with their headings.
+     */
+    _arrange(items) {
+        const entries = items.filter((x) => x.type !== "header" && x.type !== "divider");
+
+        if (entries.length !== items.length) {
+            return items;
+        }
+
+        const starred = this._starUri ? entries.filter((x) => x.starred === true) : [];
+
+        if (!starred.length && !entries.some((x) => x.group)) {
+            return items;
+        }
+
+        const arranged = [];
+
+        if (starred.length) {
+            arranged.push({ type: "header", text: this._i18n("webexpress.webapp:dropdown.starred", "Starred") });
+            arranged.push(...starred);
+        }
+
+        let group;
+        for (const item of entries) {
+            if (starred.includes(item)) {
+                continue;
+            }
+
+            const next = item.group || null;
+            if (next !== group) {
+                // an item without a group after a section is set apart by a rule
+                if (next) {
+                    arranged.push({ type: "header", text: next });
+                } else if (arranged.length) {
+                    arranged.push({ type: "divider" });
+                }
+                group = next;
+            }
+
+            arranged.push(item);
+        }
+
+        return arranged;
     }
 
     /**
@@ -502,6 +642,9 @@ webexpress.webapp.DropdownCtrl = class extends webexpress.webui.DropdownCtrl {
         const color = apiItem.color || null;
         const disabled = Boolean(apiItem.disabled);
         const role = apiItem.role || null;
+        // whether the user starred the item; null for an item that carries no star
+        const starred = typeof apiItem.starred === "boolean" ? apiItem.starred : null;
+        const group = apiItem.group || null;
 
         const dataTuples = [];
         if (apiItem.data && typeof apiItem.data === "object") {
@@ -531,7 +674,9 @@ webexpress.webapp.DropdownCtrl = class extends webexpress.webui.DropdownCtrl {
             data: dataTuples,
             aria: ariaTuples,
             role: role,
-            
+            starred: starred,
+            group: group,
+
             // action attributes to be used by _createMenuItem
             primaryAction: apiItem.primaryAction || null,
             secondaryAction: apiItem.secondaryAction || null,
@@ -568,7 +713,7 @@ webexpress.webapp.DropdownCtrl = class extends webexpress.webui.DropdownCtrl {
             remaining--;
         }
 
-        this._updateDynamicItems(limited);
+        this._updateDynamicItems(this._arrange(limited));
     }
 
     /**

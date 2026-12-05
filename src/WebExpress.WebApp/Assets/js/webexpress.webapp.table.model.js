@@ -34,6 +34,15 @@ webexpress.webapp.tableModel = {
             }
         }
 
+        // a grouping or hierarchy is named by the option id the endpoint defined it under
+        if (state.groupBy) {
+            params.groupBy = state.groupBy;
+        }
+
+        if (state.hierarchy) {
+            params.hierarchy = state.hierarchy;
+        }
+
         return params;
     },
 
@@ -239,6 +248,10 @@ webexpress.webapp.tableModel = {
                 bind: r.bind || null,
                 cells: r.cells || [],
                 options: r.options || null,
+                // the group a top-level row is shown in and whether it is only context, as the
+                // server arranged it for a quickbar
+                group: r.group ?? null,
+                context: r.context === true,
                 children: [],
                 parent: parent,
                 expanded: isExpanded

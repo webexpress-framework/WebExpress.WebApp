@@ -134,6 +134,18 @@ namespace WebExpress.WebApp.WebData
         public DataResourceBuilder OrderDir() => Param("orderDir");
 
         /// <summary>
+        /// Binds the grouping parameter, which a quickbar writes.
+        /// </summary>
+        /// <returns>The builder for chaining.</returns>
+        public DataResourceBuilder GroupBy() => Param("groupBy");
+
+        /// <summary>
+        /// Binds the hierarchy parameter, which a quickbar writes.
+        /// </summary>
+        /// <returns>The builder for chaining.</returns>
+        public DataResourceBuilder Hierarchy() => Param("hierarchy");
+
+        /// <summary>
         /// Binds the id parameter.
         /// </summary>
         /// <returns>The builder for chaining.</returns>

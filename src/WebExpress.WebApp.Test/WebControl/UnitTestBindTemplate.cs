@@ -80,6 +80,28 @@ namespace WebExpress.WebApp.Test.WebControl
         }
 
         /// <summary>
+        /// Tests that the query mode is rendered with its parameter name and target, which the
+        /// tab control reads to extend the addresses of a pane.
+        /// </summary>
+        [Fact]
+        public void ApplyUserAttributesRendersQueryMode()
+        {
+            // arrange
+            var div = new HtmlElementTextContentDiv();
+            var bind = new BindTemplate()
+                .Add("tab", TypeBindMode.Query, "wx-service", "v");
+
+            // act
+            bind.ApplyUserAttributes(div);
+
+            // assert
+            var html = div.ToString();
+            Assert.Contains("data-wx-bind-tab-mode=\"query\"", html);
+            Assert.Contains("data-wx-bind-tab-target=\"wx-service\"", html);
+            Assert.Contains("data-wx-bind-tab-name=\"v\"", html);
+        }
+
+        /// <summary>
         /// Tests that removing a key updates the rendered bindings.
         /// </summary>
         [Fact]

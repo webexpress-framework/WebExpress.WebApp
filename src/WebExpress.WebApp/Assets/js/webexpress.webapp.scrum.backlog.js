@@ -369,6 +369,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
                 if (!r.ok) {
                     throw new Error(r.error ? r.error.message : ("HTTP " + r.status));
                 }
+                this._announceSaved("sprint.create");
                 return r.data;
             })
             .catch((err) => {
@@ -391,6 +392,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
                 if (!r.ok) {
                     throw new Error(r.error ? r.error.message : ("HTTP " + r.status));
                 }
+                this._announceSaved("sprint.update");
                 return r.data;
             })
             .catch((err) => {
@@ -413,12 +415,23 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
                 if (!r.ok && r.status !== 204) {
                     throw new Error(r.error ? r.error.message : ("HTTP " + r.status));
                 }
+                this._announceSaved("sprint.delete");
                 return undefined;
             })
             .catch((err) => {
                 console.error("ScrumBacklogCtrl: failed to delete sprint", err);
                 return undefined;
             });
+    }
+
+    /**
+     * Announces a change the server stored, so a summary of the same items on the page (the
+     * sprint header, the team workload) can read itself again.
+     * @param {string} action - What was stored.
+     * @returns {void}
+     */
+    _announceSaved(action) {
+        this._dispatch(webexpress.webui.Event.SAVED_EVENT, { action: action });
     }
 
     /**
@@ -438,6 +451,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
                 if (!r.ok) {
                     throw new Error(r.error ? r.error.message : ("HTTP " + r.status));
                 }
+                this._announceSaved("rank");
                 return r.data;
             })
             .catch((err) => {
@@ -474,6 +488,8 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
                     for (const it of items) {
                         this._persistItemRank(it);
                     }
+                } else if (r.ok) {
+                    this._announceSaved("rank");
                 }
             })
             .catch(() => {

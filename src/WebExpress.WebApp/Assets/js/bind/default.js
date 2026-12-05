@@ -34,7 +34,7 @@
  *   data-wx-bind="paging"           - drives a data component from a pager
  *     data-wx-source-paging="#id"   - the pager whose page is applied
  *
- *   data-wx-bind="filter"           - drives a data component from the
+ *   data-wx-bind="quickbar"           - drives a data component from the
  *                                     quickfilter bar; the filter registry owns
  *                                     the selection and announces it globally,
  *                                     so no source selector is needed
@@ -498,25 +498,55 @@
         return sender === named || (typeof sender.contains === "function" && sender.contains(named));
     }
 
-    // filter bind - applies the quickfilter selection to the data control that
-    // renders the result.
+    /**
+     * Resolves the quickbar scope a reader belongs to: its own or that of the nearest
+     * ancestor, the same rule the filter registry resolves a bar's scope with.
+     * @param {HTMLElement} element - The bound data control.
+     * @returns {string} The scope, or an empty string for the document-wide registry.
+     */
+    function scopeOf(element) {
+        for (let node = element; node && node.getAttribute; node = node.parentElement) {
+            const scope = node.getAttribute("data-wx-quickbar-scope");
+
+            if (scope) {
+                return scope;
+            }
+        }
+
+        return "";
+    }
+
+    // quickbar bind - applies the quickbar of the reader's scope to the data control
+    // that renders the result: the filter selection through filter(), the sort,
+    // grouping and hierarchy through their setters, which re-query the server.
     //
     // The filter registry owns the selection and announces it on the document
     // without a sender, which is what tells its event apart from the search
     // box's: only the registry's carries the active filter list. A control bound
-    // to a ViewState resource is driven by the quickfilter through the shared
-    // state instead - the quickfilter writes the selection there and re-queries
+    // to a ViewState resource is driven by the quickbar through the shared
+    // state instead - the quickbar writes the selection there and re-queries
     // centrally - so it is deliberately left alone here and does not query twice
-    webexpress.webui.Binds.register("filter", {
+    webexpress.webui.Binds.register("quickbar", {
         bind(element) {
             if (element.getAttribute("data-wx-resource") || element.getAttribute("data-wx-model-query")) {
                 return;
             }
 
+            const scope = scopeOf(element);
+
+            onRemove(element, webexpress.webui.ArrangeRegistry.follow(element,
+                () => readerOf(element, ["setSort", "setGroup", "setHierarchy"])));
+
             const handler = (event) => {
                 const filters = event.detail && event.detail.activeFilters;
 
                 if (!Array.isArray(filters)) {
+                    return;
+                }
+
+                // every registry announces on the document, so without the scope check a
+                // second bar on the page would drive this reader as well
+                if ((event.detail.scope || "") !== scope) {
                     return;
                 }
 
@@ -527,15 +557,40 @@
                 }
 
                 if (typeof component.filter !== "function") {
-                    console.warn("filter bind on a component without a filter method", element);
+                    console.warn("quickbar bind on a component without a filter method", element);
                     return;
                 }
 
                 component.filter(filters.join(","));
             };
 
+            // the definition of an active filter may change while the selection stays: the
+            // reader is told the same selection again, so it re-queries what the changed
+            // filter now means rather than keeping the rows of its old definition
+            const definitionHandler = (event) => {
+                if ((event.detail?.scope || "") !== scope) {
+                    return;
+                }
+
+                const active = webexpress.webui.FilterRegistry.forElement(element).getActiveFilters();
+
+                if (!active.includes(event.detail?.id)) {
+                    return;
+                }
+
+                const component = readerOf(element, ["filter"]);
+
+                if (typeof component?.filter === "function") {
+                    component.filter(active.join(","));
+                }
+            };
+
             document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, handler);
-            onRemove(element, () => document.removeEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, handler));
+            document.addEventListener(webexpress.webui.Event.CHANGE_FILTER_DEFINITION_EVENT, definitionHandler);
+            onRemove(element, () => {
+                document.removeEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, handler);
+                document.removeEventListener(webexpress.webui.Event.CHANGE_FILTER_DEFINITION_EVENT, definitionHandler);
+            });
         }
     });
 })();

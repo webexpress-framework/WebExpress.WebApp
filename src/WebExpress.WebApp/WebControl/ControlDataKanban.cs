@@ -64,6 +64,16 @@ namespace WebExpress.WebApp.WebControl
         public Func<IRenderControlContext, bool> AddableSwimlane { get; set; }
 
         /// <summary>
+        /// Gets or sets where the board "…" menu is placed: null keeps it in a row of its
+        /// own above the columns; a target of <see cref="SlotTarget"/> places it there in
+        /// the browser, for example <see cref="SlotTarget.TabToolbar"/> into the header of
+        /// the enclosing tab beside the view switch, where it is shown while the board is.
+        /// The row above the columns is then dropped. A target that does not exist leaves
+        /// the menu above the columns.
+        /// </summary>
+        public Func<IRenderControlContext, string> MenuTarget { get; set; }
+
+        /// <summary>
         /// Gets or sets a value indicating whether a swimlane can be renamed
         /// through its "…" menu. The new swimlane list is persisted to the REST
         /// endpoint.
@@ -169,6 +179,17 @@ namespace WebExpress.WebApp.WebControl
         public Func<IRenderControlContext, bool> Fill { get; set; } = _ => false;
 
         /// <summary>
+        /// Gets or sets the id of the page's form dialog in which the board opens the dialog a
+        /// card move needs (see <see cref="WebRestApi.RestApiKanbanCard.MoveDialogs"/>).
+        /// </summary>
+        /// <remarks>
+        /// Null keeps the client default <c>modal-form</c>, the id the applications give the
+        /// form dialog they place on every page. A page without that dialog opens the move
+        /// dialog as a page of its own.
+        /// </remarks>
+        public Func<IRenderControlContext, string> MoveDialogModal { get; set; }
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         /// <param name="id">The control id.</param>
@@ -197,6 +218,8 @@ namespace WebExpress.WebApp.WebControl
             var configurableSwimlane = ConfigurableSwimlane?.Invoke(renderContext) ?? false;
             var selectable = Selectable?.Invoke(renderContext) ?? true;
             var fill = Fill?.Invoke(renderContext) ?? false;
+            var moveDialogModal = MoveDialogModal?.Invoke(renderContext);
+            var menuTarget = MenuTarget?.Invoke(renderContext);
 
             var html = new HtmlElementTextContentDiv()
             {
@@ -217,6 +240,8 @@ namespace WebExpress.WebApp.WebControl
                 // emitted only to opt out, so the attribute stays absent on the common
                 // selectable board and the client default carries it
                 .AddUserAttribute("data-selectable", selectable ? null : "false")
+                .AddUserAttribute("data-move-dialog-modal", string.IsNullOrWhiteSpace(moveDialogModal) ? null : moveDialogModal)
+                .AddUserAttribute("data-menu-target", string.IsNullOrWhiteSpace(menuTarget) ? null : menuTarget)
                 .EmitDataIslands(this, renderContext);
 
             return html;

@@ -252,6 +252,40 @@ namespace WebExpress.WebApp.WebControl
         }
 
         /// <summary>
+        /// Declares the draft service of the workflow editor, which stores the unpublished
+        /// workflow with PUT, answers whether one exists with GET and drops it with DELETE.
+        /// With it declared, the data service is reached only through publish, so the
+        /// running processes see a change only once it is published.
+        /// </summary>
+        /// <typeparam name="TEndpoint">The endpoint type that owns the route.</typeparam>
+        /// <param name="control">The workflow control.</param>
+        /// <param name="configure">An optional adjustment of the preset.</param>
+        /// <returns>The control for chaining.</returns>
+        public static ControlDataWorkflow DraftService<TEndpoint>(this ControlDataWorkflow control, Action<DataServiceDescriptor> configure = null)
+            where TEndpoint : IEndpoint
+        {
+            var endpoint = Endpoint<TEndpoint>();
+            var domains = Domains<TEndpoint>();
+
+            // the draft is declared apart from the ServiceFactories the presets add to,
+            // because assigning the single ServiceFactory replaces all of them
+            control.DraftServiceFactory = renderContext =>
+            {
+                var descriptor = DataServiceDescriptor.DraftData(endpoint(renderContext));
+
+                foreach (var domain in domains)
+                {
+                    descriptor.WithDomain(domain);
+                }
+
+                configure?.Invoke(descriptor);
+                return descriptor;
+            };
+
+            return control;
+        }
+
+        /// <summary>
         /// Declares the standard data service of the remote dropdown, which
         /// queries its items with GET.
         /// </summary>
@@ -452,6 +486,47 @@ namespace WebExpress.WebApp.WebControl
         /// <param name="configure">An optional adjustment of the preset.</param>
         /// <returns>The control for chaining.</returns>
         public static ControlDataWatcher UsersService<TEndpoint>(this ControlDataWatcher control, Action<DataServiceDescriptor> configure = null)
+            where TEndpoint : IEndpoint
+        {
+            if (control != null)
+            {
+                control.UsersFactory = _ => DataTypeName.Of<TEndpoint>();
+            }
+
+            return AddPreset(control, UsersPreset, Endpoint<TEndpoint>(), Domains<TEndpoint>(), configure);
+        }
+
+        /// <summary>
+        /// Declares the standard data service of the assignment row, which loads the
+        /// assignment with GET, assigns with PUT and unassigns with DELETE against the
+        /// same base.
+        /// </summary>
+        /// <typeparam name="TEndpoint">The endpoint type that owns the route.</typeparam>
+        /// <param name="control">The assignment control.</param>
+        /// <param name="configure">An optional adjustment of the preset.</param>
+        /// <returns>The control for chaining.</returns>
+        public static ControlDataAssignment DataService<TEndpoint>(this ControlDataAssignment control, Action<DataServiceDescriptor> configure = null)
+            where TEndpoint : IEndpoint
+        {
+            return AddPreset(control, DataServiceDescriptor.Data, Endpoint<TEndpoint>(), Domains<TEndpoint>(), configure);
+        }
+
+        /// <summary>
+        /// Declares the users service of the assignment row, which resolves the candidates
+        /// of the "assign to" search with GET. Without it the row offers only "assign to
+        /// me" and "unassign".
+        /// </summary>
+        /// <remarks>
+        /// As for the watcher, one call serves both modes: it declares the owned users island of
+        /// a standalone row and the binding to the ViewState users service of the same type. The
+        /// renderer emits the island only standalone and the binding only when the row renders a
+        /// ViewState resource.
+        /// </remarks>
+        /// <typeparam name="TEndpoint">The endpoint type that owns the route.</typeparam>
+        /// <param name="control">The assignment control.</param>
+        /// <param name="configure">An optional adjustment of the preset.</param>
+        /// <returns>The control for chaining.</returns>
+        public static ControlDataAssignment UsersService<TEndpoint>(this ControlDataAssignment control, Action<DataServiceDescriptor> configure = null)
             where TEndpoint : IEndpoint
         {
             if (control != null)
@@ -733,7 +808,7 @@ namespace WebExpress.WebApp.WebControl
         /// <param name="control">The quickfilter control.</param>
         /// <param name="configure">An optional adjustment of the preset.</param>
         /// <returns>The control for chaining.</returns>
-        public static ControlDataQuickfilter DataService<TEndpoint>(this ControlDataQuickfilter control, Action<DataServiceDescriptor> configure = null)
+        public static ControlDataQuickbar DataService<TEndpoint>(this ControlDataQuickbar control, Action<DataServiceDescriptor> configure = null)
             where TEndpoint : IEndpoint
         {
             return AddPreset(control, DataServiceDescriptor.QueryData, Endpoint<TEndpoint>(), Domains<TEndpoint>(), configure);
@@ -1281,6 +1356,15 @@ namespace WebExpress.WebApp.WebControl
         /// <returns>The control for chaining.</returns>
         public static ControlDataWatcher Resource<TResource>(this ControlDataWatcher control) where TResource : IDataResource
             => BindResource<ControlDataWatcher, TResource>(control);
+
+        /// <summary>
+        /// Binds the assignment row to a ViewState resource by type.
+        /// </summary>
+        /// <typeparam name="TResource">The resource type.</typeparam>
+        /// <param name="control">The assignment control.</param>
+        /// <returns>The control for chaining.</returns>
+        public static ControlDataAssignment Resource<TResource>(this ControlDataAssignment control) where TResource : IDataResource
+            => BindResource<ControlDataAssignment, TResource>(control);
 
         /// <summary>
         /// Binds the scrum sprint card to a ViewState resource by type.

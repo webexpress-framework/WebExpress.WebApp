@@ -31,5 +31,29 @@ namespace WebExpress.WebApp.WebRestApi
         /// </summary>
         [JsonPropertyName("uri")]
         public string Uri { get; set; }
+
+        /// <summary>
+        /// Gets or sets the address of an image the entry shows before its text, for example
+        /// the avatar of an account, or null.
+        /// </summary>
+        [JsonPropertyName("image")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string Image { get; set; }
+
+        /// <summary>
+        /// Gets or sets the css class of an icon the entry shows before its text, or null.
+        /// </summary>
+        [JsonPropertyName("icon")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string Icon { get; set; }
+
+        /// <summary>
+        /// Gets or sets the group the entry belongs to, shown as a heading above it. The client
+        /// writes a heading wherever the group changes, so the entries of a group are returned
+        /// one after another; a heading whose entries a filter took away is left out.
+        /// </summary>
+        [JsonPropertyName("group")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string Group { get; set; }
     }
 }

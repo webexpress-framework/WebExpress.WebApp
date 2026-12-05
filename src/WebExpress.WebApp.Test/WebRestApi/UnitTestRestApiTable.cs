@@ -357,6 +357,42 @@ Content-Type: application/json
         }
 
         /// <summary>
+        /// Tests that the column a client sorts by orders the rows by the property behind it,
+        /// and that an unknown column leaves the order alone instead of failing the response.
+        /// </summary>
+        [Theory]
+        [InlineData("key", "asc", "A,B,C")]
+        [InlineData("key", "desc", "C,B,A")]
+        [InlineData("state", "asc", "B,C,A")]
+        [InlineData("unknown", "asc", "B,A,C")]
+        public void Retrieve_Sorted(string column, string direction, string expected)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var table = new TestRestApiTable(
+            [
+                new TestIndexItem { Id = Guid.NewGuid(), Key = "B", State = "a" },
+                new TestIndexItem { Id = Guid.NewGuid(), Key = "A", State = "c" },
+                new TestIndexItem { Id = Guid.NewGuid(), Key = "C", State = "b" }
+            ], "Title");
+            var request = UnitTestControlFixture.CreateRequestMock();
+            request.AddParameter(new Parameter("o", column, ParameterScope.Parameter));
+            request.AddParameter(new Parameter("d", direction, ParameterScope.Parameter));
+
+            // act
+            var result = table.Retrieve(request);
+
+            // validation
+            Assert.Equal(200, result.Status);
+
+            using var doc = JsonDocument.Parse((byte[])result.Content);
+            var keys = doc.RootElement.GetProperty("rows").EnumerateArray()
+                .Select(x => x.GetProperty("cells")[0].GetProperty("content").GetString());
+
+            Assert.Equal(expected, string.Join(",", keys));
+        }
+
+        /// <summary>
         /// A table that keeps the default query mode or chooses one, and opens its WQL filter
         /// to the test.
         /// </summary>

@@ -89,7 +89,7 @@ const WEBUI_BASE_CONTROLS = [
     "webexpress.webui.dnf.js",
     "webexpress.webui.input.dnf.js",
     "webexpress.webui.input.password.js",
-    "webexpress.webui.quickfilter.js",
+    "webexpress.webui.quickbar.js",
     "webexpress.webui.input.tag.js",
     "webexpress.webui.tag.js",
     "webexpress.webui.traffic.light.js",
@@ -131,7 +131,7 @@ Object.defineProperty(NodeType, Symbol.hasInstance, {
 
 // the WebUI view layer (the renderer and the StateCtrl base), which WebUI includes
 // right after its core and the Data base of the engine extends
-const WEBUI_VIEW = ["webexpress.webui.renderer.js", "webexpress.webui.state.js", "webexpress.webui.dragdrop.js"];
+const WEBUI_VIEW = ["webexpress.webui.renderer.js", "webexpress.webui.state.js", "webexpress.webui.arrange.js", "webexpress.webui.dragdrop.js"];
 
 // the WebApp engine, in the load order the IncludeJavaScript attributes use
 const WEBAPP_ENGINE = [

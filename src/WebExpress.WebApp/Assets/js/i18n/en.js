@@ -4,6 +4,9 @@
 webexpress.webui.I18N.register("en", "webexpress.webapp", {
 
     "dropdown.search.placeholder": "Search...",
+    "dropdown.starred": "Starred",
+    "dropdown.star": "Star",
+    "dropdown.unstar": "Remove star",
     "search.suggestion.empty": "No matches found.",
 
     "statustask.none": "Unknown",
@@ -114,14 +117,16 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     // form editor
     "formeditor.form.default.name": "New form",
     "formeditor.form.fallback.name": "Form",
-    "formeditor.form.name.placeholder": "Form name",
-    "formeditor.form.description.placeholder": "Add a form description…",
     "formeditor.tab.default.name": "Default",
     "formeditor.tab.new.name": "Tab {0}",
     "formeditor.tab.fallback.name": "Tab",
+    "formeditor.tab.remove": "Remove tab",
+    "formeditor.tab.remove.label": "Remove tab {0}",
+    "formeditor.tab.remove.title": "Remove tab?",
+    "formeditor.tab.remove.message": "The tab “{0}” is removed together with everything in it ({1} fields). The change is saved at once and cannot be undone.",
+    "formeditor.tab.remove.confirm": "Remove",
+    "formeditor.tab.remove.error": "The tab could not be removed. Please try again.",
     "formeditor.tab.add": "+ Add tab",
-    "formeditor.preview.toggle.show": "Show preview",
-    "formeditor.preview.toggle.hide": "Hide preview",
     "formeditor.preview.title": "Live preview",
     "formeditor.preview.empty": "Empty tab - add fields from the structure pane.",
     "formeditor.preview.placeholder.enter": "Enter {0}",
@@ -274,6 +279,8 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "scrum.loading": "Loading...",
     "scrum.load_failed": "Failed to load sprint.",
     "scrum.retry": "Retry",
+    "scrum.sprint.collapse": "Fold sprint into one line",
+    "scrum.sprint.expand": "Show sprint details",
     "scrum.trend.no_data": "Trend: no data",
     "scrum.trend.on_track": "Trend: on track",
     "scrum.trend.behind": "Trend: behind",
@@ -373,6 +380,19 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "watcher.add": "Add watcher",
     "watcher.search.placeholder": "Search person…",
     "watcher.no.matches": "No matches",
+
+    // assignment
+    "assignment.caption": "Assignee",
+    "assignment.placeholder": "Unassigned",
+    "assignment.assign.me": "Assign to me",
+    "assignment.unassign": "Unassign",
+    "assignment.assign.to": "Assign to …",
+    "assignment.search.placeholder": "Search person…",
+    "assignment.search.label": "Search for the new assignee",
+    "assignment.no.matches": "No matches",
+    "assignment.heading": "Assignee",
+    "assignment.forbidden": "You may not change the assignee.",
+    "assignment.update.rejected": "The assignee was not changed.",
 
     // comments
     "chat.send": "Send",

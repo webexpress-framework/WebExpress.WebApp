@@ -4,7 +4,7 @@
  * The tab template item-binding vocabulary and the WebUI bind system share the
  * data-wx-bind attribute. A data control placed inside a tab template (for
  * example a DataTable, Tile or List wired to a shared search/filter/paging)
- * carries data-wx-bind="search,filter,paging" from the WebUI bind system, plus
+ * carries data-wx-bind="search,quickbar,paging" from the WebUI bind system, plus
  * its wx-service/wx-state islands as direct children. These tests pin that the
  * pane build only writes real item bindings and leaves a WebUI bind host - and
  * its islands - untouched, so the control still resolves its service and calls
@@ -38,7 +38,7 @@ test("a WebUI data-wx-bind host keeps its islands and wiring through the pane bu
     // system, carrying its wx-service island as a direct child
     const pane = rt.createElement("div");
     const table = rt.createElement("div");
-    table.setAttribute("data-wx-bind", "search,filter,paging");
+    table.setAttribute("data-wx-bind", "search,quickbar,paging");
     table.setAttribute("data-wx-source-search", "#search-host");
     const island = rt.createElement("wx-service");
     island.setAttribute("base-uri", "/api/table");
@@ -58,7 +58,7 @@ test("a WebUI data-wx-bind host keeps its islands and wiring through the pane bu
     );
     assert.equal(
         table.getAttribute("data-wx-bind"),
-        "search, filter, paging",
+        "search, quickbar, paging",
         "the WebUI bind keys are preserved so the controller still wires them"
     );
     assert.equal(
@@ -200,4 +200,58 @@ test("a binding target is resolved within the bound element, not across the pane
     assert.equal(own.getAttribute("data-uri"), "/api/tab/1", "the part inside the bound element is written");
     assert.equal(bound.getAttribute("data-uri"), "/api/tab/1", "the bound element itself stays a target");
     assert.equal(foreign.getAttribute("data-uri"), null, "the control next to it is left alone");
+});
+
+test("a query binding adds the parameter to the addresses of its targets and keeps the rest", () => {
+    const { rt, ctrl } = makeTab();
+
+    const pane = rt.createElement("div");
+    const service = rt.createElement("wx-service");
+    service.setAttribute("base-uri", "/api/{workspacekey}/table?class=42&v=old#rows");
+    const add = rt.createElement("button");
+    add.classList.add("wx-quickfilter-add");
+    add.setAttribute("data-wx-primary-action", "modal");
+    add.setAttribute("data-wx-primary-uri", "/quickfilters/add?view=issues&context=DEV");
+    const bare = rt.createElement("button");
+    bare.classList.add("wx-quickfilter-add");
+    pane.appendChild(service);
+    pane.appendChild(add);
+    pane.appendChild(bare);
+    pane.setAttribute("data-wx-bind", "tab");
+    pane.setAttribute("data-wx-bind-tab-mode", "query");
+    pane.setAttribute("data-wx-bind-tab-name", "v");
+    pane.setAttribute("data-wx-bind-tab-target", "wx-service, .wx-quickfilter-add");
+
+    ctrl._applyBindings(pane, { id: "t1" }, { tab: "7f3e" });
+
+    assert.equal(service.getAttribute("base-uri"), "/api/{workspacekey}/table?class=42&v=7f3e#rows",
+        "a parameter of that name is replaced, placeholders, other parameters and the fragment are kept");
+    assert.equal(add.getAttribute("data-wx-primary-uri"), "/quickfilters/add?view=issues&context=DEV&v=7f3e",
+        "the address of an action is extended as well");
+    assert.equal(add.getAttribute("data-wx-primary-action"), "modal", "an attribute that holds no address is left alone");
+    assert.equal(bare.getAttribute("data-wx-primary-uri"), null, "an address the element does not carry is not invented");
+});
+
+test("a query binding without a value leaves the addresses as rendered", () => {
+    const { rt, ctrl } = makeTab();
+
+    const pane = rt.createElement("div");
+    const service = rt.createElement("wx-service");
+    service.setAttribute("base-uri", "/api/table");
+    pane.appendChild(service);
+    pane.setAttribute("data-wx-bind", "tab");
+    pane.setAttribute("data-wx-bind-tab-mode", "query");
+    pane.setAttribute("data-wx-bind-tab-name", "v");
+    pane.setAttribute("data-wx-bind-tab-target", "wx-service");
+
+    ctrl._applyBindings(pane, { id: "t1" }, { tab: "" });
+
+    assert.equal(service.getAttribute("base-uri"), "/api/table");
+});
+
+test("an address without a query receives one", () => {
+    const { rt } = makeTab();
+
+    assert.equal(rt.wxapp.TabCtrl.withQueryParameter("/api/table", "v", "a b"), "/api/table?v=a%20b");
+    assert.equal(rt.wxapp.TabCtrl.withQueryParameter("https://host/api?x=1#top", "v", "1"), "https://host/api?x=1&v=1#top");
 });

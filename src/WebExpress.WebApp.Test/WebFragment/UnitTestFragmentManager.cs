@@ -235,7 +235,7 @@ namespace WebExpress.WebApp.Test.WebFragment
         /// Test helper for GetFragments assertions.
         /// </summary>
         [Fact]
-        public void GetFragments_RestQuickfilter_ContentSecondary_TestPageA() => AssertGetFragments(typeof(TestApplication), typeof(FragmentControlDataQuickfilter), typeof(SectionContentSecondary), typeof(TestPageA), 1, @"<div id=""webexpress-webapp-test-testfragmentcontroldataquickfilter"" class=""wx-webapp-quickfilter""></div>");
+        public void GetFragments_RestQuickbar_ContentSecondary_TestPageA() => AssertGetFragments(typeof(TestApplication), typeof(FragmentControlDataQuickbar), typeof(SectionContentSecondary), typeof(TestPageA), 1, @"<div id=""webexpress-webapp-test-testfragmentcontroldataquickbar"" class=""wx-webapp-quickbar"" role=""group"" aria-label=""Filter""></div>");
 
         /// <summary>
         /// Test the get fragments function of the fragment manager.

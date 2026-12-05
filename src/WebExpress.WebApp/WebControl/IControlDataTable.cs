@@ -33,6 +33,11 @@ namespace WebExpress.WebApp.WebControl
         Func<IRenderControlContext, bool> MovableRow { get; }
 
         /// <summary>
+        /// Gets whether a row can be selected to drive a detail view.
+        /// </summary>
+        Func<IRenderControlContext, bool> Selectable { get; }
+
+        /// <summary>
         /// Gets a value indicating whether the table takes the height its host
         /// offers instead of growing with its rows.
         /// </summary>

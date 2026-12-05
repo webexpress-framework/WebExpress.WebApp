@@ -97,3 +97,50 @@ test("restform destroy tears down without throwing", () => {
 
     assert.doesNotThrow(() => ctrl.destroy());
 });
+
+/**
+ * Verifies that switches submit boolean states while explicit checkbox values survive.
+ */
+test("restform submits switches as booleans and preserves explicit checkbox values", () => {
+    // arrange
+    const { wxapp, createElement } = load();
+    const element = createElement("form");
+    const checkbox = createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "IsAbstract";
+    // browsers expose the default value even when the attribute is absent
+    checkbox.value = "on";
+    checkbox.checked = true;
+    element.elements = [checkbox];
+    const ctrl = new wxapp.RestFormCtrl(element);
+
+    // act
+    const enabled = ctrl._buildPayload();
+    checkbox.checked = false;
+    const disabled = ctrl._buildPayload();
+    checkbox.checked = true;
+    checkbox.setAttribute("value", "on");
+    const explicit = ctrl._buildPayload();
+
+    // validation
+    assert.equal(enabled.IsAbstract, true);
+    assert.equal(disabled.IsAbstract, false);
+    assert.equal(explicit.IsAbstract, "on");
+});
+
+test("restform names the status of a load that failed", async () => {
+    const { wxapp, createElement, setFetch, document, sandbox } = load();
+    sandbox.window = { location: { origin: "http://localhost" } };
+    setFetch(async () => ({ ok: false, status: 404, headers: { get: () => "application/json" }, json: async () => ({}) }));
+
+    const element = createElement("form");
+    appendServiceIsland(document, element, { baseUri: "/api/items" });
+    // the form loads on construction already; wait for that load to settle
+    const ctrl = new wxapp.RestFormCtrl(element);
+    for (let i = 0; i < 20 && ctrl._loading; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    const message = (ctrl.state.errors || []).join(" ");
+    assert.ok(message.includes("404") && !message.includes("{status}"), message);
+});

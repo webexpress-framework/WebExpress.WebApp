@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using WebExpress.WebApp.WebArrange;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -47,15 +48,22 @@ namespace WebExpress.WebApp.WebRestApi
         public IResponse Retrieve(IRequest request)
         {
             // read paging and filters; support both "filter" (frontend) and "search" (compat)
-            var pageNumber = request.ParseIntParameter("p", 0);
-            var pageSize = request.ParseIntParameter("l", 50);
+            var pageNumber = request.ParsePageNumber("p");
+            var pageSize = request.ParsePageSize("l", 50);
             var search = request.GetParameter("q")?.Value ?? string.Empty;
             var wql = request.GetParameter("wql")?.Value ?? null;
             var filters = request.GetParameter("f")?.Value?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];
+            var orderBy = request.GetParameter("o")?.Value;
+            var orderDirection = request.GetParameter("d")?.Value?.ToLowerInvariant();
             var query = new Query<TIndexItem>() as IQuery<TIndexItem>;
 
             try
             {
+                if (RetrieveArrangements(request) is { } arrangements)
+                {
+                    return arrangements;
+                }
+
                 if (!string.IsNullOrWhiteSpace(wql))
                 {
                     var parser = CreateWqlParser();
@@ -71,21 +79,44 @@ namespace WebExpress.WebApp.WebRestApi
                 // quickfilters
                 query = Filter(filters, query, request);
 
+                // a quickbar names an order the endpoint declared; a list has no columns, so
+                // otherwise the client names the property path itself
+                query = Sort(query, orderBy, path => path, orderDirection == "desc");
+
                 using var context = CreateContext();
 
-                // the size of the whole result is asked for before paging narrows the query,
-                // because that is the only point at which it can still be counted
-                var total = RetrieveTotal(query, context, request);
+                var arranged = Arrange(request, query, context, pageNumber * pageSize, pageSize, out var fault);
 
-                // paging
-                query = query.WithPaging(pageNumber * pageSize, pageSize);
+                if (fault is not null)
+                {
+                    return fault;
+                }
 
-                var items = RetrieveItems(query, context, request);
+                IEnumerable<RestApiListItem> items;
+                int total;
+
+                if (arranged is not null)
+                {
+                    items = arranged.Page.Select(x => ToItem(x, context, request)).Where(x => x is not null).ToList();
+                    total = arranged.Total;
+                }
+                else
+                {
+                    // the size of the whole result is asked for before paging narrows the query,
+                    // because that is the only point at which it can still be counted
+                    total = RetrieveTotal(query, context, request);
+
+                    // paging
+                    query = query.WithPaging(pageNumber * pageSize, pageSize);
+
+                    items = RetrieveItems(query, context, request);
+                }
 
                 var result = new RestApiListResult<TIndexItem>()
                 {
                     Title = I18N.Translate(request, Title),
                     Items = items,
+                    Groups = GroupsOf(arranged, request),
                     Pagination = new RestApiPaginationInfo()
                     {
                         PageNumber = pageNumber,
@@ -135,7 +166,57 @@ namespace WebExpress.WebApp.WebRestApi
         /// An enumerable collection that satisfy the query criteria. The
         /// collection is empty if no items match.
         /// </returns>
-        protected abstract IEnumerable<RestApiListItem> RetrieveItems(IQuery<TIndexItem> query, IQueryContext context, IRequest request);
+        protected virtual IEnumerable<RestApiListItem> RetrieveItems(IQuery<TIndexItem> query, IQueryContext context, IRequest request)
+        {
+            // an endpoint that describes its records once, through the source and the item of a
+            // record, needs no items hook of its own
+            var source = RetrieveSource(context, request);
+
+            return source is null
+                ? []
+                : query.Apply(source).AsEnumerable().Select(x => CreateListItem(x, context, request)).Where(x => x is not null).ToList();
+        }
+
+        /// <summary>
+        /// Creates the list item of one record. A grouping or hierarchy arranges records rather
+        /// than items, so an endpoint that offers one describes here how a record becomes an
+        /// item; the framework adds the group, the context mark and the children.
+        /// </summary>
+        /// <param name="item">The record.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The item, or null to leave the record out.</returns>
+        protected virtual RestApiListItem CreateListItem(TIndexItem item, IQueryContext context, IRequest request)
+        {
+            return null;
+        }
+
+        /// <summary>
+        /// Turns an arranged record into its item, with the items below it.
+        /// </summary>
+        /// <param name="node">The arranged record.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The item, or null when the endpoint creates none for the record.</returns>
+        private RestApiListItem ToItem(ArrangeNode<TIndexItem> node, IQueryContext context, IRequest request)
+        {
+            var item = CreateListItem(node.Item, context, request);
+
+            if (item is null)
+            {
+                return null;
+            }
+
+            item.Group = node.Group;
+            item.Context = node.IsContext;
+
+            if (node.Children.Count > 0)
+            {
+                item.Children = node.Children.Select(x => ToItem(x, context, request)).Where(x => x is not null).ToList();
+            }
+
+            return item;
+        }
 
         /// <summary>
         /// Returns how many items the filtered result holds in total, before paging narrows it.

@@ -1,6 +1,7 @@
 ﻿using WebExpress.WebApp.Test.Fixture;
 using WebExpress.WebApp.WebControl;
 using WebExpress.WebCore.WebUri;
+using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebPage;
 
 namespace WebExpress.WebApp.Test.WebControl
@@ -111,6 +112,32 @@ namespace WebExpress.WebApp.Test.WebControl
             var control = new ControlDataDashboard()
             {
                 Fill = _ => fill
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            // validation
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
+        /// Tests that the target of the board "…" menu is emitted only when one is given.
+        /// </summary>
+        [Theory]
+        [InlineData(null, @"<div id=""*"" class=""wx-webapp-dashboard""></div>")]
+        [InlineData(" ", @"<div id=""*"" class=""wx-webapp-dashboard""></div>")]
+        [InlineData(SlotTarget.TabToolbar, @"<div id=""*"" class=""wx-webapp-dashboard"" data-menu-target=""slot:tab-toolbar""></div>")]
+        public void MenuTarget(string target, string expected)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
+            var context = UnitTestControlFixture.CreateRenderContextMock(application);
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlDataDashboard()
+            {
+                MenuTarget = _ => target
             };
 
             // act

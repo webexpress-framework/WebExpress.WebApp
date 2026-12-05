@@ -263,6 +263,7 @@ Example for key `uri`:
 |`class`  |If `name` is set: adds class by value; otherwise replaces `className`.
 |`style`  |Writes CSS property (`name` required).
 |`toggle` |Toggles class in `name` by boolean truthiness (`name` required).
+|`query`  |Sets the query parameter `name` to the value on every address the target carries (`base-uri`, `href`, `src`, `data-uri`, `data-rest-uri`, `data-wx-primary-uri`, `data-wx-secondary-uri`); a parameter of that name is replaced, the rest of the address is kept as rendered, an empty value changes nothing (`name` required).
 
 ### Target Resolution
 
@@ -318,6 +319,29 @@ This ensures the resulting DOM contains only effective runtime attributes.
   <div class="card"></div>
 </div>
 ```
+
+### Query Mode
+
+A template renders once, so the addresses inside it cannot name the tab they serve. Replacing an
+address with one the tab item supplies would drop the parameters the page wrote into it; the
+`query` mode adds the tab's own parameter instead. Here every data service and the dialog of the
+add button learn the tab as `v`:
+
+```html
+<template
+  data-wx-bind="tab"
+  data-wx-bind-tab-mode="query"
+  data-wx-bind-tab-name="v"
+  data-wx-bind-tab-target="wx-service, .wx-quickfilter-add">
+  <div class="wx-webapp-table">
+    <wx-service base-uri="/api/table?class=42"></wx-service>
+  </div>
+  <button class="wx-quickfilter-add" data-wx-primary-uri="/quickfilters/add?view=issues"></button>
+</template>
+```
+
+For a tab item whose binding carries `tab: "7f3e…"` the service asks `/api/table?class=42&v=7f3e…`
+and the dialog opens `/quickfilters/add?view=issues&v=7f3e…`.
 
 ### HTML, Property, and Style Modes
 

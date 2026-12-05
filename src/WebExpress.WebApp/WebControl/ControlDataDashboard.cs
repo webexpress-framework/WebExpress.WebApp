@@ -64,6 +64,16 @@ namespace WebExpress.WebApp.WebControl
         public Func<IRenderControlContext, bool> AddableWidget { get; set; }
 
         /// <summary>
+        /// Gets or sets where the board "…" menu is placed: null keeps it in a row of its
+        /// own above the columns; a target of <see cref="SlotTarget"/> places it there in
+        /// the browser, for example <see cref="SlotTarget.TabToolbar"/> into the header of
+        /// the enclosing tab beside the view switch, where it is shown while the board is.
+        /// The row above the columns is then dropped. A target that does not exist leaves
+        /// the menu above the columns.
+        /// </summary>
+        public Func<IRenderControlContext, string> MenuTarget { get; set; }
+
+        /// <summary>
         /// Gets or sets a value indicating whether each widget offers a settings
         /// entry in its "…" menu. The settings dialog always carries the name and
         /// color, plus any type-specific fields the widget declares. The delete
@@ -96,6 +106,13 @@ namespace WebExpress.WebApp.WebControl
         /// shallower heading sets the level that keeps its outline without a gap.
         /// </summary>
         public Func<IRenderControlContext, int?> HeadingLevel { get; set; }
+
+        /// <summary>
+        /// Gets or sets the binding of the board to other controls: a <see cref="WebExpress.WebUI.WebControl.BindSearch"/>
+        /// and a <see cref="WebExpress.WebUI.WebControl.BindQuickbar"/> hand their query to the widgets whose type is
+        /// registered as queryable, which draw themselves again when it changes.
+        /// </summary>
+        public Func<IRenderControlContext, IBinding> Bind { get; set; }
 
         /// <summary>
         /// Gets the data service descriptors of the control, emitted together as
@@ -162,6 +179,7 @@ namespace WebExpress.WebApp.WebControl
             var addableWidget = AddableWidget?.Invoke(renderContext) ?? false;
             var configurableWidget = ConfigurableWidget?.Invoke(renderContext) ?? false;
             var fill = Fill?.Invoke(renderContext) ?? false;
+            var menuTarget = MenuTarget?.Invoke(renderContext);
 
             var html = new HtmlElementTextContentDiv()
             {
@@ -176,7 +194,10 @@ namespace WebExpress.WebApp.WebControl
                 .AddUserAttribute("data-addable-widget", addableWidget ? "true" : null)
                 .AddUserAttribute("data-configurable-widget", configurableWidget ? "true" : null)
                 .AddUserAttribute("data-heading-level", HeadingLevel?.Invoke(renderContext)?.ToString())
+                .AddUserAttribute("data-menu-target", string.IsNullOrWhiteSpace(menuTarget) ? null : menuTarget)
                 .EmitDataIslands(this, renderContext);
+
+            Bind?.Invoke(renderContext)?.ApplyUserAttributes(html);
 
             return html;
         }

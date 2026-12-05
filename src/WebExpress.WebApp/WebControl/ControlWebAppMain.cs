@@ -153,7 +153,7 @@ namespace WebExpress.WebApp.WebControl
                         null,
                         Headline,
                         new ControlPanel(null, [.. preferences]),
-                        new ControlPanel(null, [.. primary]),
+                        new ControlPanel(Id + "-primary", [.. primary]),
                         new ControlPanel(null, [.. secondary])
                     )
                     {

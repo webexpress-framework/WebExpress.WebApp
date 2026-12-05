@@ -4,6 +4,9 @@
 webexpress.webui.I18N.register("de", "webexpress.webapp", {
 
     "dropdown.search.placeholder": "Suche...",
+    "dropdown.starred": "Gesternt",
+    "dropdown.star": "Sternen",
+    "dropdown.unstar": "Stern entfernen",
     "search.suggestion.empty": "Keine Treffer gefunden.",
 
     "statustask.none": "Unbekannt",
@@ -114,14 +117,16 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     // Formular-Editor
     "formeditor.form.default.name": "Neues Formular",
     "formeditor.form.fallback.name": "Formular",
-    "formeditor.form.name.placeholder": "Formularname",
-    "formeditor.form.description.placeholder": "Formularbeschreibung hinzufügen…",
     "formeditor.tab.default.name": "Standard",
     "formeditor.tab.new.name": "Tab {0}",
     "formeditor.tab.fallback.name": "Tab",
+    "formeditor.tab.remove": "Tab entfernen",
+    "formeditor.tab.remove.label": "Tab {0} entfernen",
+    "formeditor.tab.remove.title": "Tab entfernen?",
+    "formeditor.tab.remove.message": "Der Tab „{0}“ wird mit allen Elementen darin entfernt ({1} Felder). Die Änderung wird sofort gespeichert und kann nicht rückgängig gemacht werden.",
+    "formeditor.tab.remove.confirm": "Entfernen",
+    "formeditor.tab.remove.error": "Der Tab konnte nicht entfernt werden. Bitte erneut versuchen.",
     "formeditor.tab.add": "+ Tab hinzufügen",
-    "formeditor.preview.toggle.show": "Vorschau anzeigen",
-    "formeditor.preview.toggle.hide": "Vorschau ausblenden",
     "formeditor.preview.title": "Live-Vorschau",
     "formeditor.preview.empty": "Leerer Tab - Felder im Strukturbereich hinzufügen.",
     "formeditor.preview.placeholder.enter": "{0} eingeben",
@@ -274,6 +279,8 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "scrum.loading": "Wird geladen...",
     "scrum.load_failed": "Sprint konnte nicht geladen werden.",
     "scrum.retry": "Erneut versuchen",
+    "scrum.sprint.collapse": "Sprint auf eine Zeile einklappen",
+    "scrum.sprint.expand": "Sprintdetails anzeigen",
     "scrum.trend.no_data": "Trend: keine Daten",
     "scrum.trend.on_track": "Trend: im Plan",
     "scrum.trend.behind": "Trend: hinter Plan",
@@ -373,6 +380,19 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "watcher.add": "Beobachter hinzufügen",
     "watcher.search.placeholder": "Person suchen…",
     "watcher.no.matches": "Keine Treffer",
+
+    // assignment
+    "assignment.caption": "Zuständig",
+    "assignment.placeholder": "Nicht zugewiesen",
+    "assignment.assign.me": "Mir zuweisen",
+    "assignment.unassign": "Zuweisung aufheben",
+    "assignment.assign.to": "Zuweisen an …",
+    "assignment.search.placeholder": "Person suchen…",
+    "assignment.search.label": "Neue zuständige Person suchen",
+    "assignment.no.matches": "Keine Treffer",
+    "assignment.heading": "Zuständig",
+    "assignment.forbidden": "Sie dürfen die Zuweisung nicht ändern.",
+    "assignment.update.rejected": "Die Zuweisung wurde nicht geändert.",
 
     // commnts
     "chat.send": "Senden",

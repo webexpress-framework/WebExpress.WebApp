@@ -35,6 +35,15 @@ webexpress.webapp.listModel = {
             }
         }
 
+        // a grouping or hierarchy is named by the option id the endpoint defined it under
+        if (state.groupBy) {
+            params.groupBy = state.groupBy;
+        }
+
+        if (state.hierarchy) {
+            params.hierarchy = state.hierarchy;
+        }
+
         return params;
     },
 
@@ -107,6 +116,15 @@ webexpress.webapp.listModel = {
                     bind: item.bind || null,
                     options: Array.isArray(item.options) ? item.options : null
                 };
+
+                // the group and the context mark are set only when the server arranged the list,
+                // so an unarranged item keeps exactly the shape it had before
+                if (item.group != null) {
+                    mapped.group = item.group;
+                }
+                if (item.context === true) {
+                    mapped.context = true;
+                }
 
                 // an item that owns children is drawn as a tree node; an item that
                 // carries none keeps exactly the shape it had before

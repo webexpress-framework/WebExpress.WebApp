@@ -52,7 +52,7 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
     _workflowId = "";
 
     // cached catalogs sourced from the same REST response
-    _catalog = { guards: [], validations: [], postfunctions: [] };
+    _catalog = { guards: [], validations: [], postfunctions: [], forms: [] };
 
     // request state
     _destroyed = false;
@@ -72,6 +72,24 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
 
     // workflow header metadata kept for round-tripping
     _meta = { id: "", name: "", state: "", version: "", description: "" };
+
+    // the draft service, when the workflow drafts: every change goes there, and the
+    // data service is reached only through publish
+    _draftService = null;
+
+    // the draft as its endpoint last reported it: whether one exists, the revision every
+    // draft save presents and when it was written
+    _draft = { exists: false, revision: 0, updated: null };
+
+    // the draft endpoint is asked once per load; saves wait for its answer, because a
+    // save presenting revision 0 on top of an existing draft would only conflict
+    _draftReady = null;
+
+    // the publication or discard in progress, during which no draft save is sent
+    _busy = null;
+
+    // the request of the save in flight, which publish and discard wait for
+    _saveRequest = null;
 
     // split layout
     _splitHost = null;
@@ -98,10 +116,16 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
         // along as the logical id query parameter on load and save; the wire
         // name stays with the service descriptor
         this._workflowId = typeof state.id === "string" ? state.id : "";
+        this._stateCatalog = Array.isArray(state.stateCatalog) ? state.stateCatalog : null;
+        this._stateCatalogUri = typeof state.stateCatalogUri === "string" ? state.stateCatalogUri : "";
+        this._catalogOnly = this._stateCatalog !== null || this._stateCatalogUri !== "";
 
         // the debounced autosave PUT flows through this rest service
         this._service = islandServices.data;
         this._restUri = this._service ? this._service.baseUri : "";
+
+        // a declared draft service turns the autosave into a draft save
+        this._draftService = islandServices.draft || null;
 
         // the resource a ViewState renders; when present the workflow is loaded
         // centrally by the enclosing ViewState, when absent the control loads
@@ -136,6 +160,23 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
 
     get _isLoading() { return !!this.state.loading; }
     set _isLoading(value) { this.setState({ loading: !!value }); }
+
+    /**
+     * Whether the designer drafts: every change is written to the draft service, and the
+     * data service is reached only through publish.
+     * @returns {boolean} True with a draft service and a data service declared.
+     */
+    get drafting() {
+        return !!this._draftService && !!this._service;
+    }
+
+    /**
+     * Whether an unpublished draft of the workflow exists.
+     * @returns {boolean} True while a draft exists.
+     */
+    get draft() {
+        return this._draft.exists;
+    }
 
     /**
      * Attaches the editor to the enclosing ViewState and renders its
@@ -207,6 +248,7 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
         this.model = this._fromWireFormat(response);
         this._isLoading = false;
         this._statusMessage = null;
+        this._resumeDraft();
         this._setSaveState("idle");
         this._renderPropsPanel();
     }
@@ -240,7 +282,12 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
         this._splitHost.appendChild(this._canvasPane);
         this._splitHost.appendChild(this._propsPane);
 
+        // the footer spans both panes below the split, like the footer of the form editor
+        this._footHost = document.createElement("div");
+        this._footHost.className = "wx-workflow-editor-foot";
+
         host.appendChild(this._splitHost);
+        host.appendChild(this._footHost);
         this._renderRoot = this._canvasPane;
     }
 
@@ -262,33 +309,13 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
 
     /**
      * Describes the end of the toolbar: the button that shows and hides the properties
-     * pane, and the persistence status. Autosave is silent by nature, so without the
-     * status a failed save is indistinguishable from a successful one and the user keeps
-     * editing work that never reaches the server.
+     * pane. The persistence status and the draft actions sit in the footer, as they do in
+     * the form editor, so both designers report and publish in the same place.
      * @param {object} state - The state.
      * @returns {Array<object>} The virtual nodes.
      */
     _renderToolbarExtras(state) {
         const h = webexpress.webui.h;
-        const states = {
-            idle: { key: "", icon: "circle-check", modifier: "" },
-            dirty: { key: "workflow.editor.status.dirty", icon: "pen", modifier: "--dirty" },
-            saving: { key: "workflow.editor.status.saving", icon: "arrows-rotate", modifier: "--saving" },
-            saved: { key: "workflow.editor.status.saved", icon: "circle-check", modifier: "--saved" },
-            error: { key: "workflow.editor.status.error", icon: "triangle-exclamation", modifier: "--error" }
-        };
-        const status = state.status || { state: "idle" };
-        const current = states[status.state] || states.idle;
-
-        // a saved state carries the time of the last successful write, so the user can
-        // tell a stale success from a fresh one
-        let text = current.key ? this._i18n("webexpress.webui:" + current.key) : "";
-        if (status.state === "saved" && status.savedAt) {
-            text += " " + new Date(status.savedAt).toLocaleTimeString(webexpress.webui.I18N.language);
-        }
-        if (status.state === "error" && status.message) {
-            text += " (" + status.message + ")";
-        }
 
         return [
             h("div", { key: "sep-props", class: "wx-simple-sep" }),
@@ -305,31 +332,105 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
                     }
                 })),
                 ref: (el) => { this._toggleBtn = el; }
-            }, h("i", { class: this._iconClass("columns"), "aria-hidden": "true" })),
-            h("div", {
+            }, h("i", { class: this._iconClass("columns"), "aria-hidden": "true" }))
+        ];
+    }
+
+    /**
+     * Describes the footer: while the designer drafts the publish button, then the
+     * keyboard hint, the persistence status and - while a draft exists - the way back to
+     * the published workflow. Autosave is silent by nature, so without the status a failed
+     * save is indistinguishable from a successful one and the user keeps editing work that
+     * never reaches the server.
+     *
+     * Publish opens the bar and discard closes it, beside the status it acts on: one of the
+     * two is destructive, so they sit at opposite ends.
+     * @param {object} state - The state.
+     * @returns {Array<object>} The virtual nodes of the footer.
+     */
+    _renderFooter(state) {
+        const h = webexpress.webui.h;
+        const modifiers = { dirty: "--dirty", saving: "--saving", saved: "--saved", error: "--error" };
+        const status = state.status || { state: "idle" };
+        const modifier = modifiers[status.state] || "";
+
+        // while the designer drafts, a save is a draft save and the resting state names
+        // the draft, so the user can tell work the running processes see from work they do not
+        let key = {
+            idle: "workflow.editor.status.idle",
+            dirty: "workflow.editor.status.dirty",
+            saving: "workflow.editor.status.saving",
+            saved: "workflow.editor.status.saved",
+            error: "workflow.editor.status.error"
+        }[status.state] || "workflow.editor.status.idle";
+
+        if (status.busy) {
+            key = "workflow.editor.status." + status.busy;
+        } else if (status.drafting && status.state === "saved") {
+            key = status.draft ? "workflow.editor.status.draft.saved" : "workflow.editor.status.published";
+        } else if (status.drafting && status.state === "idle" && status.draft) {
+            key = "workflow.editor.status.draft";
+        }
+
+        // a saved state carries the time of the last successful write, so the user can
+        // tell a stale success from a fresh one
+        let text = this._i18n("webexpress.webui:" + key);
+        if (status.state === "saved" && status.savedAt && !status.busy) {
+            text += " · " + new Date(status.savedAt).toLocaleTimeString(webexpress.webui.I18N.language);
+        }
+        if (status.state === "error" && status.message) {
+            text += " (" + status.message + ")";
+        }
+
+        return [
+            status.drafting && h("button", {
+                key: "publish",
+                type: "button",
+                class: "wx-workflow-editor-publish",
+                disabled: !!status.busy || !!status.conflict || !!state.loading || !(status.draft || status.state === "dirty" || status.state === "saving"),
+                on: this._handler("workflow", "publish", () => ({
+                    click: (e) => {
+                        e.stopPropagation();
+                        void this.publish();
+                    }
+                }))
+            }, this._i18n("webexpress.webui:workflow.editor.publish")),
+            h("span", { key: "hint", class: "wx-workflow-editor-foot-hint" }, this._i18n("webexpress.webui:workflow.editor.footer.hint")),
+            h("span", {
                 key: "status",
-                class: "wx-workflow-editor-status" + (current.modifier ? " wx-workflow-editor-status" + current.modifier : ""),
+                class: "wx-workflow-editor-status" + (modifier ? " wx-workflow-editor-status" + modifier : ""),
                 role: "status",
                 "aria-live": "polite",
+                "data-wx-state": status.busy ? "saving" : status.state,
                 ref: (el) => { this._statusEl = el; }
-            },
-                h("i", { key: "icon", class: this._iconClass(current.icon), "aria-hidden": "true", ref: (el) => { this._statusIcon = el; } }),
-                h("span", { key: "text", class: "wx-workflow-editor-status__text", ref: (el) => { this._statusText = el; } }, text),
-                h("button", {
-                    key: "retry",
-                    type: "button",
-                    class: "wx-workflow-editor-status__retry",
-                    style: { display: status.state === "error" && status.retry ? "" : "none" },
-                    on: this._handler("workflow", "retry", () => ({
-                        click: (e) => {
-                            e.stopPropagation();
-                            if (this._retryAction) {
-                                this._retryAction();
-                            }
+            }, h("span", { key: "text", class: "wx-workflow-editor-status__text", ref: (el) => { this._statusText = el; } }, text)),
+            h("button", {
+                key: "retry",
+                type: "button",
+                class: "wx-workflow-editor-status__retry",
+                style: { display: status.state === "error" && status.retry ? "" : "none" },
+                on: this._handler("workflow", "retry", () => ({
+                    click: (e) => {
+                        e.stopPropagation();
+                        if (this._retryAction) {
+                            this._retryAction();
                         }
-                    })),
-                    ref: (el) => { this._statusRetry = el; }
-                }, this._i18n("webexpress.webui:workflow.editor.status.retry")))
+                    }
+                })),
+                ref: (el) => { this._statusRetry = el; }
+            }, this._i18n("webexpress.webui:workflow.editor.status.retry")),
+            status.drafting && status.draft && h("button", {
+                key: "discard",
+                type: "button",
+                class: "wx-workflow-editor-discard",
+                disabled: !!status.busy,
+                on: this._handler("workflow", "discard", () => ({
+                    click: (e) => {
+                        e.stopPropagation();
+                        this._confirmDiscard();
+                    }
+                }))
+            }, this._i18n("webexpress.webui:workflow.editor.discard"))
         ];
     }
 
@@ -357,7 +458,7 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
 
         return [
             h("div", { key: "actions", class: "wx-workflow-editor-props-actions", ref: (el) => { this._propsActions = el; } },
-                action("state", "", "circle-plus", this._i18n("webexpress.webui:workflow.editor.actions.state"),
+                action("state", "", "circle-plus", this._catalogOnly ? this._i18n("webexpress.webui:workflow.editor.catalog.add") : this._i18n("webexpress.webui:workflow.editor.actions.state"),
                     { ref: (el) => { this._btnNewState = el; } },
                     () => {
                         if (this._isAddEdgeMode) {
@@ -389,6 +490,9 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
         if (this._propsPane && !this._destroyed) {
             webexpress.webui.Renderer.patch(this._propsPane, this._renderPropsPane(state));
         }
+        if (this._footHost && !this._destroyed) {
+            webexpress.webui.Renderer.patch(this._footHost, this._renderFooter(state));
+        }
     }
 
     /**
@@ -417,7 +521,11 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
                 state: this._saveState,
                 message: this._statusMessage,
                 savedAt: this._lastSavedAt ? this._lastSavedAt.getTime() : null,
-                retry: !!this._retryAction
+                retry: !!this._retryAction,
+                drafting: this.drafting,
+                draft: this._draft.exists,
+                busy: this._busy,
+                conflict: this._saveConflict
             }
         });
         this._store.flush();
@@ -540,9 +648,56 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
                 this._catalog = webexpress.webapp.workflowEditorModel.normalizeCatalog(response);
                 this.model = this._fromWireFormat(response);
                 this._isLoading = false;
+                this._resumeDraft();
                 this._setSaveState("idle");
                 this._renderPropsPanel();
             });
+    }
+
+    /**
+     * Asks the draft endpoint whether a draft exists and for its revision, which every
+     * draft save presents. Which workflow the designer opens on - the draft where one
+     * exists - is the data endpoint's decision and has already been loaded; only the
+     * reserved keys of this answer are read.
+     * @returns {Promise<void>} Resolves when the draft state reflects the answer.
+     */
+    _resumeDraft() {
+        if (!this.drafting) {
+            this._draftReady = null;
+            return Promise.resolve();
+        }
+
+        const ready = this._draftService.load(this._idParams())
+            .then((res) => {
+                if (this._destroyed || !res || !res.ok) {
+                    return;
+                }
+                const data = res.data || {};
+                this._draft = {
+                    exists: data.draft === true,
+                    revision: Number.isInteger(data.revision) ? data.revision : 0,
+                    updated: data.updated ? new Date(data.updated) : null
+                };
+                this._renderSaveState();
+            })
+            .catch(() => { })
+            .finally(() => {
+                if (this._draftReady === ready) {
+                    this._draftReady = null;
+                }
+            });
+
+        this._draftReady = ready;
+        return ready;
+    }
+
+    /**
+     * Returns the query parameters that name the workflow, for the data and the draft
+     * service alike.
+     * @returns {object} The parameters.
+     */
+    _idParams() {
+        return this._workflowId !== "" ? { id: this._workflowId } : {};
     }
 
     /**
@@ -680,20 +835,34 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
             return;
         }
         this._savePending = true;
-        if (this._saveInFlight || this._savePaused) {
+        if (this._saveInFlight || this._savePaused || this._busy) {
+            return;
+        }
+
+        // a draft save presents the revision the draft endpoint answered, so it waits
+        // for that answer rather than conflicting with a draft it does not know yet
+        if (this.drafting && this._draftReady) {
+            this._draftReady.then(() => {
+                if (!this._destroyed && this._savePending) {
+                    this._saveToServer();
+                }
+            });
             return;
         }
 
         this._syncModelPositions();
 
+        const drafting = this.drafting;
         const payload = webexpress.webapp.workflowEditorModel.toWirePayload(this._meta, this._model);
-        const options = this._workflowId !== "" ? { params: { id: this._workflowId } } : {};
+        const options = { params: this._idParams() };
+        const service = drafting ? this._draftService : this._service;
+        const body = drafting ? Object.assign({}, payload, { draftRevision: this._draft.revision }) : payload;
 
         this._saveInFlight = true;
         this._savePending = false;
         this._setSaveState("saving");
 
-        this._service.update(payload, options)
+        this._saveRequest = service.update(body, options)
             .then(res => {
                 this._saveInFlight = false;
                 if (res.status === 409) {
@@ -715,9 +884,19 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
                     return;
                 }
 
-                // the server hands back the version the next save has to
-                // present; without adopting it every following save conflicts
-                if (res.data && typeof res.data.version === "string") {
+                if (drafting) {
+                    // a draft save does not move the version; the revision it answers is
+                    // what the next draft save presents
+                    const data = res.data || {};
+                    this._draft = {
+                        exists: true,
+                        revision: Number.isInteger(data.revision) ? data.revision : this._draft.revision,
+                        updated: data.updated ? new Date(data.updated) : new Date()
+                    };
+                    this._dispatch(webexpress.webapp.Event.WORKFLOW_EDITOR_DRAFT_SAVED_EVENT, { response: res.data });
+                } else if (res.data && typeof res.data.version === "string") {
+                    // the server hands back the version the next save has to
+                    // present; without adopting it every following save conflicts
                     this._meta.version = res.data.version;
                 }
                 this._statusMessage = null;
@@ -755,6 +934,162 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
             return;
         }
         this._receiveData();
+    }
+
+    /**
+     * Waits until no save is in flight, so a publication or discard never races a draft
+     * save that would otherwise land after it and re-open the draft.
+     * @returns {Promise<void>} Resolves once the last save returned.
+     */
+    async _settled() {
+        while (this._saveInFlight && this._saveRequest) {
+            await this._saveRequest;
+        }
+    }
+
+    /**
+     * Publishes the workflow on screen: the data endpoint applies it and ends the draft.
+     *
+     * A queued draft save is dropped rather than raced against the publication, and one
+     * already in flight is waited for; the publication carries the workflow itself, so
+     * nothing is lost by that. A change made while it runs is queued and written to a new
+     * draft afterwards. Where nothing drafts, every save already publishes, so there is
+     * nothing to do.
+     * @returns {Promise<boolean>} True when the endpoint accepted the workflow.
+     */
+    async publish() {
+        if (this._destroyed || !this.drafting || this._busy || this._saveConflict || this._isLoading) {
+            return false;
+        }
+
+        this._clearSaveDebounce();
+        this._savePending = false;
+        this._busy = "publishing";
+        this._setSaveState("saving");
+
+        try {
+            await this._settled();
+            await this._draftReady;
+            if (this._destroyed) {
+                return false;
+            }
+
+            this._syncModelPositions();
+            const payload = webexpress.webapp.workflowEditorModel.toWirePayload(this._meta, this._model);
+
+            // the request counts as a save in flight, so a change made meanwhile is queued
+            this._saveInFlight = true;
+            const res = await this._service.update(payload, { params: this._idParams() });
+            this._saveInFlight = false;
+            this._busy = null;
+
+            if (this._destroyed) {
+                return false;
+            }
+
+            if (res && res.status === 409) {
+                this._savePaused = true;
+                this._saveConflict = true;
+                this._statusMessage = this._i18n("webexpress.webui:workflow.editor.status.conflict");
+                this._setSaveState("error", () => this._reloadAfterConflict());
+                return false;
+            }
+
+            if (!res || !res.ok) {
+                this._statusMessage = String(res ? res.status : 0);
+                this._setSaveState("error", () => this.publish());
+                return false;
+            }
+
+            if (res.data && typeof res.data.version === "string") {
+                this._meta.version = res.data.version;
+            }
+            this._draft = { exists: false, revision: 0, updated: null };
+            this._statusMessage = null;
+            this._setSaveState("saved");
+            this._dispatch(webexpress.webapp.Event.WORKFLOW_EDITOR_PUBLISHED_EVENT, { response: res.data });
+
+            if (this._savePending) {
+                this._saveToServer();
+            }
+            return true;
+        } catch {
+            this._saveInFlight = false;
+            this._busy = null;
+            this._statusMessage = this._i18n("webexpress.webui:workflow.editor.status.offline");
+            this._setSaveState("error", () => this.publish());
+            return false;
+        }
+    }
+
+    /**
+     * Drops the unpublished draft and shows the published workflow again.
+     *
+     * Saving is stopped first - a draft save landing after the delete would open the draft
+     * again - then the draft is dropped and the workflow is re-loaded, which now answers the
+     * published version. The page is not reloaded; a control does not navigate its host.
+     * @returns {Promise<boolean>} True when the draft is gone.
+     */
+    async discard() {
+        if (this._destroyed || !this.drafting || this._busy) {
+            return false;
+        }
+
+        this._clearSaveDebounce();
+        this._savePending = false;
+        this._busy = "discarding";
+        this._setSaveState("saving");
+
+        try {
+            await this._settled();
+            await this._draftReady;
+            if (this._destroyed) {
+                return false;
+            }
+
+            const res = await this._draftService.remove({ params: this._idParams() });
+            this._busy = null;
+
+            if (this._destroyed) {
+                return false;
+            }
+
+            if (!res || !res.ok) {
+                this._statusMessage = String(res ? res.status : 0);
+                this._setSaveState("error", () => this.discard());
+                return false;
+            }
+
+            this._draft = { exists: false, revision: 0, updated: null };
+            this._dispatch(webexpress.webapp.Event.WORKFLOW_EDITOR_DRAFT_DISCARDED_EVENT, {});
+            this._reloadAfterConflict();
+            return true;
+        } catch {
+            this._busy = null;
+            this._statusMessage = this._i18n("webexpress.webui:workflow.editor.status.offline");
+            this._setSaveState("error", () => this.discard());
+            return false;
+        }
+    }
+
+    /**
+     * Asks before discarding, because the draft is the only copy of the work.
+     */
+    _confirmDiscard() {
+        if (!this._draft.exists || this._busy) {
+            return;
+        }
+
+        this._confirm = this._confirm || new webexpress.webui.ModalConfirm();
+        const accepted = this._confirm.confirmation(
+            "webexpress.webui:workflow.editor.discard.title",
+            this._i18n("webexpress.webui:workflow.editor.discard.message"),
+            () => this.discard(),
+            { confirmLabel: this._i18n("webexpress.webui:workflow.editor.discard.confirm") }
+        );
+        if (accepted) {
+            this._confirm.show();
+        }
     }
 
     /**
@@ -945,6 +1280,108 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
     }
 
     /**
+     * Opens the catalog picker when configured, otherwise inserts a free-form node.
+     * @returns {Promise<void>} The completion of catalog loading.
+     */
+    async _addNode() {
+        if (!this._catalogOnly) {
+            super._addNode();
+            return;
+        }
+        if (this._statePicker || this._isLoading || this._destroyed) {
+            return;
+        }
+
+        const dialog = document.createElement("dialog");
+        dialog.setAttribute("data-close-label", this._i18n("webexpress.webui:workflow.editor.catalog.cancel"));
+        const title = document.createElement("span");
+        title.className = "wx-modal-header";
+        title.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.add");
+
+        const content = document.createElement("div");
+        content.className = "wx-modal-content";
+        const label = document.createElement("label");
+        label.className = "form-label d-block";
+        label.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.choose");
+        const select = document.createElement("select");
+        select.className = "form-select mt-2";
+        select.disabled = true;
+        label.append(select);
+
+        const status = document.createElement("div");
+        status.setAttribute("role", "status");
+        content.append(label, status);
+
+        const footer = document.createElement("div");
+        footer.className = "wx-modal-footer";
+        const add = document.createElement("button");
+        add.type = "button";
+        add.className = "btn btn-primary";
+        add.textContent = title.textContent;
+        add.disabled = true;
+        footer.append(add);
+
+        dialog.append(title, content, footer);
+        document.body.append(dialog);
+        const modal = new webexpress.webui.ModalCtrl(dialog);
+        this._statePicker = { dialog, modal };
+        dialog.addEventListener(webexpress.webui.Event.MODAL_HIDE_EVENT, () => {
+            this._statePicker = null;
+            dialog.remove();
+        }, { once: true });
+        modal.show();
+
+        try {
+            const response = this._stateCatalogUri
+                ? await webexpress.webapp.ServiceRegistry.request(this._stateCatalogUri)
+                : { ok: true, data: { items: this._stateCatalog } };
+            if (!dialog.open || this._destroyed) {
+                return;
+            }
+            if (!response.ok || !Array.isArray(response.data?.items)) {
+                status.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.error");
+                return;
+            }
+
+            const used = new Set(this._model.nodes.map(node => node.id));
+            const choices = new Map();
+            for (const item of response.data.items) {
+                if (typeof item?.id === "string" && item.id && !used.has(item.id) && !choices.has(item.id)) {
+                    choices.set(item.id, item);
+                    select.add(new Option(item.label || item.id, item.id));
+                }
+            }
+            if (!choices.size) {
+                status.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.empty");
+                return;
+            }
+
+            add.addEventListener("click", () => {
+                const item = choices.get(select.value);
+                if (item) {
+                    this.addNode({
+                        id: item.id,
+                        label: item.label || item.id,
+                        backgroundColor: item.backgroundColor || "#ffffff",
+                        foregroundColor: item.foregroundColor || "#000000",
+                        shape: item.shape || "rect",
+                        icon: item.icon || "",
+                        image: item.image || ""
+                    });
+                }
+                modal.hide();
+            });
+            select.disabled = false;
+            add.disabled = false;
+            select.focus();
+        } catch {
+            if (dialog.open) {
+                status.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.error");
+            }
+        }
+    }
+
+    /**
      * Builds the state properties view (read-only metadata + label + colors).
      * @param {object} node
      * @returns {HTMLElement}
@@ -960,10 +1397,11 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
             this._i18n("webexpress.webui:workflow.editor.state.id"),
             node.id, "wx-workflow-editor-prop-row__value--mono"));
 
-        body.appendChild(this._renderInputRow(
-            this._i18n("webexpress.webui:workflow.editor.state.label"),
-            "label", node.label || "",
-            (val) => this._mutateNode(node, { label: val })));
+        const label = this._i18n("webexpress.webui:workflow.editor.state.label");
+        body.appendChild(this._catalogOnly
+            ? this._renderStaticRow(label, node.label || "")
+            : this._renderInputRow(label, "label", node.label || "",
+                (val) => this._mutateNode(node, { label: val })));
 
         body.appendChild(this._renderColorRow(
             this._i18n("webexpress.webui:workflow.editor.state.background"),
@@ -1050,9 +1488,10 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
             edge.to || "",
             (val) => this._mutateEdge(edge, { to: val })));
 
-        body.appendChild(this._renderInputRow(
+        body.appendChild(this._renderSelectRow(
             this._i18n("webexpress.webui:workflow.editor.transition.form"),
-            "form", edge.form || "",
+            this._formOptions(edge.form || ""),
+            edge.form || "",
             (val) => this._mutateEdge(edge, { form: val })));
 
         body.appendChild(this._renderInputRow(
@@ -1081,6 +1520,25 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
             }));
 
         return props;
+    }
+
+    /**
+     * Builds the choices of the transition's form picker: "no form" first, then
+     * the forms the server offers for this workflow.
+     * @param {string} current - The form the transition refers to, or "".
+     * @returns {{value:string,label:string}[]} The options.
+     */
+    _formOptions(current) {
+        const options = [{ value: "", label: this._i18n("webexpress.webui:workflow.editor.transition.form.none") }];
+        for (const form of this._catalog.forms || []) {
+            options.push({ value: String(form.id), label: form.label || String(form.id) });
+        }
+        // a form the server no longer offers stays listed, so the picker shows
+        // what is stored instead of silently pretending the transition has none
+        if (current && !options.some(o => o.value === current)) {
+            options.push({ value: current, label: current });
+        }
+        return options;
     }
 
     /**
@@ -1839,6 +2297,11 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
 
         // a load or save resolving after teardown must not touch the detached DOM
         this._destroyed = true;
+        this._statePicker?.modal.hide();
+        this._statePicker?.dialog.remove();
+        this._statePicker = null;
+        this._confirm?.destroy?.();
+        this._confirm = null;
         this._kbHandler = null;
         this._beforeUnloadHandler = null;
 

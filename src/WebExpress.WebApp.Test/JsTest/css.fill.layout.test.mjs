@@ -67,6 +67,22 @@ test("the shell hands its height down along the ancestry of a filling control", 
     assert.match(match[2], /min-height:\s*0/, "and may shrink below its content");
 });
 
+test("a detail body hands its height on to a filling region of the page it loads", () => {
+    const css = fs.readFileSync(path.join(webui, "webexpress.webui.master.detail.css"), "utf8");
+    const match = css.match(/@scope \(([^)]*)\) to \(([^)]*)\) \{([^{]*)\{([^}]*)\}/);
+
+    assert.ok(match, "the master-detail carries a scoped rule that restarts the chain");
+    assert.ok(match[1].includes(".wx-detail-body"), "in every detail body");
+    assert.ok(match[2].includes(".wx-fill") && match[2].includes(".wx-master-detail-fill"),
+        "and ends it at the next filling region, so a nested split stays a split");
+    assert.ok(match[3].includes(":scope:has("), "the body itself becomes a column");
+    assert.ok(match[3].includes(":not([hidden])") && match[3].includes(":not(.tab-pane:not(.active))"),
+        "with the guards of the shell, so nothing hidden is revealed");
+    assert.match(match[4], /flex-direction:\s*column/, "each panel on the way becomes a column");
+    assert.match(match[4], /flex:\s*1 1 auto/, "and grows, so it has a height to hand down");
+    assert.match(match[4], /min-height:\s*0/, "and may shrink below its content");
+});
+
 test("the gantt chart fills its pane and keeps the scrolling inside", () => {
     const file = path.join(webapp, "webexpress.webapp.gantt.css");
 

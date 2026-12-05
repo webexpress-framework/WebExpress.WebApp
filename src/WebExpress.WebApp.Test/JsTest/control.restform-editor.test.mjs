@@ -321,7 +321,6 @@ test("publishing sends the structure to the form and ends the draft without dele
     assert.equal(editor.of("PUT", "/api/forms/f1").length, 1, "the publication is the PUT on the form");
     assert.equal(editor.of("DELETE", "/api/drafts/f1").length, 0, "ending the draft is the publish endpoint's job");
     assert.equal(editor.ctrl.getStructure().version, 4, "the published version is adopted");
-    assert.equal(editor.host.querySelector(".wx-form-editor-version").textContent, "v4", "and shown");
     assert.equal(editor.state().getAttribute("data-wx-state"), "idle");
     assert.ok(!editor.ctrl.draft, "there is no draft left");
     assert.equal(editor.publish().disabled, true, "so there is nothing to publish");
@@ -559,8 +558,6 @@ function tryEveryChange(ctrl) {
     ctrl.removeNode("n1");
     ctrl.renameNode("n1", "Renamed");
     ctrl.renameNode("t1", "Renamed tab");
-    ctrl._applyFormName("Renamed form");
-    ctrl._applyFormDescription("Renamed description");
     ctrl._applyTabName("t1", "Renamed tab");
     ctrl._dragId = "n1";
     ctrl._dropState = { id: "n2", pos: "after" };
@@ -1226,4 +1223,87 @@ test("a body over the keepalive budget leaves as an ordinary request instead of 
     assert.equal(puts.length, 1);
     assert.equal(puts[0].keepalive, false, "a keepalive request of this size would be refused");
     assert.equal(editor.ctrl.state, "saved");
+});
+
+
+test("removing an active tab selects its neighbor and saves the remaining definition", async () => {
+    const rt = runtime();
+    const editor = build(rt, { answers: { "GET /api/forms/f1": { data: wide() } } });
+    await settle();
+    try {
+        let removed = null;
+        editor.host.addEventListener(rt.wxapp.Event.FORM_EDITOR_TAB_REMOVED_EVENT, event => { removed = event.detail.tab; });
+        assert.equal(editor.ctrl.removeTab("t1"), true);
+        assert.equal(editor.ctrl._ui.activeTabId, "t2");
+        assert.equal(editor.ctrl._ui.selectedId, null);
+        assert.equal(removed.id, "t1");
+        await editor.ctrl.save();
+        const write = editor.requests.find(request => request.method === "PUT");
+        assert.ok(write);
+        assert.deepEqual(JSON.parse(write.body).tabs.map(tab => tab.id), ["t2"]);
+        assert.equal(editor.ctrl.removeTab("t2"), false);
+    } finally { editor.ctrl.destroy(); }
+});
+
+test("removing an inactive tab preserves selection and its close action is accessible", async () => {
+    const rt = runtime();
+    const editor = build(rt, { answers: { "GET /api/forms/f1": { data: wide() } } });
+    await settle();
+    try {
+        const tab = editor.ctrl._structure.tabs[1];
+        const header = editor.ctrl._renderTab(tab, true);
+        const button = header.querySelector(".wx-form-editor-tab-remove");
+        assert.ok(button);
+        assert.equal(button.getAttribute("aria-label"), "Remove tab Notes");
+        assert.equal(editor.ctrl._renderTab(tab, false).querySelector(".wx-form-editor-tab-remove"), null);
+        assert.equal(editor.ctrl.removeTab("t2"), true);
+        assert.equal(editor.ctrl._ui.activeTabId, "t1");
+        assert.equal(editor.ctrl.removeTab("unknown"), false);
+    } finally { editor.ctrl.destroy(); }
+});
+
+test("the remove button asks before a tab with fields is lost, an empty tab goes at once", async () => {
+    const rt = runtime();
+    const editor = build(rt, { answers: { "GET /api/forms/f1": { data: wide() } } });
+    await settle();
+    try {
+        let asked = null;
+        editor.ctrl._confirm = {
+            confirmation: (header, message, action) => { asked = { header, message, action }; return true; },
+            show: () => {},
+            destroy: () => {}
+        };
+        const [full, empty] = editor.ctrl._structure.tabs;
+
+        editor.ctrl._renderTab(full, true).querySelector(".wx-form-editor-tab-remove").click();
+        assert.ok(asked, "a tab holding fields is not removed on a single click");
+        assert.equal(asked.header, "webexpress.webapp:formeditor.tab.remove.title");
+        assert.match(asked.message, /Details/);
+        assert.match(asked.message, /3 fields/);
+        assert.equal(editor.ctrl._structure.tabs.length, 2, "nothing is removed before the answer");
+        assert.equal(await asked.action(), true);
+        assert.deepEqual(editor.ctrl._structure.tabs.map(tab => tab.id), ["t2"]);
+
+        asked = null;
+        editor.ctrl.addTab();
+        const added = editor.ctrl._structure.tabs.find(tab => tab.id !== "t2");
+        editor.ctrl._renderTab(added, true).querySelector(".wx-form-editor-tab-remove").click();
+        assert.equal(asked, null, "an empty tab loses nothing and needs no answer");
+        assert.deepEqual(editor.ctrl._structure.tabs.map(tab => tab.id), ["t2"]);
+        assert.ok(empty);
+    } finally { editor.ctrl.destroy(); }
+});
+
+test("tab removal respects readonly mode and application ownership hooks", async () => {
+    const rt = runtime();
+    const locked = build(rt, { readonly: true, answers: { "GET /api/forms/f1": { data: wide() } } });
+    const editor = build(rt, { answers: { "GET /api/forms/f1": { data: wide() } } });
+    await settle();
+    try {
+        assert.equal(locked.ctrl.removeTab("t1"), false);
+        editor.ctrl.canRemoveTab = () => false;
+        assert.equal(editor.ctrl.removeTab("t1"), false);
+        assert.equal(editor.ctrl._renderTab(editor.ctrl._structure.tabs[0], true).querySelector(".wx-form-editor-tab-remove"), null);
+        assert.equal(editor.ctrl._structure.tabs.length, 2);
+    } finally { locked.ctrl.destroy(); editor.ctrl.destroy(); }
 });

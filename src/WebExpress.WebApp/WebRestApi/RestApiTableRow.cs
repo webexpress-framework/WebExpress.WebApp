@@ -118,6 +118,20 @@ namespace WebExpress.WebApp.WebRestApi
         public bool Expanded { get; set; } = true;
 
         /// <summary>
+        /// Gets or sets the key of the group a top-level entry is shown in when the client asked
+        /// for a grouping, or null.
+        /// </summary>
+        [JsonPropertyName("group")]
+        public string Group { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the entry does not match the query and is shown only because a
+        /// match lies below it in the hierarchy the client asked for.
+        /// </summary>
+        [JsonPropertyName("context")]
+        public bool Context { get; set; }
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         public RestApiTableRow()

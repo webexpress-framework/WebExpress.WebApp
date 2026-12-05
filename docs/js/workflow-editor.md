@@ -55,8 +55,9 @@ host while building its canvas.
 ## Wire Format
 
 A single `GET` returns the whole editing context as a `RestApiWorkflowResult`: the workflow
-header, its states and transitions, and the catalogs of guards, validations and post
-functions the rule pickers offer. The autosave `PUT` mirrors that shape.
+header, its states and transitions, the catalogs of guards, validations and post
+functions the rule pickers offer, and the forms a transition may show before it runs. The
+autosave `PUT` mirrors that shape.
 
 ```jsonc
 {
@@ -76,14 +77,19 @@ functions the rule pickers offer. The autosave `PUT` mirrors that shape.
   "transitions": [
     {
       "id": "t1", "from": "draft", "to": "review", "label": "submit",
-      "description": "…", "form": "…",
+      "description": "…", "form": "f1",   // the id of an entry of "forms", or ""
       "color": "#5bc0de", "dasharray": "", "waypoints": [{ "x": 120, "y": 90 }],
       "guards": [], "validators": [], "postfunctions": []
     }
   ],
-  "guards": [], "validations": [], "postfunctions": []   // the catalogs
+  "guards": [], "validations": [], "postfunctions": [],  // the catalogs
+  "forms": [{ "id": "f1", "label": "Resolve" }]          // RestApiWorkflow.RetrieveForms
 }
 ```
+
+The transition's form is a picker over `forms`, headed by a "no form" entry. A stored form
+the catalog no longer lists stays selectable under its id, so the panel never pretends a
+transition has no form while one is still stored.
 
 The payload also accepts `nodes` / `edges` as aliases for `states` / `transitions`, and
 `source` / `target` as aliases for `from` / `to`. The save writes both spellings so a
@@ -101,7 +107,7 @@ second a URL rendered as a picture. A URL in `icon` renders nothing.
 
 ## Rendering
 
-The split host is structure the split control owns - it re-parents the two panes and puts its handle between them - so the editor builds it once and renders into the panes: the canvas pane is the render root of the graph editor, and the properties pane is patched from the same state after every render. The save status at the end of the toolbar, the action bar of the panel and the loading mark of the host follow the state. The properties view is built into a kept slot whenever the selection changes or a rule edit asks for a rebuild, so the field the user is typing in, and its focus, survive every render in between.
+The split host is structure the split control owns - it re-parents the two panes and puts its handle between them - so the editor builds it once and renders into the panes: the canvas pane is the render root of the graph editor, and the properties pane is patched from the same state after every render. The footer below both panes (save status and, while drafting, publish and discard), the action bar of the panel and the loading mark of the host follow the state. The properties view is built into a kept slot whenever the selection changes or a rule edit asks for a rebuild, so the field the user is typing in, and its focus, survive every render in between.
 
 ## Properties Panel
 
@@ -197,15 +203,17 @@ alternating loads.
 ## Persistence
 
 Every mutation schedules a save 500 ms later; a burst of edits collapses into one `PUT`.
-The toolbar carries a status indicator that makes the outcome visible, because a silent
-autosave cannot be told apart from a failed one:
+The footer below both panes carries a status badge that makes the outcome visible, because
+a silent autosave cannot be told apart from a failed one. It is the same bar the form editor
+closes with, so both designers report and publish in one place:
 
-| State     | Shown                                                          |
-| --------- | -------------------------------------------------------------- |
-| `dirty`   | Unsaved changes - edits are queued.                            |
-| `saving`  | A request is in flight.                                        |
-| `saved`   | Confirmed, with the time of the write.                          |
-| `error`   | The reason, plus a **Retry** button.                            |
+| State     | Shown 
+| --------- | --------------------------------------------------------------
+| `idle`    | Autosaves on every change - or the draft, when one exists.
+| `dirty`   | Unsaved changes - edits are queued. 
+| `saving`  | A request is in flight. 
+| `saved`   | Confirmed, with the time of the write. 
+| `error`   | The reason, plus a **Retry** button.
 
 A failed load is reported the same way, with a retry that reloads - previously an empty
 canvas was the only symptom.
@@ -226,15 +234,61 @@ successful save adopts the version the response returns, so the next save is cur
 A backing store that leaves `Version` empty opts out: with nothing to compare there is
 nothing to reject, and the editor behaves as before.
 
+### Draft mode (optional)
+
+A workflow has the two meanings of save a form definition has: *do not lose what I have
+built* and *let the running processes use this*. With only the data service declared the two
+coincide and every change is written to the workflow. With a **draft service** declared as
+well, every change goes to the draft instead - nothing the running processes see - and the
+data service is reached only through **Publish**.
+
+```csharp
+new ControlDataWorkflow("approval")
+    .DataService<ApprovalWorkflow>()
+    .DraftService<ApprovalWorkflowDraft>();
+```
+
+`ControlDataWorkflow.Draft` turns drafting off per request - a user allowed to edit but not
+to hold an unpublished version - without withdrawing the endpoint.
+
+| Service | Method   | Body                        | Answer                              | Meaning
+| ------- | -------- | --------------------------- | ----------------------------------- | -------
+| `draft` | `GET`    | -                           | `{ draft, updated, revision }`      | Whether a draft exists. Which workflow the designer opens on - the draft where one exists - stays the data endpoint's decision.
+| `draft` | `PUT`    | the workflow + `draftRevision` | `{ draft, updated, revision }`   | The autosave. Refused with `409 { message, revision }` when the draft was saved on top of another revision, also when it was published or discarded meanwhile.
+| `draft` | `DELETE` | -                           | `204`                               | **Discard**, after a confirmation; the published workflow is loaded again.
+| `data`  | `PUT`    | the workflow                | `{ success, version }`              | **Publish.** The endpoint applies the workflow and ends the draft.
+
+Draft saves do not move `version`, so two designers drafting the same workflow tell each
+other's saves apart by the draft's own **revision**: the draft `GET` answers it, every draft
+`PUT` presents the revision it was edited on top of, and the answer names the new one. A save
+waits for the draft `GET`, so it never conflicts with a draft it did not know of yet.
+
+Publish drops a queued draft save rather than racing it - it would land after the publication
+and re-open the draft - and waits for one in flight; the publication carries the workflow
+itself, so nothing is lost. A change made while it runs is written to a new draft afterwards.
+
+On the server, `RestApiWorkflowDraft` implements the draft endpoint: `RetrieveDraft`,
+`StoreDraft` and `DeleteDraft`, holding the draft to the same `RetrieveStateCatalog` the
+workflow is held to. A workflow endpoint that answers the draft where one exists overrides
+`RestApiWorkflow.RetrieveVersion` with the published version, so a publication is refused
+when someone else published on top of the version the draft was started from, and ends the
+draft in `Update`.
+
+The footer shows **Publish** at its start and **Discard draft** at its end, beside the status
+(`Draft`, `Draft saved · 10:42`, `Published · 10:45`). One of the two is destructive, so they
+sit at opposite ends. The editor raises `WORKFLOW_EDITOR_DRAFT_SAVED_EVENT`,
+`WORKFLOW_EDITOR_PUBLISHED_EVENT` and `WORKFLOW_EDITOR_DRAFT_DISCARDED_EVENT`
+(`webexpress.webapp.Event`), and exposes `drafting`, `draft`, `publish()` and `discard()`.
+
 ## Keyboard Shortcuts
 
 The graph shortcuts (navigate, nudge, connect, waypoints, undo, delete, zoom) are listed in
 [graph.md](../../../WebExpress.WebUI/docs/js/graph.md). The workflow editor adds:
 
-| Key                | Action                                                          |
-| ------------------ | ---------------------------------------------------------------- |
-| `F2`               | Moves the focus into the label field of the selected state.     |
-| `Ctrl` + `S`       | Flushes the pending autosave immediately.                        |
+| Key                | Action
+| ------------------ | ----------------------------------------------------------------
+| `F2`               | Moves the focus into the label field of the selected state.
+| `Ctrl` + `S`       | Flushes the pending autosave immediately.
 
 `Ctrl` + `S` is scoped to the editor host, so it also works while a properties field has the
 focus. Every other shortcut follows the graph editor's ownership rule: a key pressed in a
@@ -307,3 +361,20 @@ A version conflict instead offers a reload of the bound ViewState resource, disc
 rejected local changes and adopting the current server revision. Both load retries and
 conflict recovery pass the configured resource name to ViewState. Teardown drains queued
 changes after an active update completes without repainting the detached editor.
+
+## Selecting states from a catalog
+
+A workflow can use a catalog of existing states. Set `stateCatalog` in the control's initial state to an array of definitions with unique string IDs and display labels. Use `stateCatalogUri` for a catalog that can change while the editor is open. The editor requests that URI when the picker opens and expects a JSON object with an `items` array of the same definitions.
+
+```csharp
+new ControlDataWorkflow()
+    .State(s => s.Id("approval").Set("stateCatalog", new[]
+    {
+        new RestApiWorkflowState { Id = "draft", Label = "Draft" },
+        new RestApiWorkflowState { Id = "approved", Label = "Approved" }
+    }));
+```
+
+Catalog mode lists unused states, keeps their IDs when inserting them, and displays their labels as read only. An empty catalog prevents adding states. An editor with neither option continues to support free-form states.
+
+The options only shape the editor. To enforce the catalog on the server, override `RetrieveStateCatalog` of the `RestApiWorkflow` endpoint and answer the same states. A save is then refused with 400 when it brings a state that is neither in the catalog nor already part of the stored workflow, names a state twice, or labels a state other than the catalog or the stored workflow does. Authorization remains the endpoint's own concern.

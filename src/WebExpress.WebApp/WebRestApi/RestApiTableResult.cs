@@ -39,6 +39,12 @@ namespace WebExpress.WebApp.WebRestApi
         public RestApiPaginationInfo Pagination { get; set; }
 
         /// <summary>
+        /// Gets or sets every group of the whole result when the client asked for a grouping,
+        /// or null; the rows of the page carry the key of their group.
+        /// </summary>
+        public IEnumerable<RestApiArrangeGroup> Groups { get; set; }
+
+        /// <summary>
         /// Converts the current instance into a <see cref="IResponse"/> object.
         /// </summary>
         /// <returns>A Response object representing the result of the conversion.</returns>
@@ -49,7 +55,8 @@ namespace WebExpress.WebApp.WebRestApi
                 title = Title,
                 columns = Columns,
                 rows = Rows,
-                pagination = Pagination
+                pagination = Pagination,
+                groups = Groups
             };
 
             var jsonData = JsonSerializer.Serialize(data, _jsonOptions);

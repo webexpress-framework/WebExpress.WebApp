@@ -18,6 +18,9 @@ webexpress.webapp.TabCtrl = class extends webexpress.webui.TabCtrl {
     // how long an error of a closed menu stays announced, in milliseconds
     static STATUS_DURATION = 6000;
 
+    // the attributes holding an address, which a binding of mode "query" extends by a parameter
+    static ADDRESS_ATTRIBUTES = ["base-uri", "href", "src", "data-uri", "data-rest-uri", "data-wx-primary-uri", "data-wx-secondary-uri"];
+
     // configuration
     _restUri = "";
     _viewState = null;
@@ -1019,7 +1022,8 @@ webexpress.webapp.TabCtrl = class extends webexpress.webui.TabCtrl {
             if (mode === "text") {
                 target.textContent = finalValue;
             } else if (mode === "html") {
-                target.innerHTML = finalValue;
+                // bound values are data, so html bound from them is sanitized
+                target.innerHTML = webexpress.webui.Html.sanitize(finalValue);
             } else if (mode === "attr") {
                 if (name) {
                     target.setAttribute(name, finalValue);
@@ -1042,10 +1046,71 @@ webexpress.webapp.TabCtrl = class extends webexpress.webui.TabCtrl {
                 if (name) {
                     target.classList.toggle(name, Boolean(value));
                 }
+            } else if (mode === "query") {
+                // an empty value names nothing, so the addresses are left as they were
+                if (name && finalValue !== "") {
+                    this._applyQueryParameter(target, name, finalValue);
+                }
             } else {
                 target.textContent = finalValue;
             }
         }
+    }
+
+    /**
+     * Sets a query parameter on every address the element carries, keeping the rest of each
+     * address as it was rendered. A template renders once on the server, so an address that
+     * carries parameters of the page (a filter, a context) cannot be replaced by one the tab
+     * item supplies without losing them; this adds the tab's own parameter instead.
+     * @param {HTMLElement} target - The element whose addresses are extended.
+     * @param {string} name - The name of the query parameter.
+     * @param {string} value - The value of the query parameter.
+     */
+    _applyQueryParameter(target, name, value) {
+        const attributes = webexpress.webapp.TabCtrl.ADDRESS_ATTRIBUTES;
+
+        for (let i = 0; i < attributes.length; i++) {
+            const uri = target.getAttribute(attributes[i]);
+
+            // an address the element does not carry is not invented
+            if (uri) {
+                target.setAttribute(attributes[i], webexpress.webapp.TabCtrl.withQueryParameter(uri, name, value));
+            }
+        }
+    }
+
+    /**
+     * Returns an address with a query parameter set: an existing parameter of that name is
+     * replaced, every other part - path placeholders, other parameters, the fragment - is kept
+     * exactly as written, so no unrelated part is re-encoded.
+     * @param {string} uri - The address, absolute or relative.
+     * @param {string} name - The name of the query parameter.
+     * @param {string} value - The value of the query parameter.
+     * @returns {string} The address carrying the parameter.
+     */
+    static withQueryParameter(uri, name, value) {
+        const hashIndex = uri.indexOf("#");
+        const hash = hashIndex < 0 ? "" : uri.slice(hashIndex);
+        const rest = hashIndex < 0 ? uri : uri.slice(0, hashIndex);
+        const queryIndex = rest.indexOf("?");
+        const path = queryIndex < 0 ? rest : rest.slice(0, queryIndex);
+        const query = queryIndex < 0 ? "" : rest.slice(queryIndex + 1);
+        const key = encodeURIComponent(name);
+
+        const parts = query.split("&").filter((part) => {
+            if (part === "") {
+                return false;
+            }
+
+            const separator = part.indexOf("=");
+            const partName = separator < 0 ? part : part.slice(0, separator);
+
+            return partName !== key && partName !== name;
+        });
+
+        parts.push(key + "=" + encodeURIComponent(value));
+
+        return path + "?" + parts.join("&") + hash;
     }
 
     /**

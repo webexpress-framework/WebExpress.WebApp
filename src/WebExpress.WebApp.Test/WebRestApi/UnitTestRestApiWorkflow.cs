@@ -181,6 +181,41 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// Verifies that a workflow bound to a state catalog accepts catalog states, stored states
+        /// with their stored label and catalog states under their catalog label, and refuses a
+        /// state from outside, a duplicate and a relabelled state - the editor's catalog mode
+        /// only shapes its surface, so the server has to hold the line.
+        /// </summary>
+        /// <param name="states">The states of the saved workflow as JSON.</param>
+        /// <param name="accepted">Whether the save is expected to be applied.</param>
+        [Theory]
+        [InlineData("[{\"id\":\"draft\",\"label\":\"Draft\"},{\"id\":\"review\",\"label\":\"In review\"}]", true)]
+        [InlineData("[{\"id\":\"done\",\"label\":\"Done\"}]", true)]
+        [InlineData("[{\"id\":\"done\",\"label\":\"Finished\"}]", true)]
+        [InlineData("[{\"id\":\"invented\",\"label\":\"Invented\"}]", false)]
+        [InlineData("[{\"id\":\"review\",\"label\":\"In review\"},{\"id\":\"review\",\"label\":\"In review\"}]", false)]
+        [InlineData("[{\"id\":\"review\",\"label\":\"Renamed\"}]", false)]
+        [InlineData("[{\"label\":\"No id\"}]", false)]
+        public void UpdateChecksStatesAgainstTheCatalog(string states, bool accepted)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = Seeded();
+            api.Catalog =
+            [
+                new RestApiWorkflowState { Id = "review", Label = "In review" },
+                new RestApiWorkflowState { Id = "done", Label = "Finished" }
+            ];
+
+            // act
+            var result = api.Update(Request("PUT", "/workflow?id=wf1", $"{{\"id\":\"wf1\",\"version\":\"1\",\"states\":{states},\"transitions\":[]}}"));
+
+            // validation
+            Assert.Equal(accepted ? 200 : 400, result.Status);
+            Assert.Equal(accepted ? 1 : 0, api.Updates.Count);
+        }
+
+        /// <summary>
         /// Verifies that a save presenting a stale version is rejected with 409 and
         /// leaves the stored workflow untouched.
         /// </summary>
