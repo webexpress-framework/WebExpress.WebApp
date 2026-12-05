@@ -810,42 +810,53 @@
     overflow: visible;
 }
 
+/* the chart is stretched to the width of its section; every stroke keeps its width in
+   screen pixels, so lines, steps and dots stay sharp however wide the section is */
+.wx-scrum-sprint-burndown path,
+.wx-scrum-sprint-burndown line {
+    vector-effect: non-scaling-stroke;
+    fill: none;
+}
+
 .wx-scrum-sprint-burndown .ideal {
     stroke: var(--wx-border-color, #dee2e6);
-    stroke-width: 1;
-    stroke-dasharray: 3 3;
-    fill: none;
+    stroke-width: 1px;
+    stroke-dasharray: 4 4;
 }
 
 .wx-scrum-sprint-burndown .actual {
     stroke: var(--wx-primary, #0d6efd);
-    stroke-width: 1.75;
-    fill: none;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    stroke-width: 1.5px;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
 }
 
+/* a dot is a path of no length drawn by its round caps */
+.wx-scrum-sprint-burndown .point,
 .wx-scrum-sprint-burndown .marker {
-    fill: var(--wx-primary, #0d6efd);
+    stroke: var(--wx-primary, #0d6efd);
+    stroke-linecap: round;
 }
 
 .wx-scrum-sprint-burndown .point {
-    fill: var(--wx-primary, #0d6efd);
-    opacity: 0.55;
-    transition: opacity 0.1s ease-in-out, r 0.1s ease-in-out;
+    stroke-width: 4px;
     cursor: help;
+    transition: stroke-width 0.1s ease-in-out;
 }
 
 .wx-scrum-sprint-burndown .point:hover {
-    opacity: 1;
-    r: 3;
+    stroke-width: 7px;
+}
+
+.wx-scrum-sprint-burndown .marker {
+    stroke-width: 7px;
 }
 
 .wx-scrum-sprint-burndown .today {
     stroke: var(--wx-secondary-color, #6c757d);
-    stroke-width: 1;
-    stroke-dasharray: 2 2;
-    opacity: 0.55;
+    stroke-width: 1px;
+    stroke-dasharray: 2 3;
+    opacity: 0.6;
 }
 
 @media (max-width: 1100px) {

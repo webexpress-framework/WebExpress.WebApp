@@ -919,11 +919,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
                     continue;
                 }
 
-                const dot = this._svg("circle");
-                dot.setAttribute("cx", xd(p.day).toFixed(1));
-                dot.setAttribute("cy", ys(p.remaining).toFixed(1));
-                dot.setAttribute("r", p.now ? "2.5" : "1.8");
-                dot.setAttribute("class", p.now ? "marker" : "point");
+                const dot = this._svgDot(xd(p.day), ys(p.remaining), p.now ? "marker" : "point");
 
                 const tip = this._svg("title");
                 tip.textContent = this._pointLabel(p, startDate);
@@ -949,11 +945,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
             const cy = ys(v.actual[i]);
             const isLast = i === v.actual.length - 1;
 
-            const dot = this._svg("circle");
-            dot.setAttribute("cx", cx.toFixed(1));
-            dot.setAttribute("cy", cy.toFixed(1));
-            dot.setAttribute("r", isLast ? "2.5" : "1.8");
-            dot.setAttribute("class", isLast ? "marker" : "point");
+            const dot = this._svgDot(cx, cy, isLast ? "marker" : "point");
 
             const dateLabel = this._dayLabel(startDate, i);
             const tip = this._svg("title");
@@ -1041,6 +1033,20 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
      */
     _svg(tag) {
         return document.createElementNS(webexpress.webapp.ScrumSprintCtrl.SVG_NS, tag);
+    }
+
+    /**
+     * Creates a dot of the chart: a path of no length whose round caps the stylesheet draws
+     * at a size in screen pixels. The chart is stretched to the width of its section, which
+     * would pull a circle into a smeared ellipse; a stroke that does not scale stays round
+     * and sharp.
+     * @param {number} x - The x position in chart units.
+     * @param {number} y - The y position in chart units.
+     * @param {string} className - "point" or "marker".
+     * @returns {SVGPathElement}
+     */
+    _svgDot(x, y, className) {
+        return this._svgPath("M" + x.toFixed(2) + " " + y.toFixed(2) + " h0", className);
     }
 
     /**

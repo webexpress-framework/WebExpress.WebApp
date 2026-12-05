@@ -139,9 +139,10 @@ test("scrum sprint draws a point per completed item from the measured points", (
     assert.deepEqual(view.points.map((p) => p.day), [0, 1.25, 2.5, 3.5], "the points are put in time order");
 
     const svg = ctrl._renderBurndown(view).childNodes.find((n) => n.tagName && n.tagName.toLowerCase() === "svg");
-    const dots = svg.childNodes.filter((n) => n.tagName && n.tagName.toLowerCase() === "circle");
+    const dots = svg.childNodes.filter((n) => n.getAttribute && ["point", "marker"].includes(n.getAttribute("class")));
     assert.equal(dots.length, 3, "one dot per completed item and one for today");
     assert.equal(dots[0].childNodes[0].textContent.startsWith("DEV-1 First"), true);
+    assert.ok(/^M[\d.]+ [\d.]+ h0$/.test(dots[0].getAttribute("d")), "a dot is a path of no length, drawn by its round caps");
 
     const step = ctrl._buildStepPath(view.points, (d) => d * 10, (v) => v);
     assert.equal(step, "M0.0 10.0 L12.5 10.0 L12.5 5.0 L25.0 5.0 L25.0 2.0 L35.0 2.0 L35.0 2.0");

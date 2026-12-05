@@ -139,6 +139,8 @@ class Element {
 
     setAttribute(name, value) {
         if (name === "id") { this._id = String(value); return; }
+        // the class attribute and the class list are one, as in a browser
+        if (name === "class") { this.className = value; return; }
         this._attrs.set(name, String(value));
     }
     getAttribute(name) {
