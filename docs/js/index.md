@@ -38,5 +38,6 @@ This section documents the JavaScript controllers and client-side behavior used 
 - [StatusTaskCtrl](status-task.md)
 - [SystemMetricCtrl](system-metric.md)
 - [TrafficLightCtrl](traffic-light.md)
+- [ScrumSprintCtrl](scrum.sprint.md)
 - [ScrumTeamCtrl](scrum.team.md)
 - [ScrumVelocityCtrl](scrum.velocity.md)

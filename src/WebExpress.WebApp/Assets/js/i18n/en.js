@@ -279,6 +279,8 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "scrum.loading": "Loading...",
     "scrum.load_failed": "Failed to load sprint.",
     "scrum.retry": "Retry",
+    "scrum.sprint.collapse": "Fold sprint into one line",
+    "scrum.sprint.expand": "Show sprint details",
     "scrum.trend.no_data": "Trend: no data",
     "scrum.trend.on_track": "Trend: on track",
     "scrum.trend.behind": "Trend: behind",

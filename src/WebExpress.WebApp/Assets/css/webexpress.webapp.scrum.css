@@ -498,20 +498,190 @@
 
 /* --------------------------------------------------------------- sprint overview */
 .wx-scrum-sprint {
+    position: relative;
     display: grid;
     grid-template-columns: 1.6fr 1fr 1fr 1fr;
     gap: 1rem;
-    background: var(--wx-body-bg, #fff);
-    border: 1px solid var(--wx-border-color, #dee2e6);
-    border-radius: 0.375rem;
-    padding: 0.875rem 1rem;
+    padding: 0.25rem 2.25rem 0.5rem 0;
     cursor: pointer;
-    transition: box-shadow 0.15s ease-in-out, border-color 0.15s ease-in-out;
 }
 
-.wx-scrum-sprint:hover {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-    border-color: var(--wx-primary, #0d6efd);
+/* the chevron at the top right folds the overview into one line and opens it again */
+.wx-scrum-sprint-toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--wx-secondary-color, #6c757d);
+    cursor: pointer;
+}
+
+.wx-scrum-sprint-toggle:hover,
+.wx-scrum-sprint-toggle:focus-visible {
+    background: var(--wx-tertiary-bg, #f0f1f3);
+    color: var(--wx-body-color, #212529);
+}
+
+/* the folded overview: one line that keeps the figures at a glance */
+.wx-scrum-sprint.wx-scrum-sprint-collapsed {
+    display: block;
+    padding-bottom: 0.25rem;
+}
+
+.wx-scrum-sprint-collapsed .wx-scrum-sprint-toggle {
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.wx-scrum-sprint-line {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    min-height: 1.75rem;
+    min-width: 0;
+}
+
+.wx-scrum-sprint-line .wx-scrum-sprint-name {
+    min-width: 0;
+    flex: 0 1 auto;
+}
+
+.wx-scrum-sprint-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.wx-scrum-sprint-line .wx-scrum-sprint-day,
+.wx-scrum-sprint-line .wx-scrum-sprint-chip {
+    flex: none;
+    white-space: nowrap;
+}
+
+.wx-scrum-sprint-figure {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex: none;
+    white-space: nowrap;
+}
+
+.wx-scrum-sprint-figure-value {
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.wx-scrum-sprint-figure .wx-scrum-sprint-bar {
+    width: 4.5rem;
+    margin-top: 0;
+}
+
+.wx-scrum-sprint-trend {
+    flex: none;
+    font-size: 0.75rem;
+    white-space: nowrap;
+    color: var(--wx-secondary-color, #6c757d);
+}
+
+.wx-scrum-sprint-trend-behind {
+    color: #fd7e14;
+}
+
+.wx-scrum-sprint-trend-ahead {
+    color: #198754;
+}
+
+/* the open area other controls are placed into (slot:scrum-sprint); it takes no room
+   while it holds nothing that is shown */
+.wx-scrum-sprint-slot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    margin-top: 0.375rem;
+}
+
+.wx-scrum-sprint-slot:not([data-wx-slot-occupied]):not(:has(> :not(.wx-slot-item))) {
+    display: none;
+}
+
+.wx-scrum-sprint-line .wx-scrum-sprint-slot,
+.wx-scrum-sprint-state .wx-scrum-sprint-slot {
+    margin-top: 0;
+    margin-left: auto;
+    flex-wrap: nowrap;
+}
+
+/* placeholders in the shape of the figures while the sprint loads: thin, rounded and faint,
+   so the head of the view hints at what comes rather than drawing attention to itself */
+.wx-scrum-sprint .placeholder {
+    min-height: 0.55em;
+    border-radius: 999px;
+    opacity: 0.1;
+}
+
+.wx-scrum-sprint .placeholder-lg {
+    min-height: 0.8em;
+}
+
+.wx-scrum-sprint .placeholder-sm {
+    min-height: 0.4em;
+}
+
+.wx-scrum-sprint.placeholder-glow .placeholder {
+    animation: wx-scrum-sprint-pulse 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes wx-scrum-sprint-pulse {
+    to {
+        opacity: 0.05;
+    }
+}
+
+.wx-scrum-sprint .wx-scrum-sprint-placeholder {
+    gap: 0.45rem;
+}
+
+.wx-scrum-sprint .wx-scrum-sprint-placeholder-bar {
+    min-height: 4px;
+    height: 4px;
+}
+
+.wx-scrum-sprint .wx-scrum-sprint-placeholder-chart {
+    min-height: 2.25rem;
+    border-radius: 0.25rem;
+    opacity: 0.05;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wx-scrum-sprint.placeholder-glow .placeholder {
+        animation: none;
+    }
+}
+
+.wx-scrum-sprint .wx-scrum-sprint-placeholder-name {
+    width: 9rem;
+}
+
+.wx-scrum-sprint .wx-scrum-sprint-placeholder-chip {
+    width: 4.5rem;
+}
+
+.wx-scrum-sprint .wx-scrum-sprint-placeholder-figure {
+    width: 9rem;
+}
+
+.wx-scrum-sprint-placeholder .wx-scrum-sprint-chips {
+    flex-wrap: nowrap;
 }
 
 /* loading / error states span the full card */
@@ -682,11 +852,19 @@
     .wx-scrum-sprint {
         grid-template-columns: 1fr 1fr;
     }
+    /* the folded line lets the trend and the bars go before it wraps */
+    .wx-scrum-sprint-line .wx-scrum-sprint-trend,
+    .wx-scrum-sprint-line .wx-scrum-sprint-bar {
+        display: none;
+    }
 }
 
 @media (max-width: 720px) {
     .wx-scrum-sprint {
         grid-template-columns: 1fr;
+    }
+    .wx-scrum-sprint-line {
+        flex-wrap: wrap;
     }
     .wx-scrum-row {
         grid-template-columns: 18px 70px 1fr auto;

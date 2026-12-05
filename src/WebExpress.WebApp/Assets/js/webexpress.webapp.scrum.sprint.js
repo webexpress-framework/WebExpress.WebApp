@@ -38,6 +38,18 @@
  * on the same page announces a stored change (webexpress.webui.Event.SAVED_EVENT): finishing
  * an item on the board moves the progress and the burndown at once.
  *
+ * A chevron at the top right folds the overview into one line that keeps the figures at a
+ * glance (name, day, days left, progress, capacity, trend); the choice is remembered in the
+ * browser. While the sprint loads, the overview shows placeholder bars in its own shape
+ * instead of a spinner, so nothing jumps when the figures arrive.
+ *
+ * The overview offers an open area at the end of its header and of the folded line. The
+ * server fills it with the fragments of the sections SectionScrumSprint* (the scrum team, or
+ * any other control) and the content of the panel, rendered into .wx-scrum-sprint-content;
+ * the client moves them into the area once and keeps the area across every render, so the
+ * controls in it stay live and show in both forms. The area is also the slot "scrum-sprint"
+ * (webexpress.webui.Slot) for nodes a control contributes in the browser.
+ *
  * It is ViewState-capable: when the host carries a data-wx-resource binding the
  * sprint is a slice of an enclosing ViewState, so the control subscribes
  * to that slice and the ViewState owns the central load; without a binding it owns
@@ -57,7 +69,42 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
     static CHART_H = 50;
     static OVERBOOK_THRESHOLD = 0.10; // 10% delta vs ideal counts as ahead/behind
 
+    /**
+     * The name of the open area other controls are placed into (slot:scrum-sprint).
+     */
+    static SLOT = "scrum-sprint";
+
+    /**
+     * The key the folded state is remembered under in the browser.
+     */
+    static STORAGE_KEY = "webexpress.webapp.scrum.sprint.collapsed";
+
     _restUri = null;
+
+    /**
+     * Returns the key the folded state of a host is remembered under: the one named by
+     * data-storage-key, else the shared key, so the choice follows the reader to every
+     * overview (the host id is generated per page and would forget it).
+     * @param {HTMLElement} element - The host element.
+     * @returns {string} The storage key.
+     */
+    static _storageKey(element) {
+        const own = element && element.dataset ? element.dataset.storageKey : null;
+        return own || webexpress.webapp.ScrumSprintCtrl.STORAGE_KEY;
+    }
+
+    /**
+     * Reads the folded state the reader chose last time.
+     * @param {HTMLElement} element - The host element.
+     * @returns {boolean} True when the overview was folded.
+     */
+    static _readCollapsed(element) {
+        try {
+            return webexpress.webui.LocalStorage?.getJson(webexpress.webapp.ScrumSprintCtrl._storageKey(element)) === true;
+        } catch (_) {
+            return false;
+        }
+    }
 
     /**
      * Initializes the sprint overview control.
@@ -67,11 +114,16 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
         // seed the sprint state from the optional wx-state island before super,
         // so the component store owns the sprint, the load status and the error
         const initialState = Object.assign(
-            { sprint: null, status: "idle", error: null },
+            { sprint: null, status: "idle", error: null, collapsed: webexpress.webapp.ScrumSprintCtrl._readCollapsed(element) },
             webexpress.webapp.Data.readState(element)
         );
 
         super(element, { state: initialState });
+
+        // the open area and the chevron outlive every render: they are built once and put
+        // back in place, so a control placed in the area keeps its state
+        this._slot = this._buildSlot(element);
+        this._toggle = this._buildToggle();
 
         // the endpoint is authored in C# through the wx-service island
         this._service = this.useService("data");
@@ -207,6 +259,84 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
     set _error(value) { this.setState({ error: value }); }
 
     /**
+     * Indicates whether the overview is folded into one line.
+     * @returns {boolean}
+     */
+    get collapsed() {
+        return !!this.state.collapsed;
+    }
+
+    /**
+     * Folds the overview into one line or opens it again, and remembers the choice.
+     * @param {boolean} value - True to fold.
+     */
+    set collapsed(value) {
+        const collapsed = !!value;
+        if (collapsed === this.collapsed) {
+            return;
+        }
+
+        this.setState({ collapsed: collapsed });
+        webexpress.webui.LocalStorage?.setJson(webexpress.webapp.ScrumSprintCtrl._storageKey(this._element), collapsed);
+        this._dispatch(webexpress.webui.Event.CHANGE_VISIBILITY_EVENT || "webexpress.webui.change.visibility", { collapsed: collapsed });
+    }
+
+    /**
+     * Builds the open area other controls are placed into, once. Content the server rendered
+     * into the control (.wx-scrum-sprint-content) moves in first.
+     * @param {HTMLElement} element - The host element.
+     * @returns {HTMLElement} The slot.
+     */
+    _buildSlot(element) {
+        const slot = document.createElement("div");
+        slot.className = "wx-scrum-sprint-slot";
+        slot.dataset.wxSlot = webexpress.webapp.ScrumSprintCtrl.SLOT;
+
+        const content = element.querySelector(":scope > .wx-scrum-sprint-content");
+        if (content) {
+            while (content.firstChild) {
+                slot.appendChild(content.firstChild);
+            }
+            content.remove();
+        }
+
+        return slot;
+    }
+
+    /**
+     * Builds the chevron that folds and opens the overview, once.
+     * @returns {HTMLButtonElement} The button.
+     */
+    _buildToggle() {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "wx-scrum-sprint-toggle";
+        button.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.collapsed = !this.collapsed;
+        });
+
+        return button;
+    }
+
+    /**
+     * Brings the chevron in line with the folded state: its icon points where a click goes,
+     * its name says what a click does.
+     * @param {boolean} collapsed - Whether the overview is folded.
+     */
+    _updateToggle(collapsed) {
+        const label = collapsed
+            ? this._i18n("webexpress.webapp:scrum.sprint.expand", "Show sprint details")
+            : this._i18n("webexpress.webapp:scrum.sprint.collapse", "Fold sprint into one line");
+
+        this._toggle.title = label;
+        this._toggle.setAttribute("aria-label", label);
+        this._toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        this._toggle.replaceChildren(webexpress.webui.Icon.create(
+            "wx-icon-light wx-icon-light-chevron-" + (collapsed ? "down" : "up")));
+    }
+
+    /**
      * Returns the currently displayed sprint.
      * @returns {Object|null}
      */
@@ -240,7 +370,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
      * @returns {void}
      */
     _parseStaticConfig() {
-        const cfgEl = this._element.querySelector(":ViewState > script[type='application/json']");
+        const cfgEl = this._element.querySelector(":scope > script[type='application/json']");
         if (!cfgEl) {
             return;
         }
@@ -290,8 +420,9 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
      * @returns {void}
      */
     _onCardClick(e) {
-        // ignore clicks on actionable elements inside the card
-        if (e.target.closest("button, a, [role='button']")) {
+        // ignore clicks on actionable elements inside the card and on the controls placed in
+        // its open area, which answer their clicks themselves
+        if (e.target.closest("button, a, [role='button']") || this._slot.contains(e.target)) {
             return;
         }
         const eventName = webexpress.webui.Event.SELECT_EVENT || "wx:select-sprint";
@@ -307,23 +438,161 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
      */
     render() {
         const el = this._element;
-        el.replaceChildren();
+        const collapsed = this.collapsed;
+        const loading = this._state === "loading";
+        const hadFocus = document.activeElement === this._toggle;
 
-        if (this._state === "loading") {
-            el.appendChild(this._renderLoading());
+        // the slot and the chevron are taken out with the rest and put back below; the
+        // controls placed in the slot travel with it
+        el.replaceChildren();
+        el.classList.toggle("wx-scrum-sprint-collapsed", collapsed);
+        el.classList.toggle("placeholder-glow", loading);
+        if (loading) {
+            el.setAttribute("aria-busy", "true");
+        } else {
+            el.removeAttribute("aria-busy");
+        }
+
+        if (loading) {
+            for (const part of (collapsed ? [this._renderLineLoading()] : this._renderLoading())) {
+                el.appendChild(part);
+            }
         } else if (this._state === "error") {
-            el.appendChild(this._renderError());
+            el.appendChild(this._withSlot(this._renderError()));
         } else if (!this._sprint) {
-            el.appendChild(this._renderEmpty());
+            el.appendChild(this._withSlot(this._renderEmpty()));
         } else {
             const view = this._buildView(this._sprint);
-            el.appendChild(this._renderHeader(view));
-            el.appendChild(this._renderProgress(view));
-            el.appendChild(this._renderCapacity(view));
-            el.appendChild(this._renderBurndown(view));
+            if (collapsed) {
+                el.appendChild(this._renderLine(view));
+            } else {
+                el.appendChild(this._renderHeader(view));
+                el.appendChild(this._renderProgress(view));
+                el.appendChild(this._renderCapacity(view));
+                el.appendChild(this._renderBurndown(view));
+            }
+        }
+
+        // folding offers itself where there is something to fold
+        if (loading || (this._state !== "error" && this._sprint)) {
+            this._updateToggle(collapsed);
+            el.appendChild(this._toggle);
+            if (hadFocus) {
+                this._toggle.focus();
+            }
         }
 
         this._dispatch(webexpress.webui.Event.UPDATED_EVENT, {});
+    }
+
+    /**
+     * Puts the open area at the end of a state row, so a placed control stays in view while
+     * the overview reports a failure or the absence of a sprint.
+     * @param {HTMLElement} row - The state row.
+     * @returns {HTMLElement} The row.
+     */
+    _withSlot(row) {
+        row.appendChild(this._slot);
+        return row;
+    }
+
+    /**
+     * Builds the folded overview: one line with the name, the day, the days left, the
+     * progress, the capacity, the trend and the open area.
+     * @param {Object} v - view-model.
+     * @returns {HTMLElement}
+     */
+    _renderLine(v) {
+        const line = document.createElement("div");
+        line.className = "wx-scrum-sprint-line";
+
+        const name = document.createElement("span");
+        name.className = "wx-scrum-sprint-name";
+        const text = document.createElement("span");
+        text.className = "wx-scrum-sprint-title";
+        text.textContent = v.name;
+        text.title = v.goal ? v.name + " · " + v.goal : v.name;
+        name.appendChild(text);
+        if (v.daysTotal > 0) {
+            const day = document.createElement("span");
+            day.className = "wx-scrum-sprint-day";
+            day.textContent = this._i18n("webexpress.webapp:scrum.day_short", "Day") + " " + v.daysElapsed + "/" + v.daysTotal;
+            name.appendChild(day);
+        }
+        line.appendChild(name);
+
+        if (v.daysTotal > 0) {
+            line.appendChild(this._buildChip(v.daysLeft + " " + this._i18n("webexpress.webapp:scrum.days_left", "days left")));
+        }
+
+        line.appendChild(this._buildFigure(
+            this._i18n("webexpress.webapp:scrum.progress", "Progress"),
+            v.completed + "/" + v.committed + " pts",
+            v.progressPct,
+            false,
+            v.progressPct + "% " + this._i18n("webexpress.webapp:scrum.completed", "completed")
+                + " · " + v.completedItems + " / " + v.totalItems + " " + this._i18n("webexpress.webapp:scrum.items", "items")));
+
+        line.appendChild(this._buildFigure(
+            this._i18n("webexpress.webapp:scrum.capacity", "Capacity"),
+            v.committed + "/" + v.capacity + " pts",
+            v.capacityPct,
+            v.overbooked,
+            v.capacityDelta + " pts " + (v.overbooked
+                ? this._i18n("webexpress.webapp:scrum.over_capacity", "over capacity")
+                : this._i18n("webexpress.webapp:scrum.free_capacity", "free"))));
+
+        const trend = document.createElement("span");
+        trend.className = "wx-scrum-sprint-trend wx-scrum-sprint-trend-" + this._trendKey(v.ideal, this._trendActual(v), v.daysElapsed);
+        trend.textContent = this._trendLabel(v.ideal, this._trendActual(v), v.daysElapsed);
+        line.appendChild(trend);
+
+        line.appendChild(this._slot);
+
+        return line;
+    }
+
+    /**
+     * Builds a figure of the folded line: a short label, the value and a small bar, with
+     * the full caption as its tooltip.
+     * @param {string} label - The label.
+     * @param {string} value - The value.
+     * @param {number} pct - The fill of the bar, 0..100.
+     * @param {boolean} warn - Whether the bar warns.
+     * @param {string} caption - The tooltip.
+     * @returns {HTMLElement}
+     */
+    _buildFigure(label, value, pct, warn, caption) {
+        const figure = document.createElement("span");
+        figure.className = "wx-scrum-sprint-figure";
+        figure.title = label + ": " + caption;
+
+        const eyebrow = document.createElement("span");
+        eyebrow.className = "wx-scrum-sprint-eyebrow";
+        eyebrow.textContent = label;
+        figure.appendChild(eyebrow);
+
+        const num = document.createElement("span");
+        num.className = "wx-scrum-sprint-figure-value";
+        num.textContent = value;
+        figure.appendChild(num);
+
+        figure.appendChild(this._buildBar(pct, warn));
+
+        return figure;
+    }
+
+    /**
+     * Returns the remaining points the trend compares with the ideal line: the daily
+     * values, or the last measured point when only points were reported.
+     * @param {Object} v - view-model.
+     * @returns {Array<number>}
+     */
+    _trendActual(v) {
+        if (v.actual.length > 0 || !v.points) {
+            return v.actual;
+        }
+        return [v.points[v.points.length - 1].remaining];
     }
 
     /**
@@ -390,27 +659,90 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
-     * Builds a small loading skeleton with a spinner.
-     * @returns {HTMLElement}
+     * Builds the placeholders of the open overview: four quiet sections in the shape of the
+     * figures to come (header, progress, capacity, burndown), like the preview rows of a
+     * table, with only the lines that carry the figures - the captions, the goal and the
+     * chips wait for the data. The open area keeps its place in the header.
+     * @returns {Array<HTMLElement>}
      */
     _renderLoading() {
-        const wrap = document.createElement("div");
-        wrap.className = "wx-scrum-sprint-state wx-scrum-sprint-loading";
+        const header = this._buildPlaceholderSection("col-3");
+        header.appendChild(this._buildPlaceholder("col-5 placeholder-lg"));
+        header.appendChild(this._buildPlaceholder("col-8"));
+        header.appendChild(this._buildStatus());
+        header.appendChild(this._slot);
 
-        const spinner = document.createElement("div");
-        spinner.className = "spinner-border spinner-border-sm";
-        spinner.setAttribute("role", "status");
-        const sr = document.createElement("span");
-        sr.className = "visually-hidden";
-        sr.textContent = this._i18n("webexpress.webapp:scrum.loading", "Loading...");
-        spinner.appendChild(sr);
+        const figure = () => {
+            const sec = this._buildPlaceholderSection("col-4");
+            sec.appendChild(this._buildPlaceholder("col-4 placeholder-lg"));
+            sec.appendChild(this._buildPlaceholder("col-12 wx-scrum-sprint-placeholder-bar"));
+            return sec;
+        };
 
-        const label = document.createElement("span");
-        label.textContent = this._i18n("webexpress.webapp:scrum.loading", "Loading...");
+        const burndown = this._buildPlaceholderSection("col-4");
+        burndown.appendChild(this._buildPlaceholder("col-12 wx-scrum-sprint-placeholder-chart"));
 
-        wrap.appendChild(spinner);
-        wrap.appendChild(label);
-        return wrap;
+        return [header, figure(), figure(), burndown];
+    }
+
+    /**
+     * Builds the placeholders of the folded overview: one line of shimmering bars, followed
+     * by the open area.
+     * @returns {HTMLElement}
+     */
+    _renderLineLoading() {
+        const line = document.createElement("div");
+        line.className = "wx-scrum-sprint-line";
+
+        for (const part of [
+            this._buildPlaceholder("wx-scrum-sprint-placeholder-name placeholder-lg"),
+            this._buildPlaceholder("wx-scrum-sprint-placeholder-chip"),
+            this._buildPlaceholder("wx-scrum-sprint-placeholder-figure"),
+            this._buildPlaceholder("wx-scrum-sprint-placeholder-figure"),
+            this._buildPlaceholder("wx-scrum-sprint-placeholder-chip"),
+            this._buildStatus(),
+            this._slot]) {
+            line.appendChild(part);
+        }
+
+        return line;
+    }
+
+    /**
+     * Builds a section of the placeholders, opened by the placeholder of its eyebrow.
+     * @param {string} eyebrowWidth - The width class of the eyebrow placeholder.
+     * @returns {HTMLElement}
+     */
+    _buildPlaceholderSection(eyebrowWidth) {
+        const sec = document.createElement("div");
+        sec.className = "wx-scrum-sprint-sec wx-scrum-sprint-placeholder";
+        sec.appendChild(this._buildPlaceholder(eyebrowWidth + " placeholder-sm"));
+        return sec;
+    }
+
+    /**
+     * Builds a single placeholder bar.
+     * @param {string} classes - Its width and size classes.
+     * @returns {HTMLElement}
+     */
+    _buildPlaceholder(classes) {
+        const bar = document.createElement("span");
+        bar.className = "placeholder " + classes;
+        bar.setAttribute("aria-hidden", "true");
+        return bar;
+    }
+
+    /**
+     * Builds the announcement of the load for assistive technology, which the placeholders
+     * do not carry.
+     * @returns {HTMLElement}
+     */
+    _buildStatus() {
+        const status = document.createElement("span");
+        status.className = "visually-hidden";
+        status.setAttribute("role", "status");
+        status.textContent = this._i18n("webexpress.webapp:scrum.loading", "Loading...");
+        return status;
     }
 
     /**
@@ -479,6 +811,9 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
             chips.appendChild(this._buildChip(v.daysLeft + " " + this._i18n("webexpress.webapp:scrum.days_left", "days left")));
         }
         sec.appendChild(chips);
+
+        // the open area closes the header: the team or any other placed control
+        sec.appendChild(this._slot);
 
         return sec;
     }
@@ -826,8 +1161,28 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
      * @returns {string}
      */
     _trendLabel(ideal, actual, daysElapsed) {
+        switch (this._trendKey(ideal, actual, daysElapsed)) {
+            case "no_data":
+                return this._i18n("webexpress.webapp:scrum.trend.no_data", "Trend: no data");
+            case "behind":
+                return this._i18n("webexpress.webapp:scrum.trend.behind", "Trend: behind");
+            case "ahead":
+                return this._i18n("webexpress.webapp:scrum.trend.ahead", "Trend: ahead");
+            default:
+                return this._i18n("webexpress.webapp:scrum.trend.on_track", "Trend: on track");
+        }
+    }
+
+    /**
+     * Classifies the trend of actual vs ideal at the current point in time.
+     * @param {Array<number>} ideal - ideal line.
+     * @param {Array<number>} actual - actual line.
+     * @param {number} daysElapsed - elapsed days.
+     * @returns {string} "no_data", "behind", "ahead" or "on_track".
+     */
+    _trendKey(ideal, actual, daysElapsed) {
         if (!actual || actual.length === 0) {
-            return this._i18n("webexpress.webapp:scrum.trend.no_data", "Trend: no data");
+            return "no_data";
         }
         const lastActual = actual[actual.length - 1];
         const idealAt = ideal[Math.min(daysElapsed, Math.max(ideal.length - 1, 0))] ?? lastActual;
@@ -835,12 +1190,12 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
         const tolerance = Math.max(1, idealAt * webexpress.webapp.ScrumSprintCtrl.OVERBOOK_THRESHOLD);
 
         if (delta > tolerance) {
-            return this._i18n("webexpress.webapp:scrum.trend.behind", "Trend: behind");
+            return "behind";
         }
         if (delta < -tolerance) {
-            return this._i18n("webexpress.webapp:scrum.trend.ahead", "Trend: ahead");
+            return "ahead";
         }
-        return this._i18n("webexpress.webapp:scrum.trend.on_track", "Trend: on track");
+        return "on_track";
     }
 
     /**

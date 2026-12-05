@@ -103,6 +103,55 @@ namespace WebExpress.WebApp.Test.WebControl
         }
 
         /// <summary>
+        /// The fragments of the sprint sections, resolved against the control type, and then
+        /// the content of the panel are rendered into one wrapper after the islands, which the
+        /// client moves into the open area of the overview.
+        /// </summary>
+        [Fact]
+        public void Contributions_LandInTheOpenArea()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
+            var context = UnitTestControlFixture.CreateRenderContextMock(application);
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new TestControlDataScrumSprint("sprint")
+            {
+                ServiceFactory = _ => DataServiceDescriptor.QueryData("https://example.com/api/scrum/sprint")
+            };
+            control.Add(new ControlDataScrumTeam("team"));
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            // validation
+            AssertExtensions.EqualWithPlaceholders(
+                @"<div id=""sprint"" class=""wx-webapp-scrum-sprint""><wx-service hidden name=""data"" kind=""rest"" base-uri=""https://example.com/api/scrum/sprint"" method=""GET""></wx-service><div class=""wx-scrum-sprint-content""><div id=""webexpress-webapp-test-testfragmentscrumsprinttext"">Team</div><div id=""team"" class=""wx-webapp-scrum-team""></div></div></div>",
+                html);
+        }
+
+        /// <summary>
+        /// A fragment scoped to another sprint overview type does not reach this one, and
+        /// without contributions and content there is no wrapper.
+        /// </summary>
+        [Fact]
+        public void Contributions_AimAtTheirOwnType()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
+            var context = UnitTestControlFixture.CreateRenderContextMock(application);
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlDataScrumSprint("sprint");
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            // validation
+            AssertExtensions.EqualWithPlaceholders(@"<div id=""sprint"" class=""wx-webapp-scrum-sprint""></div>", html);
+        }
+
+        /// <summary>
         /// A resource identity used only by the binding test.
         /// </summary>
         private sealed class SprintTestResource : IDataResource

@@ -58,6 +58,8 @@
   href: traffic-light.md
 - name: StatusTaskCtrl
   href: status-task.md
+- name: ScrumSprintCtrl
+  href: scrum.sprint.md
 - name: ScrumTeamCtrl
   href: scrum.team.md
 - name: ScrumVelocityCtrl

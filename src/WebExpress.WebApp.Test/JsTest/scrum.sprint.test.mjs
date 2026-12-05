@@ -180,3 +180,113 @@ test("scrum sprint reads itself again, quietly, after a board stored a change", 
     assert.equal(ctrl.sprint.completedPoints, 2);
     assert.notEqual(ctrl._state, "loading");
 });
+
+/**
+ * Collects the elements of a subtree that carry a class.
+ * @param {object} node - The root.
+ * @param {string} name - The class.
+ * @returns {Array<object>} The elements, in document order.
+ */
+function byClass(node, name) {
+    const found = [];
+    const walk = (n) => {
+        for (const child of n.childNodes || []) {
+            const cls = typeof child.className === "string" ? child.className : (child.getAttribute ? child.getAttribute("class") || "" : "");
+            if (cls.split(/\s+/).includes(name)) {
+                found.push(child);
+            }
+            walk(child);
+        }
+    };
+    walk(node);
+    return found;
+}
+
+const SEEDED = { name: "Sprint 24", goal: "MVP", committedPoints: 47, completedPoints: 18, capacity: 60, daysTotal: 14, daysElapsed: 7 };
+
+test("scrum sprint folds into one line through its chevron and opens again", async () => {
+    const { wxapp, createElement, setFetch, document } = load();
+    setFetch(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+
+    const element = createElement("div");
+    appendStateIsland(document, element, { sprint: SEEDED, collapsed: false });
+    const ctrl = new wxapp.ScrumSprintCtrl(element);
+
+    const toggle = byClass(element, "wx-scrum-sprint-toggle")[0];
+    assert.ok(toggle, "the chevron is drawn");
+    assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    assert.equal(byClass(element, "wx-scrum-sprint-line").length, 0);
+    assert.equal(byClass(element, "wx-scrum-sprint-sec").length, 4, "the open overview shows its four sections");
+
+    ctrl.collapsed = true;
+    await settle();
+
+    const line = byClass(element, "wx-scrum-sprint-line");
+    assert.equal(line.length, 1, "the folded overview is one line");
+    assert.equal(byClass(element, "wx-scrum-sprint-sec").length, 0);
+    assert.ok(element.classList.contains("wx-scrum-sprint-collapsed"));
+    assert.equal(byClass(line[0], "wx-scrum-sprint-figure").length, 2, "progress and capacity stay at a glance");
+    assert.equal(byClass(line[0], "wx-scrum-sprint-trend").length, 1);
+    assert.equal(byClass(element, "wx-scrum-sprint-toggle")[0], toggle, "the same chevron is kept");
+    assert.equal(toggle.getAttribute("aria-expanded"), "false");
+
+    ctrl.collapsed = false;
+    await settle();
+    assert.equal(byClass(element, "wx-scrum-sprint-sec").length, 4);
+    assert.ok(!element.classList.contains("wx-scrum-sprint-collapsed"));
+});
+
+test("scrum sprint shows placeholder bars instead of a spinner while it loads", async () => {
+    const { wxapp, createElement, setFetch, document } = load();
+    setFetch(() => new Promise(() => { }));
+
+    const element = createElement("div");
+    appendServiceIsland(document, element, { name: "data", kind: "rest", baseUri: "/api/sprint", method: "GET" });
+    appendStateIsland(document, element, { collapsed: false });
+    const ctrl = new wxapp.ScrumSprintCtrl(element);
+
+    await settle();
+    assert.equal(ctrl._state, "loading");
+    assert.equal(byClass(element, "spinner-border").length, 0, "no spinner");
+    assert.ok(byClass(element, "placeholder").length >= 8, "placeholders in the shape of the figures");
+    assert.ok(element.classList.contains("placeholder-glow"));
+    assert.equal(element.getAttribute("aria-busy"), "true");
+    assert.equal(byClass(element, "wx-scrum-sprint-placeholder").length, 4, "one placeholder section per section to come");
+
+    ctrl.collapsed = true;
+    await settle();
+    assert.equal(byClass(element, "wx-scrum-sprint-line").length, 1, "the folded overview loads as one line");
+    assert.ok(byClass(element, "placeholder").length > 0);
+
+    ctrl.sprint = SEEDED;
+    await settle();
+    assert.ok(!element.classList.contains("placeholder-glow"));
+    assert.equal(element.getAttribute("aria-busy"), null);
+    assert.equal(byClass(element, "placeholder").length, 0);
+});
+
+test("scrum sprint keeps a control placed in its open area across renders and folding", async () => {
+    const { wxapp, createElement, setFetch, document } = load();
+    setFetch(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+
+    const element = createElement("div");
+    appendStateIsland(document, element, { sprint: SEEDED, collapsed: false });
+    const ctrl = new wxapp.ScrumSprintCtrl(element);
+
+    const slot = byClass(element, "wx-scrum-sprint-slot")[0];
+    assert.ok(slot, "the open area is offered");
+    assert.equal(slot.dataset.wxSlot, "scrum-sprint");
+
+    const placed = createElement("div");
+    placed.className = "placed";
+    slot.appendChild(placed);
+
+    ctrl.sprint = Object.assign({}, SEEDED, { completedPoints: 20 });
+    await settle();
+    assert.equal(byClass(element, "placed")[0], placed, "the placed node survives a render");
+
+    ctrl.collapsed = true;
+    await settle();
+    const line = byClass(element, "wx-scrum-sprint-line")[0];
+    assert.equal(byClass(line, "placed")[0], placed, "and moves with the area into the folded line");
+});
