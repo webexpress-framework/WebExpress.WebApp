@@ -216,6 +216,7 @@ test("scrum sprint folds into one line through its chevron and opens again", asy
     const toggle = byClass(element, "wx-scrum-sprint-toggle")[0];
     assert.ok(toggle, "the chevron is drawn");
     assert.equal(toggle.getAttribute("aria-expanded"), "true");
+    assert.equal(byClass(toggle, "wx-icon-light-chevron-down").length, 1);
     assert.equal(byClass(element, "wx-scrum-sprint-line").length, 0);
     assert.equal(byClass(element, "wx-scrum-sprint-sec").length, 4, "the open overview shows its four sections");
 
@@ -230,6 +231,7 @@ test("scrum sprint folds into one line through its chevron and opens again", asy
     assert.equal(byClass(line[0], "wx-scrum-sprint-trend").length, 1);
     assert.equal(byClass(element, "wx-scrum-sprint-toggle")[0], toggle, "the same chevron is kept");
     assert.equal(toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(byClass(toggle, "wx-icon-light-chevron-left").length, 1);
 
     ctrl.collapsed = false;
     await settle();

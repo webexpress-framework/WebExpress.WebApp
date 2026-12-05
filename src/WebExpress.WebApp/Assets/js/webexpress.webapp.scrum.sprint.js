@@ -320,8 +320,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
-     * Brings the chevron in line with the folded state: its icon points where a click goes,
-     * its name says what a click does.
+     * Updates the chevron to match the current state of the overview.
      * @param {boolean} collapsed - Whether the overview is folded.
      */
     _updateToggle(collapsed) {
@@ -332,8 +331,8 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
         this._toggle.title = label;
         this._toggle.setAttribute("aria-label", label);
         this._toggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
-        this._toggle.replaceChildren(webexpress.webui.Icon.create(
-            "wx-icon-light wx-icon-light-chevron-" + (collapsed ? "down" : "up")));
+        const icon = webexpress.webui.IconSet.resolve(collapsed ? "chevron-left" : "chevron-down");
+        this._toggle.replaceChildren(webexpress.webui.Icon.create(icon));
     }
 
     /**

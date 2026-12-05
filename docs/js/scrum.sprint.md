@@ -7,7 +7,7 @@ The `ScrumSprintCtrl` component shows the active sprint at a glance: its name, g
 ```
    open                  
    ┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-   │ ACTIVE SPRINT              PROGRESS          CAPACITY          BURNDOWN                                               [^] │
+   │ ACTIVE SPRINT              PROGRESS          CAPACITY          BURNDOWN                                               [v] │
    │ Sprint 24  Day 7/14        18 / 47 pts       47 / 60 pts       ╲__                                                        │
    │ 🎯 Customer portal MVP     ████░░░░░░        ███████░░░          ╲_╲                                                      │
    │ [2026-04-29] [→ …] [7 d]   38% completed     13 pts free       Trend: on track                                            │
@@ -16,13 +16,13 @@ The `ScrumSprintCtrl` component shows the active sprint at a glance: its name, g
 
    folded
    ┌───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-   │ Sprint 24 Day 7/14  [7 days left]  PROGRESS 18/47 ███░  CAPACITY 47/60 ███░  Trend: on track   [ SectionScrumSprint ] [v] │
+   │ Sprint 24 Day 7/14  [7 days left]  PROGRESS 18/47 ███░  CAPACITY 47/60 ███░  Trend: on track   [ SectionScrumSprint ] [<] │
    └───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Folding
 
-The chevron at the top right folds the overview into one line that keeps the figures at a glance (name, day, days left, progress, capacity, trend; the goal and the full captions become tooltips) and opens it again. The choice is remembered in the browser (`localStorage`, key `webexpress.webapp.scrum.sprint.collapsed`, or the key named by `data-storage-key`) and announced through `CHANGE_VISIBILITY_EVENT`. The chevron says what a click does next (`scrum.sprint.collapse` / `scrum.sprint.expand`) and carries `aria-expanded`. Programmatically: `ctrl.collapsed = true`.
+The chevron at the top right folds the overview into one line that keeps the figures at a glance (name, day, days left, progress, capacity, trend; the goal and the full captions become tooltips) and opens it again. The choice is remembered in the browser (`localStorage`, key `webexpress.webapp.scrum.sprint.collapsed`, or the key named by `data-storage-key`) and announced through `CHANGE_VISIBILITY_EVENT`. The chevron points left when the overview is folded and down when it is open. The button exposes its state through `aria-expanded` and labels the next action with `scrum.sprint.collapse` or `scrum.sprint.expand`. Programmatically: `ctrl.collapsed = true`.
 
 ## Loading
 
