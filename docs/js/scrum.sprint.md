@@ -24,6 +24,16 @@ The `ScrumSprintCtrl` component shows the active sprint at a glance: its name, g
 
 The chevron at the top right folds the overview into one line that keeps the figures at a glance (name, day, days left, progress, capacity, trend; the goal and the full captions become tooltips) and opens it again. The choice is remembered in the browser (`localStorage`, key `webexpress.webapp.scrum.sprint.collapsed`, or the key named by `data-storage-key`) and announced through `CHANGE_VISIBILITY_EVENT`. The chevron points left when the overview is folded and down when it is open. The button exposes its state through `aria-expanded` and labels the next action with `scrum.sprint.collapse` or `scrum.sprint.expand`. Programmatically: `ctrl.collapsed = true`.
 
+Overviews without a key of their own share `webexpress.webapp.scrum.sprint.collapsed`, so a reader who folded one finds every overview folded on the next page. An overview whose state should be its own - a second sprint on a dashboard, say - names a key through `StorageKey`, which `ControlDataScrumSprint` writes as `data-storage-key`:
+
+```csharp
+new ControlDataScrumSprint("nextSprint")
+{
+    StorageKey = _ => "dashboard.sprint.next"
+}
+    .DataService<RestApiScrumSprint>();
+```
+
 ## Loading
 
 While the sprint loads, the overview shows placeholder bars in the shape of the figures to come, like the preview rows of a table (`placeholder` within `placeholder-glow`), open or folded; the host carries `aria-busy` and a visually hidden status announces the load. A quiet reload after a board or backlog stored a change keeps the figures shown.

@@ -61,6 +61,32 @@ namespace WebExpress.WebApp.Test.WebControl
         }
 
         /// <summary>
+        /// Tests that the overview names the key its folded state is remembered
+        /// under only when it was given one, so overviews without a key share theirs.
+        /// </summary>
+        [Theory]
+        [InlineData(null, @"<div id=""*"" class=""wx-webapp-scrum-sprint""></div>")]
+        [InlineData("board.sprint", @"<div id=""*"" class=""wx-webapp-scrum-sprint"" data-storage-key=""board.sprint""></div>")]
+        public void StorageKey(string storageKey, string expected)
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
+            var context = UnitTestControlFixture.CreateRenderContextMock(application);
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlDataScrumSprint()
+            {
+                StorageKey = storageKey is not null ? _ => storageKey : null
+            };
+
+            // act
+            var html = control.Render(context, visualTree);
+
+            // validation
+            AssertExtensions.EqualWithPlaceholders(expected, html);
+        }
+
+        /// <summary>
         /// When bound to a ViewState resource, the control emits only the
         /// <c>data-wx-resource</c> binding and skips its own <c>wx-service</c>
         /// island, because the enclosing ViewState owns the service and the central load.
