@@ -88,12 +88,12 @@ namespace WebExpress.WebApp.WebControl
 
         /// <summary>
         /// Gets or sets the key the browser remembers the folded state of the
-        /// overview under, emitted as the <c>data-storage-key</c> attribute.
+        /// overview under, emitted as the <c>data-persist-key</c> attribute.
         /// Overviews without one share a single key, so a reader who folded one
         /// finds every overview folded; an overview whose state should be its
         /// own names a key of its own.
         /// </summary>
-        public Func<IRenderControlContext, string> StorageKey { get; set; }
+        public Func<IRenderControlContext, string> PersistKey { get; set; }
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -118,7 +118,7 @@ namespace WebExpress.WebApp.WebControl
                 Class = Css.Concatenate("wx-webapp-scrum-sprint", GetClasses(renderContext)),
                 Style = GetStyles(renderContext)
             }
-                .AddUserAttribute("data-storage-key", StorageKey?.Invoke(renderContext))
+                .AddUserAttribute("data-persist-key", PersistKey?.Invoke(renderContext))
                 .EmitDataIslands(this, renderContext);
 
             // the contributed fragments and the content of the panel go into the open area of

@@ -66,8 +66,8 @@ namespace WebExpress.WebApp.Test.WebControl
         /// </summary>
         [Theory]
         [InlineData(null, @"<div id=""*"" class=""wx-webapp-scrum-sprint""></div>")]
-        [InlineData("board.sprint", @"<div id=""*"" class=""wx-webapp-scrum-sprint"" data-storage-key=""board.sprint""></div>")]
-        public void StorageKey(string storageKey, string expected)
+        [InlineData("board.sprint", @"<div id=""*"" class=""wx-webapp-scrum-sprint"" data-persist-key=""board.sprint""></div>")]
+        public void PersistKey(string persistKey, string expected)
         {
             // arrange
             var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
@@ -76,7 +76,7 @@ namespace WebExpress.WebApp.Test.WebControl
             var visualTree = new VisualTreeControl(componentHub, context.PageContext);
             var control = new ControlDataScrumSprint()
             {
-                StorageKey = storageKey is not null ? _ => storageKey : null
+                PersistKey = persistKey is not null ? _ => persistKey : null
             };
 
             // act
