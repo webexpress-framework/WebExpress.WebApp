@@ -140,3 +140,11 @@ test("the table of an empty sprint spans its columns with a hint", () => {
     assert.equal(cell.props.colspan, 3);
     assert.equal(cell.props.class, "wx-scrum-team-empty");
 });
+
+test("a sprint without estimates labels the loads in items", () => {
+    const rt = loadControl({ deps: DEPS, file: FILE });
+    const { host } = build(rt, TEAM.map((member) => Object.assign({}, member, { unit: "items" })));
+    const row = host.childNodes[0];
+    assert.match(row.querySelector(".wx-scrum-team-total-pill").textContent, /^Σ 24 items$/);
+    assert.match(row.querySelectorAll(".wx-scrum-team-avatar")[0].getAttribute("title"), /5\/8 items/);
+});

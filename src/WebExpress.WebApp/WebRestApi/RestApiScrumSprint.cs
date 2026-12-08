@@ -302,10 +302,12 @@ namespace WebExpress.WebApp.WebRestApi
                 .OrderBy(x => x.Rank)
                 .ToList();
 
-            var committedPoints = sprintItems.Sum(x => x.Points);
+            // points as soon as one item carries an estimate, otherwise the number of items
+            var unit = RestApiScrumEstimate.UnitOf(sprintItems);
+            var committedPoints = sprintItems.Sum(x => RestApiScrumEstimate.Weight(x, unit));
             var completedPoints = sprintItems
                 .Where(x => string.Equals(x.Status, "done", StringComparison.OrdinalIgnoreCase))
-                .Sum(x => x.Points);
+                .Sum(x => RestApiScrumEstimate.Weight(x, unit));
             var totalItems = sprintItems.Count;
             var completedItems = sprintItems.Count(x => string.Equals(x.Status, "done", StringComparison.OrdinalIgnoreCase));
 
@@ -324,6 +326,7 @@ namespace WebExpress.WebApp.WebRestApi
                 End = sprint.End,
                 DaysTotal = daysTotal,
                 DaysElapsed = daysElapsed,
+                Unit = unit,
                 Capacity = sprint.Capacity,
                 CommittedPoints = committedPoints,
                 CompletedPoints = completedPoints,

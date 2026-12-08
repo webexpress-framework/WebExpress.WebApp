@@ -30,7 +30,8 @@ test("normalize list completes each sprint and defaults to empty", () => {
         id: "1",
         name: "Sprint 1",
         committed: 30,
-        completed: 24
+        completed: 24,
+        unit: "points"
     }]);
 
     assert.deepEqual(wxapp.scrumVelocityModel.normalizeList(null), []);
@@ -111,4 +112,12 @@ test("clampWindow starts on the trailing slice and clamps rather than resets", (
     assert.deepEqual(clamp(null, 4, 0), { min: 1, max: 4 }, "no limit means all");
     assert.deepEqual(clamp({ min: 2, max: 3 }, 7, 3), { min: 2, max: 3 }, "a chosen window stays");
     assert.deepEqual(clamp({ min: 5, max: 7 }, 4, 3), { min: 4, max: 4 }, "a shorter history clamps the window");
+});
+
+test("the unit is points unless every sprint counts in items", () => {
+    const { wxapp } = load();
+    const items = wxapp.scrumVelocityModel.normalizeList([{ id: "s1", committed: 4, completed: 3, unit: "items" }]);
+    assert.equal(items[0].unit, "items");
+    assert.equal(wxapp.scrumVelocityModel.unitOf(items), "items");
+    assert.equal(wxapp.scrumVelocityModel.unitOf(wxapp.scrumVelocityModel.normalizeList([{ id: "s1", unit: "items" }, { id: "s2" }])), "points");
 });

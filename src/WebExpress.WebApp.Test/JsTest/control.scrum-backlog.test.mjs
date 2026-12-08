@@ -37,7 +37,8 @@ const ITEMS = [
 
 /**
  * Builds a seeded backlog whose service records every request.
- * @param {object} [options={}] - readonly, a static configuration instead of the seed.
+ * @param {object} [options={}] - readonly, a static configuration instead of the seed, or
+ * the items to seed instead of the default ones.
  * @returns {object} The control, its host, the runtime, the requests and the dispatched events.
  */
 function board(options = {}) {
@@ -61,7 +62,7 @@ function board(options = {}) {
         host.appendChild(script);
     } else {
         appendServiceIsland(rt.document, host, { name: "data", kind: "rest", baseUri: "/api/backlog", method: "GET", updateMethod: "PUT" });
-        appendStateIsland(rt.document, host, { sprints: SPRINTS, items: ITEMS });
+        appendStateIsland(rt.document, host, { sprints: SPRINTS, items: options.items || ITEMS });
     }
     rt.document.body.appendChild(host);
     const events = [];
@@ -205,6 +206,27 @@ test("assigning an item renders its initials without changing the rendered item"
     const assignee = row(host, "c").querySelector(".wx-scrum-assignee");
     assert.equal(assignee.textContent, "GT");
     assert.equal(row(host, "c").querySelector(".wx-scrum-points").textContent, "13");
+});
+
+test("a section without any estimate counts its items and shows no points", () => {
+    const items = ITEMS.map((i) => Object.assign({}, i, { points: i.sprintId === null ? null : i.points }));
+    const { host } = board({ items });
+    const meta = (id) => section(host, id).querySelector(".wx-scrum-section-meta").textContent;
+    assert.ok(!meta("backlog").includes("pts"), "the backlog has no estimate and counts its items alone");
+    assert.ok(/^3 \S/.test(meta("backlog")), "the backlog counts its three items: " + meta("backlog"));
+    assert.ok(meta("s1").includes("3 pts"), "an estimated sprint sums its points");
+    const badge = row(host, "c").querySelector(".wx-scrum-points");
+    assert.ok(badge.classList.contains("wx-scrum-points-none"), "the row keeps an empty points column");
+    assert.equal(badge.textContent, "");
+});
+
+test("an absent estimate does not turn into zero points", () => {
+    const items = ITEMS.map((i) => Object.assign({}, i, { points: i.id === "c" ? null : i.points }));
+    const { ctrl, host } = board({ items });
+    ctrl.updateItem("c", { assigneeId: null, points: null, assignee: null });
+    ctrl.store.flush();
+    assert.equal(ctrl.items.find((i) => i.id === "c").points, null);
+    assert.ok(row(host, "c").querySelector(".wx-scrum-points").classList.contains("wx-scrum-points-none"));
 });
 
 test("a read-only board renders no affordances", () => {

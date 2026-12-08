@@ -273,6 +273,11 @@
     text-align: center;
 }
 
+/* an item without an estimate keeps the column empty, so the rows stay aligned */
+.wx-scrum-row .wx-scrum-points-none {
+    visibility: hidden;
+}
+
 .wx-scrum-row .wx-scrum-assignee {
     display: inline-flex;
     align-items: center;

@@ -252,7 +252,19 @@ webexpress.webapp.ScrumTeamCtrl = class extends webexpress.webapp.Data {
                 on: { click: this._onOpen }
             }, h("span", { class: "wx-scrum-team-total-pill" },
                 "Σ " + webexpress.webapp.scrumTeamModel.totalPoints(members) + " "
-                + this._i18n("webexpress.webapp:scrum.team.points_abbr", "pts"))))];
+                + this._unitLabel(webexpress.webapp.scrumTeamModel.unitOf(members)))))];
+    }
+
+    /**
+     * Returns the label of a unit: the abbreviation of story points, or "items"
+     * when the sprint carries no estimate and its objects are counted.
+     * @param {string} unit - "points" or "items".
+     * @returns {string} The label.
+     */
+    _unitLabel(unit) {
+        return unit === "items"
+            ? this._i18n("webexpress.webapp:scrum.items", "items")
+            : this._i18n("webexpress.webapp:scrum.team.points_abbr", "pts");
     }
 
     /**
@@ -265,7 +277,7 @@ webexpress.webapp.ScrumTeamCtrl = class extends webexpress.webapp.Data {
         const h = webexpress.webui.h;
         const title = member.name
             + (member.team ? " · " + member.team : "")
-            + " · " + member.completed + "/" + member.points + " " + this._i18n("webexpress.webapp:scrum.team.points_abbr", "pts")
+            + " · " + member.completed + "/" + member.points + " " + this._unitLabel(member.unit)
             + " " + this._i18n("webexpress.webapp:scrum.team.completed", "completed").toLowerCase();
 
         return h("button", {
@@ -356,7 +368,7 @@ webexpress.webapp.ScrumTeamCtrl = class extends webexpress.webapp.Data {
                     member.team && h("span", { class: "wx-scrum-team-person-team" }, member.team),
                     h("span", {
                         class: "wx-scrum-team-progress",
-                        title: member.completed + "/" + member.points + " " + this._i18n("webexpress.webapp:scrum.team.points_abbr", "pts")
+                        title: member.completed + "/" + member.points + " " + this._unitLabel(member.unit)
                     }, h("span", this._colored(null, "width:" + pct + "%", this._colors.completed)))))),
             this._renderPointsCell(member.completed, "done"),
             this._renderPointsCell(member.points));

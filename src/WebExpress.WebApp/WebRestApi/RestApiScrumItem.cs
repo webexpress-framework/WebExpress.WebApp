@@ -38,9 +38,15 @@
         public string Priority { get; set; }
 
         /// <summary>
-        /// Gets or sets the number of points associated with this instance.
+        /// Gets or sets the estimate of the item in story points, or <see langword="null"/> when
+        /// the item carries no estimate at all (its type offers none). An item that can be
+        /// estimated but has not been yet reads as zero.
         /// </summary>
-        public int Points { get; set; }
+        /// <remarks>
+        /// A group of items (a sprint, the backlog) sums the points as soon as one of its items
+        /// carries an estimate and counts its items otherwise (<see cref="RestApiScrumEstimate"/>).
+        /// </remarks>
+        public int? Points { get; set; }
 
         /// <summary>
         /// Gets or sets the unique identifier of the sprint associated with this entity.

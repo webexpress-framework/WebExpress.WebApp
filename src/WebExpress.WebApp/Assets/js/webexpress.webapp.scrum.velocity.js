@@ -327,7 +327,19 @@ webexpress.webapp.ScrumVelocityCtrl = class extends webexpress.webapp.Data {
                 class: "wx-scrum-velocity-avg",
                 title: this._i18n("webexpress.webapp:scrum.velocity.average", "Average")
             }, "Ø " + this._formatPoints(average) + " "
-                + this._i18n("webexpress.webapp:scrum.velocity.points_abbr", "pts")));
+                + this._unitLabel(webexpress.webapp.scrumVelocityModel.unitOf(this._sprints))));
+    }
+
+    /**
+     * Returns the label of a unit: the abbreviation of story points, or "items"
+     * when the sprints carry no estimate and their objects are counted.
+     * @param {string} unit - "points" or "items".
+     * @returns {string} The label.
+     */
+    _unitLabel(unit) {
+        return unit === "items"
+            ? this._i18n("webexpress.webapp:scrum.items", "items")
+            : this._i18n("webexpress.webapp:scrum.velocity.points_abbr", "pts");
     }
 
     /**
@@ -345,7 +357,7 @@ webexpress.webapp.ScrumVelocityCtrl = class extends webexpress.webapp.Data {
                 key: "average",
                 title: this._i18n("webexpress.webapp:scrum.velocity.average", "Average")
                     + ": " + this._formatPoints(average) + " "
-                    + this._i18n("webexpress.webapp:scrum.velocity.points_abbr", "pts")
+                    + this._unitLabel(webexpress.webapp.scrumVelocityModel.unitOf(this._sprints))
             }, this._colored("wx-scrum-velocity-avg-line", "bottom:" + this._pct(average, scale), this._colors.average))));
     }
 
@@ -362,7 +374,7 @@ webexpress.webapp.ScrumVelocityCtrl = class extends webexpress.webapp.Data {
             key: sprint.id,
             class: "wx-scrum-velocity-col",
             title: sprint.name + ": " + sprint.completed + "/" + sprint.committed + " "
-                + this._i18n("webexpress.webapp:scrum.velocity.points_abbr", "pts")
+                + this._unitLabel(sprint.unit)
         },
             h("span", this._colored("wx-scrum-velocity-bar-committed", "height:" + this._pct(sprint.committed, scale), this._colors.committed)),
             h("span", this._colored("wx-scrum-velocity-bar-completed", "height:" + this._pct(sprint.completed, scale), this._colors.completed)),

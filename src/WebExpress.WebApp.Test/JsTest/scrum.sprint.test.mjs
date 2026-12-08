@@ -112,6 +112,26 @@ test("scrum sprint in a ViewState renders the central resource slice the ViewSta
     assert.equal(ctrl.sprint.name, "Sprint 24");
 });
 
+test("scrum sprint labels a sprint without estimates in items", () => {
+    const { wxapp, createElement, setFetch, document } = load();
+    setFetch(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+
+    const element = createElement("div");
+    appendStateIsland(document, element, {
+        sprint: { name: "Sprint 25", unit: "items", committedPoints: 4, completedPoints: 1, totalItems: 4, completedItems: 1, capacity: 6, daysTotal: 4, daysElapsed: 1 }
+    });
+
+    const ctrl = new wxapp.ScrumSprintCtrl(element);
+    const view = ctrl._buildView(ctrl.sprint);
+
+    assert.equal(view.byItems, true);
+    assert.equal(view.unit, "items", "the unit reads as items");
+    assert.equal(view.progressPct, 25);
+
+    const points = new wxapp.ScrumSprintCtrl(createElement("div"))._buildView({ committedPoints: 4 });
+    assert.equal(points.unit, "pts", "a payload without a unit is measured in points");
+});
+
 test("scrum sprint draws a point per completed item from the measured points", () => {
     const { wxapp, createElement, setFetch, document } = load();
     setFetch(async () => ({ ok: true, status: 200, json: async () => ({}) }));

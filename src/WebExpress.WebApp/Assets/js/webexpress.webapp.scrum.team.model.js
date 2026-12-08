@@ -45,8 +45,20 @@ webexpress.webapp.scrumTeamModel = {
             color: member.color || "#888",
             image: member.image || null,
             points: planned,
-            completed: completed
+            completed: completed,
+            unit: member.unit === "items" ? "items" : "points"
         };
+    },
+
+    /**
+     * Returns the unit the members are counted in: "items" when every member is
+     * counted in items (the sprint carries no estimate), else "points".
+     * @param {Array<object>} members - The normalised members.
+     * @returns {string} "points" or "items".
+     */
+    unitOf(members) {
+        const list = Array.isArray(members) ? members : [];
+        return list.length > 0 && list.every((m) => m && m.unit === "items") ? "items" : "points";
     },
 
     /**

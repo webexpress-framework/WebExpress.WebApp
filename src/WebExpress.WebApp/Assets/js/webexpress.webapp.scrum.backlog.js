@@ -1157,6 +1157,9 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
     _renderSection(state, sprint, items, opts, targetSprint) {
         const h = webexpress.webui.h;
         const statusKey = (sprint.status || "planned").toLowerCase();
+        // points as soon as one item carries an estimate; without any the section shows the
+        // number of its items alone (RestApiScrumEstimate on the server)
+        const estimated = items.some((i) => i.points != null);
         const points = items.reduce((sum, i) => sum + (i.points || 0), 0);
         const droppable = sprint.status === "active" || sprint.status === "planned" || sprint.status === "backlog";
 
@@ -1201,7 +1204,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
                 h("span", { class: "wx-scrum-section-name" }, sprint.name || ""),
                 h("span", { class: "wx-scrum-section-meta" },
                     h("span", null, items.length + " " + this._i18n("webexpress.webapp:scrum.items", "items")),
-                    h("span", null, points + " pts"),
+                    estimated && h("span", null, points + " pts"),
                     sprint.start && sprint.end && h("span", null, sprint.start + " → " + sprint.end)),
                 opts.allowSprintMenu && !this._readonly && h("button", {
                     type: "button",
@@ -1282,7 +1285,10 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
             h("span", { class: "wx-scrum-key" }, item.key || ""),
             h("span", { class: "wx-scrum-row-title" }, item.title || ""),
             h("span", { class: "wx-scrum-prio " + (item.priority || "P3") }, item.priority || "P3"),
-            h("span", { class: "wx-scrum-points" }, String(item.points || 0)),
+            // an item without an estimate keeps the column, so the rows stay aligned
+            item.points != null
+                ? h("span", { class: "wx-scrum-points" }, String(item.points))
+                : h("span", { class: "wx-scrum-points wx-scrum-points-none", "aria-hidden": "true" }),
             this._renderAssignee(item),
             !this._readonly && allowAddToSprint && targetSprint
                 ? h("button", {
@@ -2434,17 +2440,20 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         assigneeField.field.appendChild(picker);
         content.appendChild(assigneeField.wrapper);
 
-        const pointsField = this._buildField(this._i18n("webexpress.webapp:scrum.field.points", "Story points"), "mb-0");
-        const pointsHost = document.createElement("div");
-        pointsHost.dataset.scale = this._estimationScale.join(",");
-        if (Number.isFinite(item.points)) {
-            pointsHost.dataset.value = String(item.points);
+        // the estimate is offered only for an item that carries one; the reusable estimate
+        // input control edits it
+        let pointsCtrl = null;
+        if (item.points != null) {
+            const pointsField = this._buildField(this._i18n("webexpress.webapp:scrum.field.points", "Story points"), "mb-0");
+            const pointsHost = document.createElement("div");
+            pointsHost.dataset.scale = this._estimationScale.join(",");
+            if (Number.isFinite(item.points)) {
+                pointsHost.dataset.value = String(item.points);
+            }
+            pointsField.field.appendChild(pointsHost);
+            content.appendChild(pointsField.wrapper);
+            pointsCtrl = new webexpress.webui.InputEstimateCtrl(pointsHost);
         }
-        pointsField.field.appendChild(pointsHost);
-        content.appendChild(pointsField.wrapper);
-
-        // the estimate is edited through the reusable estimate input control
-        const pointsCtrl = new webexpress.webui.InputEstimateCtrl(pointsHost);
 
         host.appendChild(content);
 
@@ -2549,8 +2558,9 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         const modal = new webexpress.webui.ModalCtrl(host);
 
         submitBtn.addEventListener("click", () => {
-            // an unset estimate keeps the item's current points
-            const points = pointsCtrl.value != null ? pointsCtrl.value : item.points;
+            // an unset estimate keeps the item's current points; an item without an estimate
+            // sends none
+            const points = pointsCtrl && pointsCtrl.value != null ? pointsCtrl.value : item.points;
             this.updateItem(item.id, {
                 assigneeId: selectedUser ? selectedUser.id : null,
                 points: points,
@@ -2618,7 +2628,8 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
             return Promise.resolve();
         }
 
-        const points = Math.trunc(Number(values.points));
+        // Number(null) is 0: an absent estimate must not turn into one
+        const points = values.points != null && values.points !== "" ? Math.trunc(Number(values.points)) : NaN;
         if (Number.isFinite(points) && points >= 0) {
             item.points = points;
         }

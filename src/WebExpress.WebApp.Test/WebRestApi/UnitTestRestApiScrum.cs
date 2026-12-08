@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using WebExpress.WebApp.Test.Fixture;
+using WebExpress.WebApp.WebRestApi;
 
 namespace WebExpress.WebApp.Test.WebRestApi
 {
@@ -73,6 +74,7 @@ namespace WebExpress.WebApp.Test.WebRestApi
             Assert.Equal("active", root.GetProperty("status").GetString());
             Assert.Equal("2026-04-29", root.GetProperty("start").GetString());
             Assert.Equal("2026-05-13", root.GetProperty("end").GetString());
+            Assert.Equal("points", root.GetProperty("unit").GetString());
             Assert.Equal(60, root.GetProperty("capacity").GetInt32());
             Assert.Equal(13, root.GetProperty("committedPoints").GetInt32());
             Assert.Equal(5, root.GetProperty("completedPoints").GetInt32());
@@ -84,6 +86,30 @@ namespace WebExpress.WebApp.Test.WebRestApi
             Assert.True(burndown.TryGetProperty("actual", out var actual));
             Assert.NotEmpty(ideal.EnumerateArray());
             Assert.NotEmpty(actual.EnumerateArray());
+        }
+
+        /// <summary>
+        /// Verifies that a group is measured in points as soon as one item carries an estimate,
+        /// and by the number of its items when none does.
+        /// </summary>
+        [Fact]
+        public void EstimateUnit()
+        {
+            // arrange
+            var estimated = new RestApiScrumItem { Points = 5 };
+            var unestimated = new RestApiScrumItem { Points = null };
+
+            // act
+            var mixed = RestApiScrumEstimate.UnitOf([estimated, unestimated]);
+            var none = RestApiScrumEstimate.UnitOf([unestimated, new RestApiScrumItem()]);
+
+            // validation
+            Assert.Equal(RestApiScrumEstimate.Points, mixed);
+            Assert.Equal(5, RestApiScrumEstimate.Weight(estimated, mixed));
+            Assert.Equal(0, RestApiScrumEstimate.Weight(unestimated, mixed));
+            Assert.Equal(RestApiScrumEstimate.Items, none);
+            Assert.Equal(1, RestApiScrumEstimate.Weight(unestimated, none));
+            Assert.Equal(RestApiScrumEstimate.Items, RestApiScrumEstimate.UnitOf([]));
         }
     }
 }

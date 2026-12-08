@@ -34,6 +34,10 @@ new ControlDataScrumSprint("nextSprint")
     .DataService<RestApiScrumSprint>();
 ```
 
+## Unit
+
+The sprint counts in story points or in items. `RestApiScrumSprint` answers `unit`: `points` when at least one item of the sprint carries an estimate (`RestApiScrumItem.Points` is not `null`), else `items`, in which case every item weighs one and `committedPoints`, `completedPoints` and `capacity` are numbers of items (`RestApiScrumEstimate.UnitOf`, `Weight`). The overview labels its figures, the burndown axis and the tooltips with that unit; an answer without `unit` counts in points. The backlog follows the same rule per section: a section none of whose items carries an estimate shows no points, and an item without an estimate shows neither a badge nor an estimate input in its dialog (`Points` stays `null`, it never turns into `0`).
+
 ## Loading
 
 While the sprint loads, the overview shows placeholder bars in the shape of the figures to come, like the preview rows of a table (`placeholder` within `placeholder-glow`), open or folded; the host carries `aria-busy` and a visually hidden status announces the load. A quiet reload after a board or backlog stored a change keeps the figures shown.
