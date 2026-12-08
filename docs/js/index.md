@@ -35,6 +35,7 @@ This section documents the JavaScript controllers and client-side behavior used 
 - [TableCtrl](table.md)
 - [TagCtrl](tag.md)
 - [TreeCtrl](tree.md)
+- [HierarchyEditorCtrl](hierarchy.editor.md)
 - [StatusTaskCtrl](status-task.md)
 - [SystemMetricCtrl](system-metric.md)
 - [TrafficLightCtrl](traffic-light.md)

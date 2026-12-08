@@ -52,6 +52,8 @@
   href: table.md
 - name: TreeCtrl
   href: tree.md
+- name: HierarchyEditorCtrl
+  href: hierarchy.editor.md
 - name: TagCtrl
   href: tag.md
 - name: TrafficLightCtrl

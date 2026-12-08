@@ -20,6 +20,7 @@ namespace WebExpress.WebApp.WebInclude
     [Asset("/assets/css/webexpress.webapp.feed.css")]
     [Asset("/assets/css/webexpress.webapp.form.css")]
     [Asset("/assets/css/webexpress.webapp.gantt.css")]
+    [Asset("/assets/css/webexpress.webapp.hierarchy.editor.css")]
     [Asset("/assets/css/webexpress.webapp.like.css")]
     [Asset("/assets/css/webexpress.webapp.relation.css")]
     [Asset("/assets/css/webexpress.webapp.permission.css")]
