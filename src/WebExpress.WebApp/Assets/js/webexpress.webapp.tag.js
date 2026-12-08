@@ -24,6 +24,31 @@ webexpress.webapp._toTagValues = function (json) {
 };
 
 /**
+ * Normalizes a server response into tag items: the value and, when the server sent one, the
+ * color of the tag. Accepts the same shapes as _toTagValues.
+ * @param {any} json - The raw server response.
+ * @returns {{value: string, color: (string|null)}[]} The normalized tag items.
+ */
+webexpress.webapp._toTagItems = function (json) {
+    if (!Array.isArray(json)) {
+        return [];
+    }
+
+    return json
+        .map((item) => {
+            if (item == null) {
+                return null;
+            }
+            if (typeof item === "string") {
+                return { value: item.trim(), color: null };
+            }
+            const name = item.value || item.tag || item.label || item.name;
+            return name ? { value: String(name).trim(), color: item.color || null } : null;
+        })
+        .filter((item) => item && item.value.length > 0);
+};
+
+/**
  * TagEditorCtrl is the editable tag surface shown inside the modal. It extends
  * the WebUI InputTagCtrl (add/remove engine) and backs every change with a REST
  * endpoint: tags are loaded on open, additions are POSTed, deletions are
@@ -68,9 +93,25 @@ webexpress.webapp.TagEditorCtrl = class extends webexpress.webui.InputTagCtrl {
         this._suggestionBox.style.display = "none";
         element.appendChild(this._suggestionBox);
 
+        // the field always says what it is for: the editor holds nothing but this one field,
+        // so the prompt stays beside the tags instead of vanishing with the first one
+        if (!this._placeholderText) {
+            this._placeholderText = this._i18n("webexpress.webapp:tag.placeholder", "Add a tag…");
+        }
+        this._updatePlaceholder();
+
         // wire autocomplete behavior
         this._input.addEventListener("input", () => this._onInput());
         this._input.addEventListener("keydown", (event) => this._onSuggestKeyDown(event));
+        // enter takes over what was typed, once no chosen suggestion has taken the key
+        this._input.addEventListener("keydown", (event) => this._onEnter(event));
+
+        // the box looks like one field, so a click on its empty part goes to the field
+        element.addEventListener("click", (event) => {
+            if (event.target === element) {
+                this._input.focus();
+            }
+        });
 
         // hide the dropdown when clicking outside the editor
         this._outsideClickHandler = (event) => {
@@ -107,6 +148,12 @@ webexpress.webapp.TagEditorCtrl = class extends webexpress.webui.InputTagCtrl {
 
                 if (!res.ok) {
                     throw new Error("http " + res.status);
+                }
+
+                // the created tag comes back with the color the server gave it
+                const created = webexpress.webapp._toTagItems([res.data])[0];
+                if (created && created.color) {
+                    this._colors.set(value, created.color);
                 }
             } catch (err) {
                 console.error("failed to add tag:", err);
@@ -191,7 +238,7 @@ webexpress.webapp.TagEditorCtrl = class extends webexpress.webui.InputTagCtrl {
 
             const json = res.data;
             // drop suggestions that are already selected
-            this._suggestions = webexpress.webapp._toTagValues(json).filter((v) => !this._tags.includes(v));
+            this._suggestions = webexpress.webapp._toTagItems(json).filter((item) => !this._tags.includes(item.value));
             this._activeIndex = -1;
             this._renderSuggestions();
         } catch (err) {
@@ -216,7 +263,21 @@ webexpress.webapp.TagEditorCtrl = class extends webexpress.webui.InputTagCtrl {
         this._suggestions.forEach((suggestion, index) => {
             const li = document.createElement("li");
             li.className = "wx-tag-suggestion";
-            li.textContent = suggestion;
+
+            // a dot in the color the tag will be drawn in - its own, else the control's - so the
+            // suggestion is recognized as the tag it adds
+            const swatch = document.createElement("span");
+            swatch.className = "wx-tag-suggestion-swatch";
+            const fill = webexpress.webui.ContrastColor.fill(suggestion.color);
+            if (fill) {
+                swatch.style.cssText = fill;
+            } else if (this._colorCss) {
+                swatch.classList.add(this._colorCss);
+            } else if (this._colorStyle) {
+                webexpress.webui.ContrastColor.paint(swatch, this._colorStyle);
+            }
+            li.appendChild(swatch);
+            li.append(suggestion.value);
 
             if (index === this._activeIndex) {
                 li.classList.add("active");
@@ -236,14 +297,51 @@ webexpress.webapp.TagEditorCtrl = class extends webexpress.webui.InputTagCtrl {
     }
 
     /**
-     * Applies the selected suggestion: adds it as a tag and resets the input.
-     * @param {string} value - The suggestion value.
+     * Applies the selected suggestion: adds it as a tag in its color and resets the input.
+     * @param {{value: string, color: (string|null)}} item - The suggestion.
      */
-    _applySuggestion(value) {
-        this._addTag(value);
+    _applySuggestion(item) {
+        if (item.color) {
+            this._colors.set(item.value, item.color);
+        }
+        this._addTag(item.value);
         this._input.value = "";
         this._hideSuggestions();
         this._input.focus();
+    }
+
+    /**
+     * Takes over what was typed when Enter is pressed and no chosen suggestion has taken the
+     * key; the key would otherwise do nothing in the dialog.
+     * @param {KeyboardEvent} event - The keydown event.
+     */
+    _onEnter(event) {
+        if (event.key !== "Enter" || event.defaultPrevented || !this._input.value.trim()) {
+            return;
+        }
+
+        event.preventDefault();
+        this._commitInput(this._input.value);
+        this._input.value = "";
+        this._hideSuggestions();
+    }
+
+    /**
+     * Keeps the prompt in the field whether or not tags are present: the editor is the only
+     * field of its dialog, and the prompt is what tells the reader to type there.
+     */
+    _updatePlaceholder() {
+        if (this._placeholderText) {
+            this._input.setAttribute("placeholder", this._placeholderText);
+        }
+    }
+
+    /**
+     * Gets the tags with the colors they carry.
+     * @returns {{value: string, color: (string|null)}[]} The tag items.
+     */
+    get items() {
+        return this._tags.map((tag) => ({ value: tag, color: this._colors.get(tag) || null }));
     }
 
     /**
@@ -392,7 +490,7 @@ webexpress.webapp.TagCtrl = class extends webexpress.webui.TagCtrl {
     _applySlice(slice) {
         slice = slice || {};
         if (slice.data) {
-            this.value = webexpress.webapp._toTagValues(slice.data);
+            this.value = webexpress.webapp._toTagItems(slice.data);
         }
     }
 
@@ -412,7 +510,7 @@ webexpress.webapp.TagCtrl = class extends webexpress.webui.TagCtrl {
             }
 
             const json = res.data;
-            this.value = webexpress.webapp._toTagValues(json);
+            this.value = webexpress.webapp._toTagItems(json);
         } catch (err) {
             console.error("failed to load tags:", err);
         }
@@ -454,6 +552,13 @@ webexpress.webapp.TagCtrl = class extends webexpress.webui.TagCtrl {
             editorHost.setAttribute("data-color-style", this._colorStyle);
         }
         content.appendChild(editorHost);
+
+        // the dialog holds one field without a label: the line beneath it says how it is used
+        const hint = document.createElement("p");
+        hint.className = "wx-tag-editor-hint";
+        hint.textContent = this._i18n("webexpress.webapp:tag.hint", "Type a tag and press Enter, or pick one already in use.");
+        content.appendChild(hint);
+
         host.appendChild(content);
         host.setAttribute("data-scrollable", "false");
 
@@ -462,10 +567,12 @@ webexpress.webapp.TagCtrl = class extends webexpress.webui.TagCtrl {
         // build the modal shell, then attach the editor to its (relocated) host
         const modal = new webexpress.webui.ModalCtrl(host);
         const editor = new webexpress.webapp.TagEditorCtrl(editorHost);
+        // the seed names the tags only; their colors come along from this surface
+        editor.value = this._tags.map((tag) => ({ value: tag, color: this._colors.get(tag) || null }));
 
         host.addEventListener(webexpress.webui.Event.MODAL_HIDE_EVENT, () => {
-            // reflect the edits in the read-only view, then tear the modal down
-            this.value = editor.value;
+            // reflect the edits, colors included, in the read-only view, then tear the modal down
+            this.value = editor.items;
             editor.destroy();
             host.remove();
 
@@ -476,6 +583,9 @@ webexpress.webapp.TagCtrl = class extends webexpress.webui.TagCtrl {
         });
 
         modal.show();
+
+        // the dialog exists to type a tag: the field takes the focus, not the first header button
+        editor._input.focus();
     }
 };
 

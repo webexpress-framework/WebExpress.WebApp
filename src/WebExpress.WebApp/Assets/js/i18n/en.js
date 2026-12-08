@@ -511,6 +511,8 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     // tags
     "tag.title": "Tags",
     "tag.edit": "Edit tags",
+    "tag.hint": "Type a tag and press Enter, or pick one already in use.",
+    "tag.placeholder": "Add a tag…",
 
     // link surface: the relations of one object
     "relation.title": "Links",

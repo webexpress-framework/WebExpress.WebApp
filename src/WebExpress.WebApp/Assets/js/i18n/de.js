@@ -511,6 +511,8 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     // tags
     "tag.title": "Schlagwörter",
     "tag.edit": "Schlagwörter bearbeiten",
+    "tag.hint": "Schlagwort eingeben und mit Enter übernehmen oder ein vorhandenes auswählen.",
+    "tag.placeholder": "Schlagwort hinzufügen…",
 
     // link surface: the relations of one object
     "relation.title": "Verknüpfungen",
