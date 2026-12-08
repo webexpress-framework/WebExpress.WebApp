@@ -533,7 +533,42 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
         if (id && typeof id === "object") {
             return id;
         }
-        return users[id] || { id, name: id, initials: String(id).slice(0, 2).toUpperCase(), color: "#888", team: "" };
+        return users[id] || { id, name: id, initials: webexpress.webapp.CommentCtrl._initials(id), color: "#888", team: "" };
+    }
+
+    /**
+     * Derives the initials of a name: the first letters of its first and last word, the way
+     * the avatar control derives them.
+     * @param {string} name - The name.
+     * @returns {string} The initials.
+     */
+    static _initials(name) {
+        const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) {
+            return "";
+        }
+        if (parts.length === 1) {
+            return parts[0].substring(0, 2).toUpperCase();
+        }
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    /**
+     * Renders the round avatar of a user: the user's picture when the users service names
+     * one (like the watcher and the assignment rows), otherwise the initials on the user's
+     * color.
+     * @param {object} user - The user record ({ id, name, initials, color, image }).
+     * @param {string} size - The size class, wx-comment-avatar-lg or wx-comment-avatar-sm.
+     * @returns {object} The avatar virtual node.
+     */
+    _renderAvatar(user, size) {
+        const h = webexpress.webui.h;
+        if (user.image) {
+            return h("span", { class: "wx-comment-avatar wx-comment-avatar-image " + size, title: user.name },
+                h("img", { src: user.image, alt: "" }));
+        }
+        return h("span", { class: "wx-comment-avatar " + size, style: this._avatarStyle(user), title: user.name },
+            user.initials || webexpress.webapp.CommentCtrl._initials(user.name) || "?");
     }
 
     /**
@@ -654,11 +689,7 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
 
         return h("article", { key: comment.id, class: classes.join(" "), dataset: { commentId: comment.id } },
             h("header", { class: "wx-comment-head" },
-                h("span", {
-                    class: "wx-comment-avatar wx-comment-avatar-lg",
-                    style: this._avatarStyle(author),
-                    title: author.name
-                }, author.initials || "?"),
+                this._renderAvatar(author, "wx-comment-avatar-lg"),
                 h("div", { class: "wx-comment-head-main" },
                     h("div", { class: "wx-comment-author-row" },
                         h("span", { class: "wx-comment-author" }, author.name),
@@ -882,7 +913,7 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
         const user = this._user(reply.author, state.users);
 
         return h("div", { key: reply.id || "r" + index, class: "wx-comment-reply" },
-            h("span", { class: "wx-comment-avatar wx-comment-avatar-sm", style: this._avatarStyle(user) }, user.initials || "?"),
+            this._renderAvatar(user, "wx-comment-avatar-sm"),
             h("div", null,
                 h("div", { class: "wx-comment-reply-head" },
                     h("span", { class: "wx-comment-reply-author" }, user.name),

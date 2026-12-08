@@ -118,6 +118,18 @@
     flex-shrink: 0;
 }
  
+/* a user with a picture: the picture fills the circle */
+.wx-comment-avatar-image {
+    overflow: hidden;
+    background: var(--wx-tertiary-bg);
+}
+
+.wx-comment-avatar-image > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 .wx-comment-avatar-lg {
     width: 36px;
     height: 36px;
