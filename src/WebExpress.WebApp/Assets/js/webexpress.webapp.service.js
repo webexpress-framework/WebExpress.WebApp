@@ -458,11 +458,15 @@ webexpress.webapp.RestService = class extends webexpress.webapp.Service {
      * parameters. The descriptor mapping wins, the default vocabulary covers
      * the rest, and an unknown logical name passes through verbatim.
      * @param {object} params - Logical query parameters.
-     * @param {string} [path] - An optional path segment appended to the base.
+     * @param {string} [path] - An optional path segment appended to the path of the base,
+     *     ahead of a query the base carries (a view-scoped base such as /api/items?v=1
+     *     addresses /api/items/42?v=1, not /api/items?v=1/42).
      * @returns {string} The request url, absolute or root relative.
      */
     _buildUrl(params, path) {
-        const base = (this._descriptor.baseUri || "") + (path ? path : "");
+        const raw = this._descriptor.baseUri || "";
+        const split = raw.search(/[?#]/);
+        const base = !path ? raw : split < 0 ? raw + path : raw.slice(0, split) + path + raw.slice(split);
         const url = new URL(base, document.baseURI);
         const map = this._descriptor.query || {};
         const defaults = webexpress.webapp.RestService.defaultQueryMap;

@@ -22,6 +22,23 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
     _ctxMenuEl = null;
 
     /**
+     * How long a changed row flashes, matching the animation in webexpress.webapp.scrum.css.
+     */
+    static FLASH_DURATION = 1000;
+
+    /**
+     * Prints what a row shows, so two versions of an item can be compared: a row whose
+     * print changed flashes. The place of the row - sprint and rank - is left out; a move
+     * shows itself by the row standing elsewhere.
+     * @param {Object} item - The item.
+     * @returns {string} The print.
+     */
+    static _signature(item) {
+        return [item.type, item.icon, item.key, item.title, item.priority, item.points,
+            item.assigneeId, item.assigneeName, item.assigneeImage, item.assigneeColor].map((v) => v == null ? "" : String(v)).join("|");
+    }
+
+    /**
      * Normalises raw backlog data and gives every item a rank within its sprint group.
      * @param {Object} data - { sprints: [], items: [] } as the server or the page delivered it.
      * @returns {{sprints: Array<Object>, items: Array<Object>}} The normalised data.
@@ -49,11 +66,17 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         const seeded = webexpress.webapp.Data.readState(element);
         const initialState = Object.assign({}, seeded,
             webexpress.webapp.ScrumBacklogCtrl._prepare({ sprints: seeded.sprints || [], items: seeded.items || [] }),
-            { selection: { ids: [], primary: null, anchor: null }, drag: null, dropMark: null, dropSection: null });
+            { selection: { ids: [], primary: null, anchor: null }, drag: null, dropMark: null, dropSection: null, flash: null });
 
         super(element, { state: initialState, services: services });
 
         this._title = element.dataset.title || element.getAttribute("data-title") || this._i18n("webexpress.webapp:scrum.backlog", "Backlog");
+
+        // rows flash once there is something to compare with: the first data to arrive is
+        // no change; the rows the marks were last played on, so a render does not restart them
+        this._comparable = (initialState.items || []).length > 0;
+        this._shownFlash = null;
+        this._flashTimer = null;
 
         const selAttr = element.dataset.selectable || element.getAttribute("data-selectable");
         this._selectable = selAttr !== "false";
@@ -67,8 +90,10 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         // drag state stay local to this control.
         this._resource = (element.dataset && element.dataset.wxResource) || null;
 
-        // optional users service backing the assignee picker
+        // optional users service backing the assignee picker; its answer marks the
+        // caller with self: true, which the picker offers assign to me for
         this._users = this.useService("users");
+        this._self = null;
 
         // the story-point scale offered in the assign/estimate dialog; falls back
         // to a rounded fibonacci sequence when the host carries no scale
@@ -284,6 +309,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
     set data(data) {
         const prepared = webexpress.webapp.ScrumBacklogCtrl._prepare(data);
         this._commit({ sprints: prepared.sprints, items: prepared.items });
+        this._comparable = true;
     }
 
     /**
@@ -313,12 +339,70 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         this.setState({
             sprints: draft.sprints,
             items: draft.items,
+            flash: this._flashOf(draft.items),
             selection: {
                 ids: selection.ids.filter((id) => known.has(id)),
                 primary: known.has(selection.primary) ? selection.primary : null,
                 anchor: known.has(selection.anchor) ? selection.anchor : null
             }
         });
+    }
+
+    /**
+     * Compares the items about to be shown with the ones on screen and marks the rows that
+     * changed or came new, like the table does: an own edit flashes as it is made, another
+     * person's as its announcement reloads the backlog. The marks of several commits before
+     * they were played add up.
+     * @param {Array<Object>} items - The items about to be shown.
+     * @returns {Object|null} The marks by item id ("change" or "new").
+     */
+    _flashOf(items) {
+        const current = this.state.flash || null;
+        if (!this._comparable) {
+            return current;
+        }
+        const sign = webexpress.webapp.ScrumBacklogCtrl._signature;
+        const before = new Map((this.state.items || []).map((i) => [i.id, sign(i)]));
+        const marks = {};
+        for (const item of items) {
+            const old = before.get(item.id);
+            if (old === undefined) {
+                marks[item.id] = "new";
+            } else if (old !== sign(item)) {
+                marks[item.id] = "change";
+            }
+        }
+        return Object.keys(marks).length > 0 ? Object.assign({}, current, marks) : current;
+    }
+
+    /**
+     * Plays the marks of a render that brought new ones: a row keeps its node, so a mark it
+     * still carries is set anew for the animation to start again; once played, the marks go.
+     * @returns {void}
+     */
+    _playFlash() {
+        const shown = this.state.flash;
+        if (shown === this._shownFlash) {
+            return;
+        }
+        this._shownFlash = shown;
+        if (!shown) {
+            return;
+        }
+        for (const id of Object.keys(shown)) {
+            const row = this._rowOf(id);
+            if (row) {
+                row.classList.remove("wx-scrum-row-flash");
+                void row.offsetWidth;
+                row.classList.add("wx-scrum-row-flash");
+            }
+        }
+        clearTimeout(this._flashTimer);
+        this._flashTimer = setTimeout(() => {
+            if (this.state.flash === shown) {
+                this.setState({ flash: null });
+            }
+        }, webexpress.webapp.ScrumBacklogCtrl.FLASH_DURATION);
     }
 
     /**
@@ -1026,6 +1110,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
     onMount() {
         this._element.addEventListener("keydown", this._onRootKeyDown);
         this._element.addEventListener("focusin", this._onFocusIn);
+        this._shownFlash = this.state.flash;
         this._dispatch(webexpress.webui.Event.UPDATED_EVENT, {});
     }
 
@@ -1043,6 +1128,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
                 row.focus();
             }
         }
+        this._playFlash();
         this._dispatch(webexpress.webui.Event.UPDATED_EVENT, {});
     }
 
@@ -1053,6 +1139,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
     onUnmount() {
         this._element.removeEventListener("keydown", this._onRootKeyDown);
         this._element.removeEventListener("focusin", this._onFocusIn);
+        clearTimeout(this._flashTimer);
         this._closeContextMenu();
     }
 
@@ -1237,6 +1324,9 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         }
         if (state.drag && state.drag.ids.includes(item.id)) {
             classes.push("dragging");
+        }
+        if (state.flash && state.flash[item.id]) {
+            classes.push("wx-scrum-row-flash");
         }
         if (state.dropMark && state.dropMark.id === item.id) {
             classes.push(state.dropMark.side === "before" ? "wx-drop-before" : "wx-drop-after");
@@ -2391,9 +2481,11 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
-     * Opens the assign/estimate dialog for a single backlog item. The assignee
-     * is chosen from a searchable, avatar-driven picker fed by the optional users
-     * service; the story-point estimate is picked from the configured scale.
+     * Opens the assign/estimate dialog for a single backlog item. The assignee is
+     * chosen in the framework's assignment row, whose search asks the optional
+     * users service, and which offers assign to me for the person that service
+     * marks as the caller; the row keeps the choice until the dialog is saved. The
+     * story-point estimate is picked from the configured scale.
      * @param {Object} item - The item to assign and estimate.
      * @returns {void}
      */
@@ -2401,13 +2493,6 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         if (this._readonly) {
             return;
         }
-
-        // the dialog edits a working copy of the assignment so the board only
-        // changes when the dialog is saved
-        let selectedUser = item.assigneeId
-            ? { id: item.assigneeId, name: item.assigneeName, initials: item.assigneeInitials, color: item.assigneeColor, image: item.assigneeImage }
-            : null;
-        let candidates = [];
 
         const host = document.createElement("dialog");
 
@@ -2419,26 +2504,25 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         const content = document.createElement("div");
         content.className = "wx-modal-content px-3 py-2";
 
-        const assigneeField = this._buildField(this._i18n("webexpress.webapp:scrum.field.assignee", "Assignee"));
-        const picker = document.createElement("div");
-        picker.className = "wx-scrum-assignee-picker";
+        // an item of the running sprint changes the sprint's commitment: the team load and the
+        // points the burndown measures; the dialog says so before anything is saved
+        const activeSprint = item.sprintId
+            ? this.state.sprints.find((s) => s.id === item.sprintId && s.status === "active")
+            : null;
+        if (activeSprint) {
+            const warning = document.createElement("div");
+            warning.className = "alert alert-warning wx-scrum-active-warning mb-3";
+            warning.setAttribute("role", "alert");
+            warning.textContent = this._i18n("webexpress.webapp:scrum.warning.active_sprint",
+                "This item belongs to the active sprint \"{sprint}\". A change of assignee or estimate changes the running sprint.")
+                .replace("{sprint}", activeSprint.name || "");
+            content.appendChild(warning);
+        }
 
-        const selectedBox = document.createElement("div");
-        selectedBox.className = "wx-scrum-assignee-selected";
-        picker.appendChild(selectedBox);
-
-        const search = document.createElement("input");
-        search.type = "search";
-        search.className = "form-control wx-scrum-assignee-search";
-        search.placeholder = this._i18n("webexpress.webapp:scrum.assignee.search", "Search people…");
-        picker.appendChild(search);
-
-        const results = document.createElement("div");
-        results.className = "wx-scrum-assignee-results";
-        picker.appendChild(results);
-
-        assigneeField.field.appendChild(picker);
-        content.appendChild(assigneeField.wrapper);
+        // the assignment row brings its own caption, so it needs no field label
+        const assigneeHost = document.createElement("div");
+        assigneeHost.className = "wx-scrum-assignee-field mb-3";
+        content.appendChild(assigneeHost);
 
         // the estimate is offered only for an item that carries one; the reusable estimate
         // input control edits it
@@ -2468,150 +2552,63 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
 
         document.body.appendChild(host);
 
-        const renderSelected = () => {
-            selectedBox.replaceChildren();
-            if (!selectedUser) {
-                const empty = document.createElement("span");
-                empty.className = "wx-scrum-assignee-selected-empty";
-                empty.textContent = this._i18n("webexpress.webapp:scrum.assignee.unassigned", "Unassigned");
-                selectedBox.appendChild(empty);
-                return;
-            }
-            selectedBox.appendChild(this._buildAssigneeAvatar(selectedUser, "wx-scrum-assignee-selected-avatar"));
-            const name = document.createElement("span");
-            name.className = "wx-scrum-assignee-selected-name";
-            name.textContent = selectedUser.name || selectedUser.id || "";
-            selectedBox.appendChild(name);
-            const clear = document.createElement("button");
-            clear.type = "button";
-            clear.className = "wx-scrum-assignee-clear";
-            clear.title = this._i18n("webexpress.webapp:scrum.assignee.unassigned", "Unassigned");
-            clear.appendChild(webexpress.webui.Icon.create(this._iconClass("xmark")));
-            clear.addEventListener("click", () => {
-                selectedUser = null;
-                renderSelected();
-                renderResults();
-            });
-            selectedBox.appendChild(clear);
-        };
-
-        const renderResults = () => {
-            const q = search.value.trim().toLowerCase();
-            results.replaceChildren();
-            const matches = candidates.filter((u) => {
-                if (selectedUser && u.id === selectedUser.id) {
-                    return false;
-                }
-                if (!q) {
-                    return true;
-                }
-                return (u.name || "").toLowerCase().includes(q) || (u.team || "").toLowerCase().includes(q);
-            });
-            for (const u of matches) {
-                const row = document.createElement("button");
-                row.type = "button";
-                row.className = "wx-scrum-assignee-result";
-                row.appendChild(this._buildAssigneeAvatar(u, "wx-scrum-assignee-result-avatar"));
-                const body = document.createElement("span");
-                body.className = "wx-scrum-assignee-result-body";
-                const name = document.createElement("span");
-                name.className = "wx-scrum-assignee-result-name";
-                name.textContent = u.name || u.id || "";
-                body.appendChild(name);
-                if (u.team) {
-                    const team = document.createElement("span");
-                    team.className = "wx-scrum-assignee-result-team";
-                    team.textContent = u.team;
-                    body.appendChild(team);
-                }
-                row.appendChild(body);
-                row.addEventListener("click", () => {
-                    selectedUser = u;
-                    search.value = "";
-                    renderSelected();
-                    renderResults();
-                });
-                results.appendChild(row);
-            }
-        };
-
-        renderSelected();
-
-        // load all candidates once and filter client-side, so typing in the
-        // search box never hits the network again
-        this._loadAssignees().then((users) => {
-            candidates = users;
-            // replace the lightweight selection seeded from the item with the
-            // full record so any richer field (such as an avatar image) is shown
-            if (selectedUser) {
-                const full = users.find((u) => u.id === selectedUser.id);
-                if (full) {
-                    selectedUser = full;
-                    renderSelected();
-                }
-            }
-            renderResults();
+        // without a data service the row keeps the assignee itself, so the board only
+        // changes when the dialog is saved
+        const assignment = new webexpress.webapp.AssignmentCtrl(assigneeHost);
+        assignment.users = this._users;
+        this._loadSelf().then((self) => {
+            assignment.self = self;
         });
-
-        search.addEventListener("input", () => renderResults());
+        assignment.value = item.assigneeId
+            ? { id: item.assigneeId, name: item.assigneeName, initials: item.assigneeInitials, color: item.assigneeColor, image: item.assigneeImage }
+            : null;
 
         const modal = new webexpress.webui.ModalCtrl(host);
 
         submitBtn.addEventListener("click", () => {
+            const user = assignment.value;
             // an unset estimate keeps the item's current points; an item without an estimate
             // sends none
             const points = pointsCtrl && pointsCtrl.value != null ? pointsCtrl.value : item.points;
             this.updateItem(item.id, {
-                assigneeId: selectedUser ? selectedUser.id : null,
+                assigneeId: user ? user.id : null,
                 points: points,
-                assignee: selectedUser
+                assignee: user
             });
             modal.hide();
         });
 
-        host.addEventListener(webexpress.webui.Event.MODAL_HIDE_EVENT, () => host.remove());
+        host.addEventListener(webexpress.webui.Event.MODAL_HIDE_EVENT, () => {
+            assignment.destroy();
+            host.remove();
+        });
         modal.show();
-        setTimeout(() => search.focus(), 100);
     }
 
     /**
-     * Builds an avatar element for a candidate user, preferring an image when
-     * one is supplied and otherwise falling back to the initials on the person's
-     * color, matching the avatars shown on the backlog rows.
-     * @param {Object} user - The user record.
-     * @param {string} className - An extra class identifying the avatar context.
-     * @returns {HTMLElement} The avatar element.
+     * Loads the caller from the users service once: the person its answer marks with
+     * self: true. A failed or unmarked answer is asked again on the next dialog.
+     * @returns {Promise<Object|null>} The caller, or null when the service names none.
      */
-    _buildAssigneeAvatar(user, className) {
-        if (user && user.image) {
-            const img = document.createElement("img");
-            img.className = "wx-scrum-assignee-avatar " + className;
-            img.src = user.image;
-            img.alt = user.name || "";
-            return img;
-        }
-
-        const span = document.createElement("span");
-        span.className = "wx-scrum-assignee-avatar " + className;
-        span.style.background = (user && user.color) || "#6c757d";
-        span.textContent = (user && user.initials) || ((user && user.name ? user.name : "?").slice(0, 2).toUpperCase());
-        return span;
-    }
-
-    /**
-     * Loads the candidate assignees from the optional users service.
-     * @returns {Promise<Array<Object>>} The candidate users, or an empty list.
-     */
-    _loadAssignees() {
+    _loadSelf() {
         if (!this._users) {
-            return Promise.resolve([]);
+            return Promise.resolve(null);
         }
-        return this._users.query({ search: "" })
-            .then((r) => (r.ok && Array.isArray(r.data)) ? r.data : [])
-            .catch((err) => {
-                console.warn("ScrumBacklogCtrl: failed to load assignees", err);
-                return [];
-            });
+        if (!this._self) {
+            this._self = this._users.query({ search: "" })
+                .then((r) => {
+                    const self = r.ok && Array.isArray(r.data) ? r.data.find((u) => u && u.self === true) || null : null;
+                    if (!self) {
+                        this._self = null;
+                    }
+                    return self;
+                })
+                .catch(() => {
+                    this._self = null;
+                    return null;
+                });
+        }
+        return this._self;
     }
 
     /**
@@ -2654,6 +2651,9 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
                 if (!r.ok) {
                     throw new Error(r.error ? r.error.message : ("HTTP " + r.status));
                 }
+                // the assignee and the estimate are what the sprint header and the team
+                // workload sum up
+                this._announceSaved("item.update");
             })
             .catch((err) => {
                 console.error("ScrumBacklogCtrl: failed to update item", err);

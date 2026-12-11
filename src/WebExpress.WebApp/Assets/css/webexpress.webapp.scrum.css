@@ -112,10 +112,13 @@
     color: var(--wx-secondary-text-emphasis, #2b2f32);
 }
 
+/* the type column is as wide as its badge and the key column as wide as a common key
+   (DEVSW-51008), so neither leaves a gap of its own beside the grid gap; a longer key widens
+   its row rather than being cut */
 .wx-scrum-row {
     display: grid;
-    grid-template-columns: 24px 90px 1fr auto auto auto auto;
-    gap: 0.75rem;
+    grid-template-columns: 18px minmax(5rem, max-content) 1fr auto auto auto auto;
+    gap: 0.5rem;
     align-items: center;
     padding: 0.5rem 0.875rem;
     border-bottom: 1px solid var(--wx-border-color-translucent, #e9ecef);
@@ -153,6 +156,29 @@
 .wx-scrum-row.wx-scrum-row-active:hover,
 .wx-scrum-row.active:hover {
     background: rgba(13, 110, 253, 0.14);
+}
+
+/* a row whose content changed or that came new - by an own edit or another person's -
+   flashes like a changed table row (webexpress.webui.table.css); the backlog takes the
+   mark away after the animation */
+@keyframes wx-scrum-row-flash {
+    0% {
+        background-color: rgba(var(--wx-warning-rgb, 255, 193, 7), 0.4);
+    }
+
+    100% {
+        background-color: transparent;
+    }
+}
+
+.wx-scrum-row.wx-scrum-row-flash {
+    animation: wx-scrum-row-flash 1s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wx-scrum-row.wx-scrum-row-flash {
+        animation: none;
+    }
 }
 
 .wx-scrum-row.dragging {
@@ -381,124 +407,18 @@
 }
 
 /* --------------------------------------------------------------- assign & estimate dialog */
-/* the modal host is appended to the document body, so these selectors are not
-   nested under .wx-scrum-backlog */
-.wx-scrum-assignee-picker {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+/* the modal host is appended to the document body, so these selectors are not nested
+   under .wx-scrum-backlog. a modal dialog scrolls its overflow, so the search of the
+   assignment row opens in the flow below the row instead of floating over the estimate */
+.wx-scrum-assignee-field.wx-assignment {
+    flex-wrap: wrap;
 }
 
-.wx-scrum-assignee-avatar {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    border-radius: 9999px;
-    color: #fff;
-    font-weight: 700;
-    object-fit: cover;
-    background: var(--wx-secondary, #6c757d);
-}
-
-.wx-scrum-assignee-selected {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 40px;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--wx-border-color, #dee2e6);
-    border-radius: 0.375rem;
-    background: var(--wx-tertiary-bg, #f8f9fa);
-}
-
-.wx-scrum-assignee-selected-empty {
-    color: var(--wx-secondary-color, #6c757d);
-    font-size: 0.85rem;
-}
-
-.wx-scrum-assignee-selected-avatar {
-    width: 28px;
-    height: 28px;
-    font-size: 0.72rem;
-}
-
-.wx-scrum-assignee-selected-name {
-    font-weight: 600;
-    font-size: 0.9rem;
-}
-
-.wx-scrum-assignee-clear {
-    margin-left: auto;
-    border: none;
-    background: transparent;
-    color: var(--wx-secondary-color, #6c757d);
-    line-height: 1;
-    padding: 0.2rem 0.35rem;
-    border-radius: 0.25rem;
-    cursor: pointer;
-}
-
-.wx-scrum-assignee-clear:hover {
-    color: var(--wx-danger, #dc3545);
-    background: rgba(220, 53, 69, 0.08);
-}
-
-.wx-scrum-assignee-results {
-    max-height: 220px;
-    overflow-y: auto;
-    border: 1px solid var(--wx-border-color, #dee2e6);
-    border-radius: 0.375rem;
-}
-
-.wx-scrum-assignee-result {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    text-align: left;
-    border: none;
-    border-bottom: 1px solid var(--wx-border-color, #dee2e6);
-    background: var(--wx-body-bg, #fff);
-    padding: 0.35rem 0.5rem;
-    cursor: pointer;
-}
-
-.wx-scrum-assignee-result:last-child {
-    border-bottom: none;
-}
-
-.wx-scrum-assignee-result:hover,
-.wx-scrum-assignee-result:focus-visible {
-    background: rgba(13, 110, 253, 0.08);
-}
-
-.wx-scrum-assignee-result-avatar {
-    width: 26px;
-    height: 26px;
-    font-size: 0.68rem;
-}
-
-.wx-scrum-assignee-result-body {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.2;
-    min-width: 0;
-}
-
-.wx-scrum-assignee-result-name {
-    font-weight: 600;
-    font-size: 0.85rem;
-}
-
-.wx-scrum-assignee-result-team {
-    font-size: 0.72rem;
-    color: var(--wx-secondary-color, #6c757d);
-}
-@scope ([data-wx-theme="dark"]) to ([data-wx-theme="light"]) {
-:scope .wx-scrum-assignee-result {
-    background: var(--wx-body-bg, #1d1f23);
-}
+.wx-scrum-assignee-field .wx-assignment-picker {
+    position: static;
+    flex: 1 0 100%;
+    width: auto;
+    max-height: 16rem;
 }
 
 /* --------------------------------------------------------------- sprint overview */

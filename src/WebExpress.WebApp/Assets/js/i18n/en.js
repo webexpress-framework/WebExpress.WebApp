@@ -306,6 +306,9 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "scrum.confirm.remove_from_active.prompt": "Are you sure you want to remove this item from the active sprint \"{sprint}\"?",
     "scrum.confirm.remove_from_active.prompt_n": "Are you sure you want to remove {n} items from the active sprint \"{sprint}\"?",
 
+    // scrum assign and estimate dialog
+    "scrum.warning.active_sprint": "This item belongs to the active sprint \"{sprint}\". A change of assignee or estimate changes the running sprint.",
+
     // scrum sprint dialog fields
     "scrum.field.name": "Sprint name",
     "scrum.field.name.placeholder": "Sprint 27",
@@ -329,7 +332,6 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "scrum.field.assignee": "Assignee",
     "scrum.field.points": "Story points",
     "scrum.assignee.unassigned": "Unassigned",
-    "scrum.assignee.search": "Search people…",
 
     // scrum team workload
     "scrum.team.title": "Sprint team",

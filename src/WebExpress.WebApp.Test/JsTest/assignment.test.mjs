@@ -414,3 +414,103 @@ test("an unassign of a bound row reaches the sibling through the re-query", asyn
     assert.equal(name(hosts[1]), "Unassigned");
     assert.equal(hosts[0].classList.contains("wx-assignment-empty"), true);
 });
+
+/**
+ * Mounts a local row: no data service, the users service handed over by script.
+ */
+function mountLocal(net, options = {}) {
+    const rt = loadControl({
+        file: "webexpress.webapp.assignment.js",
+        deps: ["webexpress.webapp.assignment.model.js"],
+        fetch: net.fetch
+    });
+    const host = rt.createElement("div");
+    for (const [name, value] of Object.entries(options.attributes || {})) {
+        host.setAttribute(name, value);
+    }
+    rt.document.body.appendChild(host);
+    const events = { changed: [] };
+    host.addEventListener(rt.wxapp.Event.ASSIGNMENT_CHANGED_EVENT, (e) => events.changed.push(e.detail));
+    const ctrl = new rt.wxapp.AssignmentCtrl(host);
+    ctrl.users = { name: "users", query: async () => ({ ok: true, data: Object.values(PEOPLE) }) };
+    return { rt, host, ctrl, events };
+}
+
+test("a local row keeps the chosen assignee without sending it", async () => {
+    const net = endpoint({});
+    const { host, ctrl, events } = mountLocal(net);
+    ctrl.value = PEOPLE.guybrush;
+    await settle();
+
+    assert.equal(name(host), "Guybrush Threepwood");
+    assert.equal(events.changed.length, 0, "a value set by script is not announced");
+
+    click(action(host, "pick"));
+    await settle();
+    const offered = host.querySelectorAll("[data-wx-assignment-user]").map((el) => el.getAttribute("data-wx-assignment-user"));
+    assert.deepEqual(offered, ["elaine", "stan"], "the search asks the users service handed over");
+
+    click(host.querySelector('[data-wx-assignment-user="elaine"]'));
+    await settle();
+
+    assert.equal(name(host), "Elaine Marley");
+    assert.equal(ctrl.value.id, "elaine");
+    assert.equal(ctrl.value.image, "/img/elaine.png");
+    assert.equal(events.changed[0].assignee.id, "elaine");
+    assert.equal(net.writes().length, 0, "nothing is stored");
+});
+
+test("a local row removes the assignee and then offers no removal", async () => {
+    const net = endpoint({});
+    const { host, ctrl, events } = mountLocal(net);
+    ctrl.value = PEOPLE.stan;
+    await settle();
+
+    const remove = action(host, "unassign");
+    assert.ok(remove, "the assigned row offers the removal");
+    click(remove);
+    await settle();
+
+    assert.equal(ctrl.value, null);
+    assert.ok(host.classList.contains("wx-assignment-empty"));
+    assert.equal(action(host, "unassign"), null);
+    assert.equal(action(host, "assign"), null, "a local row knows no caller to assign");
+    assert.ok(action(host, "pick"), "the search stays");
+    assert.equal(events.changed[0].previous.id, "stan");
+    assert.equal(net.writes().length, 0);
+});
+
+test("a read-only local row offers no action", async () => {
+    const net = endpoint({});
+    const { host, ctrl } = mountLocal(net, { attributes: { "data-readonly": "true" } });
+    ctrl.value = PEOPLE.stan;
+    await settle();
+
+    assert.equal(host.querySelector(".wx-assignment-actions"), null);
+});
+
+test("a local row that knows the caller offers assign to me and the removal of someone else", async () => {
+    const net = endpoint({});
+    const { host, ctrl, events } = mountLocal(net);
+    ctrl.self = PEOPLE.guybrush;
+    ctrl.value = PEOPLE.elaine;
+    await settle();
+
+    assert.ok(action(host, "assign"), "assign to me sits beside");
+    assert.ok(action(host, "unassign"), "the removal of the other assignee");
+    click(action(host, "assign"));
+    await settle();
+
+    assert.equal(ctrl.value.id, "guybrush");
+    assert.equal(events.changed[0].previous.id, "elaine");
+    assert.equal(action(host, "assign"), null, "the caller is assigned");
+    const remove = action(host, "unassign");
+    assert.ok(remove, "the caller can remove themselves");
+    click(remove);
+    await settle();
+
+    assert.equal(ctrl.value, null);
+    assert.ok(action(host, "assign"), "an unassigned row offers assign to me");
+    assert.equal(action(host, "unassign"), null);
+    assert.equal(net.writes().length, 0, "nothing is stored");
+});

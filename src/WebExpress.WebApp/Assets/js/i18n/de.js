@@ -306,6 +306,9 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "scrum.confirm.remove_from_active.prompt": "Möchten Sie dieses Element wirklich aus dem aktiven Sprint „{sprint}\" entfernen?",
     "scrum.confirm.remove_from_active.prompt_n": "Möchten Sie wirklich {n} Elemente aus dem aktiven Sprint „{sprint}\" entfernen?",
 
+    // scrum assign and estimate dialog
+    "scrum.warning.active_sprint": "Dieses Element gehört zum aktiven Sprint „{sprint}\". Eine Änderung von Zuständigkeit oder Schätzung verändert den laufenden Sprint.",
+
     // scrum sprint dialog fields
     "scrum.field.name": "Sprint-Name",
     "scrum.field.name.placeholder": "Sprint 27",
@@ -329,7 +332,6 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "scrum.field.assignee": "Zugewiesen an",
     "scrum.field.points": "Story Points",
     "scrum.assignee.unassigned": "Nicht zugewiesen",
-    "scrum.assignee.search": "Personen suchen…",
 
     // scrum team workload
     "scrum.team.title": "Sprint-Team",

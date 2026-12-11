@@ -78,6 +78,25 @@ webexpress.webapp.ScrumTeamCtrl = class extends webexpress.webapp.Data {
         }
 
         this._followSaves(element);
+        this._followChanges(element);
+    }
+
+    /**
+     * Reads the workload again when the data change channel announces a change of the domains its
+     * service serves, so a change another person made - an assignee, an estimate, a card
+     * moved - reaches it too. In ViewState mode the ViewState re-queries the resource itself.
+     * @param {HTMLElement} element - The host element.
+     * @returns {void}
+     */
+    _followChanges(element) {
+        if (this._resource || !this._service) {
+            return;
+        }
+        const changes = webexpress.webapp.DataChangeSubscription.attachReload(
+            [this._service], () => this._load(), element);
+        if (changes) {
+            (element._wxCleanup = element._wxCleanup || []).push(() => changes.detach());
+        }
     }
 
     /**

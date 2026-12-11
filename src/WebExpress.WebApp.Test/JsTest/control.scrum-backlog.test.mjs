@@ -12,7 +12,7 @@ import { contract } from "./controls.contract.mjs";
 import { loadControl } from "./controls.harness.mjs";
 import { appendServiceIsland, appendStateIsland } from "./harness.mjs";
 
-const DEPS = ["webexpress.webapp.scrum.backlog.model.js"];
+const DEPS = ["webexpress.webapp.scrum.backlog.model.js", "webexpress.webapp.assignment.model.js", "webexpress.webapp.assignment.js"];
 const FILE = "webexpress.webapp.scrum.backlog.js";
 
 contract({
@@ -208,6 +208,118 @@ test("assigning an item renders its initials without changing the rendered item"
     assert.equal(row(host, "c").querySelector(".wx-scrum-points").textContent, "13");
 });
 
+test("an own edit flashes the row it changed and no other", () => {
+    const { ctrl, host } = board();
+    ctrl.updateItem("c", { assigneeId: "gt", points: 13, assignee: { id: "gt", name: "Grace Turner", initials: "GT", color: "#36c" } });
+    ctrl.store.flush();
+    assert.ok(row(host, "c").classList.contains("wx-scrum-row-flash"));
+    assert.ok(!row(host, "d").classList.contains("wx-scrum-row-flash"));
+});
+
+test("data another person changed flashes the changed and the new rows, a move does not", () => {
+    const { ctrl, host } = board();
+    const items = ITEMS.map((i) => Object.assign({}, i));
+    items.find((i) => i.id === "a").assigneeId = "lw";
+    items.find((i) => i.id === "d").sprintId = "s2";
+    items.push({ id: "f", key: "Q-6", title: "Brand new", sprintId: null, status: "backlog", points: 1, rank: 4 });
+    ctrl.data = { sprints: SPRINTS, items };
+    ctrl.store.flush();
+    const flashing = host.querySelectorAll(".wx-scrum-row-flash").map((r) => r.getAttribute("data-item-id")).sort();
+    assert.deepEqual(flashing, ["a", "f"]);
+});
+
+test("the same data again flashes nothing, and the first data is no change", () => {
+    const { ctrl, host } = board({ items: [] });
+    ctrl.data = { sprints: SPRINTS, items: ITEMS };
+    ctrl.store.flush();
+    assert.equal(host.querySelectorAll(".wx-scrum-row-flash").length, 0, "the first data");
+    ctrl.data = { sprints: SPRINTS, items: ITEMS.map((i) => Object.assign({}, i)) };
+    ctrl.store.flush();
+    assert.equal(host.querySelectorAll(".wx-scrum-row-flash").length, 0, "unchanged data");
+});
+
+/**
+ * Opens the assign and estimate dialog of an item with stand-ins for the modal and the
+ * estimate input, the users service answering the given candidates.
+ * @param {object} setup - The board, the item id and the candidates.
+ * @returns {Promise<object>} The dialog element, its assignment row and the modal.
+ */
+async function openAssignDialog({ ctrl, rt }, id, users) {
+    const modals = [];
+    rt.wx.ModalCtrl = class {
+        constructor(dialog) { this.dialog = dialog; modals.push(this); }
+        show() { }
+        hide() { this.hidden = true; }
+    };
+    rt.wx.InputEstimateCtrl = class { constructor() { this.value = null; } };
+    ctrl._users = { name: "users", query: async () => ({ ok: true, data: users }) };
+    ctrl._openItemEditDialog(ctrl.items.find((i) => i.id === id));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const dialog = modals[0].dialog;
+    const field = dialog.querySelector(".wx-scrum-assignee-field");
+    return { dialog, field, modal: modals[0] };
+}
+
+const PEOPLE = [
+    { id: "gt", name: "Grace Turner", initials: "GT", color: "#36c" },
+    { id: "lw", name: "Lena Wolf", image: "/lw.png" },
+    { id: "me", name: "Max Example", self: true }
+];
+
+const press = (el) => el.dispatchEvent({ type: "click", target: el, stopPropagation() { } });
+const settle = async () => { for (let i = 0; i < 6; i++) { await new Promise((resolve) => setTimeout(resolve, 0)); } };
+
+test("the assign dialog chooses the assignee in the assignment row with its search", async () => {
+    const board1 = board();
+    const { dialog, field } = await openAssignDialog(board1, "c", PEOPLE);
+    assert.ok(field.classList.contains("wx-assignment"), "the assignee is the assignment row");
+    assert.equal(dialog.querySelectorAll(".form-label").filter((l) => l.textContent === "Assignee").length, 0, "the row brings its own caption");
+    press(field.querySelector('[data-wx-assignment-action="pick"]'));
+    await settle();
+    const offered = field.querySelectorAll("[data-wx-assignment-user]").map((b) => b.getAttribute("data-wx-assignment-user"));
+    assert.deepEqual(offered, ["gt", "lw", "me"], "every candidate is offered");
+});
+
+test("the assign dialog saves the person chosen in the assignment row", async () => {
+    const board1 = board();
+    const { dialog, field, modal } = await openAssignDialog(board1, "c", PEOPLE);
+    press(field.querySelector('[data-wx-assignment-action="pick"]'));
+    await settle();
+    press(field.querySelector('[data-wx-assignment-user="lw"]'));
+    await settle();
+    assert.equal(board1.ctrl.items.find((i) => i.id === "c").assigneeId, undefined, "nothing changes before the save");
+    dialog.querySelector(".wx-modal-footer .btn-primary").dispatchEvent({ type: "click" });
+    board1.ctrl.store.flush();
+    assert.ok(modal.hidden);
+    const item = board1.ctrl.items.find((i) => i.id === "c");
+    assert.equal(item.assigneeId, "lw");
+    assert.equal(item.assigneeImage, "/lw.png");
+});
+
+test("the assign dialog shows the current assignee and clears it", async () => {
+    const items = ITEMS.map((i) => Object.assign({}, i, i.id === "c" ? { assigneeId: "gt", assigneeName: "Grace Turner" } : {}));
+    const board1 = board({ items });
+    const { dialog, field } = await openAssignDialog(board1, "c", PEOPLE);
+    await settle();
+    assert.equal(field.querySelector(".wx-assignment-name").textContent, "Grace Turner");
+    press(field.querySelector('[data-wx-assignment-action="unassign"]'));
+    await settle();
+    dialog.querySelector(".wx-modal-footer .btn-primary").dispatchEvent({ type: "click" });
+    board1.ctrl.store.flush();
+    assert.equal(board1.ctrl.items.find((i) => i.id === "c").assigneeId, null);
+});
+
+test("the assign dialog assigns the item to the caller the users service marks", async () => {
+    const board1 = board();
+    const { dialog, field } = await openAssignDialog(board1, "c", PEOPLE);
+    await settle();
+    press(field.querySelector('[data-wx-assignment-action="assign"]'));
+    await settle();
+    dialog.querySelector(".wx-modal-footer .btn-primary").dispatchEvent({ type: "click" });
+    board1.ctrl.store.flush();
+    assert.equal(board1.ctrl.items.find((i) => i.id === "c").assigneeId, "me");
+});
+
 test("a section without any estimate counts its items and shows no points", () => {
     const items = ITEMS.map((i) => Object.assign({}, i, { points: i.sprintId === null ? null : i.points }));
     const { host } = board({ items });
@@ -242,4 +354,20 @@ test("an inline configuration of the host is read before the first render replac
     assert.equal(ctrl.sprints.length, 1);
     assert.deepEqual(rowIds(section(host, "x")), ["i"]);
     assert.equal(host.querySelector("script"), null);
+});
+
+test("a stored change of assignee or estimate is announced for the sprint header and the team", async () => {
+    const { ctrl, events } = board();
+    await ctrl.updateItem("c", { assigneeId: "gt", points: 5, assignee: { id: "gt", name: "Grace Turner" } });
+    assert.ok(events.some((e) => e.detail && e.detail.action === "item.update"));
+});
+
+test("the assign dialog warns that an item of the active sprint changes the running sprint", async () => {
+    const setup = board();
+    const active = await openAssignDialog(setup, "a", []);
+    const warning = active.dialog.querySelector(".wx-scrum-active-warning");
+    assert.ok(warning, "an item of the active sprint");
+    assert.match(warning.textContent, /Sprint 1/);
+    const planned = await openAssignDialog(setup, "b", []);
+    assert.equal(planned.dialog.querySelector(".wx-scrum-active-warning"), null, "an item of a planned sprint");
 });
