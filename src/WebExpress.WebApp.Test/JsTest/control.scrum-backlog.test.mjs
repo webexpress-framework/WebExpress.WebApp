@@ -371,3 +371,80 @@ test("the assign dialog warns that an item of the active sprint changes the runn
     const planned = await openAssignDialog(setup, "b", []);
     assert.equal(planned.dialog.querySelector(".wx-scrum-active-warning"), null, "an item of a planned sprint");
 });
+
+/**
+ * Builds a page with a tab-toolbar slot beside a seeded backlog whose host names the slot as
+ * the target of its "…" menu.
+ * @param {boolean} [withSlot=true] - Whether the page offers the slot.
+ * @returns {object} The control, its host, the slot and the runtime.
+ */
+function slotted(withSlot = true) {
+    const rt = loadControl({
+        deps: ["../../../../../WebExpress.WebUI/src/WebExpress.WebUI/Assets/js/webexpress.webui.slot.js", ...DEPS],
+        file: FILE
+    });
+
+    // the stub has no layout: every connected element counts as shown
+    const proto = Object.getPrototypeOf(rt.createElement("div"));
+    if (typeof proto.getClientRects !== "function") {
+        proto.getClientRects = function () { return this.isConnected ? [{}] : []; };
+    }
+    if (typeof proto.compareDocumentPosition !== "function") {
+        proto.compareDocumentPosition = function () { return 0; };
+    }
+    if (typeof proto.toggleAttribute !== "function") {
+        proto.toggleAttribute = function (name, force) {
+            const on = force === undefined ? this.getAttribute(name) === null : !!force;
+            if (on) { this.setAttribute(name, ""); } else { this.removeAttribute(name); }
+            return on;
+        };
+    }
+
+    const page = rt.createElement("div");
+    rt.document.body.appendChild(page);
+    let slot = null;
+    if (withSlot) {
+        slot = rt.createElement("div");
+        slot.setAttribute("data-wx-slot", "tab-toolbar");
+        page.appendChild(slot);
+    }
+
+    const host = rt.createElement("div");
+    host.dataset.menuTarget = "slot:tab-toolbar";
+    appendServiceIsland(rt.document, host, { name: "data", kind: "rest", baseUri: "/api/backlog", method: "GET", updateMethod: "PUT" });
+    appendStateIsland(rt.document, host, { sprints: SPRINTS, items: ITEMS });
+    page.appendChild(host);
+
+    const ctrl = new rt.wxapp.ScrumBacklogCtrl(host);
+    ctrl.store.flush();
+    return { ctrl, host, slot, rt };
+}
+
+test("the backlog menu moves into its target and the toolbar row gives way", () => {
+    const { host, slot } = slotted();
+    assert.equal(slot.querySelectorAll(".wx-scrum-backlog-menu-btn").length, 1, "the menu stands in the slot");
+    assert.equal(host.querySelector(".wx-scrum-backlog-toolbar"), null, "no toolbar row in the backlog");
+});
+
+test("without its target the backlog keeps the toolbar row", async () => {
+    const { host } = slotted(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.ok(host.querySelector(".wx-scrum-create-sprint"), "the create button stays");
+});
+
+test("the backlog menu offers creating a sprint and the actions of the active sprint", () => {
+    const { slot } = slotted();
+    const menu = slot.querySelector(".dropdown-menu");
+    menu.showPopover();
+    const labels = menu.querySelectorAll(".dropdown-item").map((item) => item.textContent.trim());
+    assert.equal(labels.length, 3);
+    assert.match(labels[0], /Create sprint/);
+    assert.match(labels[1], /Sprint 1/);
+    assert.match(labels[2], /Sprint 1/);
+});
+
+test("destroying the backlog takes its menu out of the slot", () => {
+    const { ctrl, slot } = slotted();
+    ctrl.destroy();
+    assert.equal(slot.querySelectorAll(".wx-scrum-backlog-menu-btn").length, 0);
+});

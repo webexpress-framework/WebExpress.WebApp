@@ -50,6 +50,16 @@ namespace WebExpress.WebApp.WebControl
         public Func<IRenderControlContext, bool> Readonly { get; set; }
 
         /// <summary>
+        /// Gets or sets where the backlog "…" menu (create, start, edit and complete a
+        /// sprint) is placed, emitted as the data-menu-target attribute: slot:&lt;name&gt; for
+        /// the slot of that name the nearest enclosing scope offers (slot:tab-toolbar, the
+        /// header of the enclosing tab), or a css selector. Where the target exists, the
+        /// toolbar row above the sprints is dropped; when null, or the target is missing,
+        /// the backlog keeps its toolbar row.
+        /// </summary>
+        public Func<IRenderControlContext, string> MenuTarget { get; set; }
+
+        /// <summary>
         /// Gets or sets the icon used for active sprints.
         /// </summary>
         public Func<IRenderControlContext, string> IconActive { get; set; }
@@ -164,6 +174,7 @@ namespace WebExpress.WebApp.WebControl
             var selectable = Selectable?.Invoke(renderContext) ?? true;
             var @readonly = Readonly?.Invoke(renderContext) ?? false;
             var scale = EstimationScale?.Invoke(renderContext);
+            var menuTarget = MenuTarget?.Invoke(renderContext);
 
             var html = new HtmlElementTextContentDiv()
             {
@@ -174,6 +185,7 @@ namespace WebExpress.WebApp.WebControl
                 .AddUserAttribute("data-title", I18N.Translate(renderContext, title))
                 .AddUserAttribute("data-selectable", selectable ? null : "false")
                 .AddUserAttribute("data-readonly", @readonly ? "true" : null)
+                .AddUserAttribute("data-menu-target", string.IsNullOrWhiteSpace(menuTarget) ? null : menuTarget)
                 .AddUserAttribute("data-icon-active", IconActive?.Invoke(renderContext))
                 .AddUserAttribute("data-icon-planned", IconPlanned?.Invoke(renderContext))
                 .AddUserAttribute("data-icon-backlog", IconBacklog?.Invoke(renderContext))

@@ -131,6 +131,13 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         };
         this._onCreateSprint = () => this.openSprintDialog();
 
+        // the "…" menu goes into its target where one is named (the header of the enclosing
+        // tab, slot:tab-toolbar), the way the board's does; the toolbar row is then dropped
+        this._menuTarget = (element.dataset.menuTarget || "").trim();
+        this._menuSlot = null;
+        this._menuEntries = null;
+
+        element.removeAttribute("data-menu-target");
         element.removeAttribute("data-rest-uri");
         element.removeAttribute("data-title");
         element.removeAttribute("data-selectable");
@@ -149,6 +156,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         // subscribe to the store, perform the first render and run onMount; the Data base also
         // wires the live updates, so a change made by another user reloads and flashes the board
         this.mount();
+        this._placeMenu();
 
         // when the server seeded the backlog through the data-wx-state island,
         // it is rendered without a round trip; otherwise it is loaded from the
@@ -1141,6 +1149,132 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         this._element.removeEventListener("focusin", this._onFocusIn);
         clearTimeout(this._flashTimer);
         this._closeContextMenu();
+        this._menuSlot?.release();
+        this._menuSlot = null;
+    }
+
+    // ---- backlog "…" menu ----------------------------------------------------
+
+    /**
+     * Places the backlog "…" menu into its target (data-menu-target) where one is named and
+     * exists, so the toolbar row above the sprints is dropped and the menu is shown while the
+     * backlog is. A target that is built after the backlog (the header of the enclosing tab)
+     * is tried once more on the next frame; without one the toolbar row stays.
+     * @returns {void}
+     */
+    _placeMenu() {
+        if (this._readonly || this._menuTarget === "" || !webexpress.webui.Slot) {
+            return;
+        }
+
+        const bar = this._buildMenu();
+        const place = () => {
+            this._menuSlot = webexpress.webui.Slot.contribute(this._element, this._menuTarget, bar, { order: 1 });
+            if (this._menuSlot) {
+                // the toolbar row gives way to the menu
+                this.update();
+            }
+            return this._menuSlot !== null;
+        };
+
+        if (!place()) {
+            requestAnimationFrame(() => {
+                if (this._mounted && !this._menuSlot) {
+                    place();
+                }
+            });
+        }
+    }
+
+    /**
+     * Builds the "…" menu bar. Its entries depend on the sprints at the moment it opens
+     * (the sprint to start or complete), so they are written each time it is about to open.
+     * @returns {HTMLElement} The menu bar.
+     */
+    _buildMenu() {
+        const label = this._i18n("webexpress.webapp:scrum.menu", "Options");
+
+        const bar = document.createElement("div");
+        bar.className = "wx-scrum-backlog-menubar";
+
+        const container = document.createElement("div");
+        container.className = "wx-scrum-backlog-menu";
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "wx-scrum-backlog-menu-btn";
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.innerHTML = `<i class="${this._iconClass("more")}"></i>`;
+
+        const menu = document.createElement("ul");
+        menu.className = "dropdown-menu dropdown-menu-end";
+
+        container.appendChild(button);
+        container.appendChild(menu);
+        webexpress.webui.NativeMenu.bind(button, menu);
+
+        menu.addEventListener("beforetoggle", (e) => {
+            if (e.target === menu && e.newState === "open") {
+                this._fillMenu(menu);
+            }
+        });
+        menu.addEventListener("toggle", (e) => {
+            container.classList.toggle("wx-menu-open", e.newState === "open");
+        });
+
+        bar.appendChild(container);
+
+        return bar;
+    }
+
+    /**
+     * Writes the entries of the "…" menu for the current sprints: create a sprint, then
+     * complete the active sprint or start the next planned one.
+     * @param {HTMLElement} menu - The dropdown menu.
+     * @returns {void}
+     */
+    _fillMenu(menu) {
+        menu.replaceChildren();
+
+        const entry = (icon, title, action) => {
+            const li = document.createElement("li");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "dropdown-item";
+            const iconNode = webexpress.webui.Icon.create(icon, "me-2");
+            if (iconNode) {
+                button.appendChild(iconNode);
+            }
+            button.appendChild(document.createTextNode(title));
+            button.addEventListener("click", (e) => {
+                e.preventDefault();
+                webexpress.webui.NativeMenu.hide(menu);
+                action();
+            });
+            li.appendChild(button);
+            menu.appendChild(li);
+        };
+
+        entry(this._iconClass("plus"), this._i18n("webexpress.webapp:scrum.create_sprint", "Create sprint"), () => this.openSprintDialog());
+
+        const active = this._sprints.find((s) => s.status === "active");
+        const next = this._sprints.find((s) => s.status === "planned");
+        if (active || next) {
+            const divider = document.createElement("li");
+            divider.innerHTML = "<hr class=\"dropdown-divider\">";
+            menu.appendChild(divider);
+        }
+
+        if (active) {
+            entry(this._icons.editSprint, this._i18n("webexpress.webapp:scrum.menu.edit_named", "Edit {name}").replace("{name}", active.name || ""),
+                () => this._openEditSprintDialog(active));
+            entry(this._icons.completeSprint, this._i18n("webexpress.webapp:scrum.menu.complete_named", "Complete {name}").replace("{name}", active.name || ""),
+                () => this.completeSprint(active.id));
+        } else if (next) {
+            entry(this._icons.startSprint, this._i18n("webexpress.webapp:scrum.menu.start_named", "Start {name}").replace("{name}", next.name || ""),
+                () => this.startSprint(next.id));
+        }
     }
 
     /**
@@ -1181,7 +1315,8 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         const active = state.sprints.find((s) => s.status === "active");
         const planned = state.sprints.filter((s) => s.status === "planned");
         const firstPlanned = planned.length > 0 ? planned[0] : null;
-        const sections = [this._renderToolbar()];
+        // with the "…" menu in its slot, the toolbar row has nothing left to offer
+        const sections = this._menuSlot ? [] : [this._renderToolbar()];
 
         if (active) {
             sections.push(this._renderSection(state, active, this._itemsForSprintSorted(active.id, state.items), {
