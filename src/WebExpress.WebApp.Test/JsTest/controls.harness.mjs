@@ -75,6 +75,9 @@ const WEBUI_BASE_CONTROLS = [
     "webexpress.webui.login.js",
     // the login dialog frames the REST login the way it frames the plain one
     "webexpress.webui.modal.login.js",
+    // the password change dialog frames the REST control the way it frames the plain one
+    "webexpress.webui.password.change.js",
+    "webexpress.webui.modal.password.change.js",
     "webexpress.webui.input.tile.js",
     "webexpress.webui.kanban.js",
     "webexpress.webui.input.cascading.js",

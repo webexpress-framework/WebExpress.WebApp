@@ -358,6 +358,16 @@ login.error.retryafter=Bitte warten Sie {0} Sekunden, bevor Sie sich erneut anme
 login.error.ratelimit=Zu viele fehlgeschlagene Versuche. Bitte warten Sie, bevor Sie sich erneut anmelden.
 login.success=Sie wurden erfolgreich angemeldet.
 logout.success=Sie wurden erfolgreich abgemeldet.
+password.change.success=Ihr Passwort wurde geändert.
+password.change.error.format=Die Anfrage zur Passwortänderung konnte nicht gelesen werden.
+password.change.error.account=Das Passwort dieses Kontos kann hier nicht geändert werden.
+password.change.error.empty=Bitte füllen Sie alle Felder aus.
+password.change.error.mismatch=Die neuen Passwörter stimmen nicht überein.
+password.change.error.length=Das neue Passwort muss mindestens {0} Zeichen lang sein.
+password.change.error.same=Das neue Passwort muss sich vom aktuellen unterscheiden.
+password.change.error.current=Das aktuelle Passwort ist nicht korrekt.
+password.change.error.locked=Zu viele Fehlversuche. Bitte versuchen Sie es in {0} Minuten erneut.
+password.change.error.store=Das Passwort konnte nicht geändert werden. Bitte versuchen Sie es erneut.
 
 logout.title=Abgemeldet
 logout.label=Abmelden

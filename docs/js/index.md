@@ -19,6 +19,7 @@ This section documents the JavaScript controllers and client-side behavior used 
 - [LikeCtrl](like.md)
 - [ModalEditorCtrl](modal.editor.md)
 - [ModalSpreadsheetCtrl](modal.spreadsheet.md)
+- [PasswordChangeCtrl](password-change.md)
 - [RelationViewCtrl](relation.view.md)
 - [RelationEditorCtrl](relation.editor.md)
 - [RestFormCtrl](form.md)

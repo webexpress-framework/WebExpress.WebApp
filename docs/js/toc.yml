@@ -24,6 +24,8 @@
   href: modal.editor.md
 - name: ModalSpreadsheetCtrl
   href: modal.spreadsheet.md
+- name: PasswordChangeCtrl
+  href: password-change.md
 - name: RelationViewCtrl
   href: relation.view.md
 - name: RelationEditorCtrl

@@ -359,6 +359,16 @@ login.error.retryafter=Please wait {0} seconds before trying to sign in again.
 login.error.ratelimit=Too many failed attempts. Please wait before trying to sign in again.
 login.success=You have signed in successfully.
 logout.success=You have signed out successfully.
+password.change.success=Your password has been changed.
+password.change.error.format=The password change request could not be read.
+password.change.error.account=The password of this account cannot be changed here.
+password.change.error.empty=Please fill in all fields.
+password.change.error.mismatch=The new passwords do not match.
+password.change.error.length=The new password must be at least {0} characters long.
+password.change.error.same=The new password must differ from the current one.
+password.change.error.current=The current password is not correct.
+password.change.error.locked=Too many wrong attempts. Please try again in {0} minutes.
+password.change.error.store=The password could not be changed. Please try again.
 
 logout.title=Signed out
 logout.label=Log out
