@@ -2,6 +2,7 @@
 using WebExpress.WebCore.WebAttribute;
 
 [assembly: SystemPlugin("WebExpress.WebUI")]
+[assembly: Icon("/assets/img/webexpress.svg")]
 [assembly: InternalsVisibleTo("WebExpress.WebApp.Test")]
 
 namespace WebExpress.WebApp

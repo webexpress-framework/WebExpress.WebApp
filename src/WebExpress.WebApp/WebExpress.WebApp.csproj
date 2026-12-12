@@ -41,6 +41,9 @@
 		<EmbeddedResource Include="Assets/**/*.*">
 			<LogicalName>$(MSBuildProjectName).Assets.%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
 		</EmbeddedResource>
+		<EmbeddedResource Include="..\..\docs\assets\webexpress.svg">
+			<LogicalName>$(MSBuildProjectName).Assets.img\webexpress.svg</LogicalName>
+		</EmbeddedResource>
 	</ItemGroup>
 
 	<ItemGroup>
