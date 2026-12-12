@@ -139,41 +139,5 @@ namespace WebExpress.WebApp.WebSettingPage
 
             return html;
         }
-
-        /// <summary>
-        /// Creates the notice that the page works under a confirmed privileged action - the one
-        /// every setting page requires, or the page's own. The user sees it and can give it up
-        /// before leaving the computer. No end is named: working on the pages extends it.
-        /// </summary>
-        /// <param name="context">The context of the visual tree.</param>
-        /// <returns>The notice, or null when the page works under no confirmation.</returns>
-        protected virtual ControlElevationNotice CreateElevationNotice(IVisualTreeContext context)
-        {
-            var request = context?.Request;
-            var elevationManager = WebEx.ComponentHub?.ElevationManager;
-            var pageContext = context?.RenderContext?.PageContext;
-
-            if (request is null || elevationManager is null || pageContext?.ApplicationContext is null)
-            {
-                return null;
-            }
-
-            var held = (pageContext.Attributes ?? [])
-                .OfType<IElevationAttribute>()
-                .Where(x => x.Method is null || x.Method == RequestMethod.GET)
-                .Where(x => elevationManager.IsElevated(request, x.Action))
-                .Select(x => elevationManager.GetAction(pageContext.ApplicationContext, x.Action))
-                .FirstOrDefault(x => x is not null);
-
-            if (held is null)
-            {
-                return null;
-            }
-
-            return new ControlElevationNotice("wx-elevation-notice")
-            {
-                ActionName = _ => held.Name
-            };
-        }
     }
 }

@@ -7,10 +7,14 @@ using WebExpress.WebApp.WebSection;
 using WebExpress.WebApp.WebTheme;
 using WebExpress.WebCore;
 using WebExpress.WebCore.Internationalization;
+using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebComponent;
+using WebExpress.WebCore.WebElevation;
 using WebExpress.WebCore.WebEndpoint;
 using WebExpress.WebCore.WebHtml;
+using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebPage;
+using WebExpress.WebCore.WebSettingPage;
 using WebExpress.WebCore.WebTheme;
 using WebExpress.WebCore.WebUri;
 using WebExpress.WebUI.WebControl;
@@ -151,6 +155,65 @@ namespace WebExpress.WebApp.WebPage
         }
 
         /// <summary>
+        /// Creates the notice that the user works under a confirmed privileged action. It stands
+        /// on every page while a confirmation is in force, not only on the pages that require
+        /// it: elevated rights the user cannot see are rights they forget to give back, and on
+        /// a shared computer the next person would inherit them. No end is named: working
+        /// under the confirmation extends it.
+        /// </summary>
+        /// <remarks>
+        /// The action the page itself requires is named first. Giving the rights up on such a
+        /// page leaves for the root of the application, because the page would only ask
+        /// again; on any other page the user stays where they are. The check does not use the
+        /// confirmation, so showing the notice extends nothing.
+        /// </remarks>
+        /// <param name="context">The context of the visual tree.</param>
+        /// <returns>The notice, or null when no confirmation is in force.</returns>
+        protected virtual ControlElevationNotice CreateElevationNotice(IVisualTreeContext context)
+        {
+            var request = context?.Request;
+            var elevationManager = WebEx.ComponentHub?.ElevationManager;
+            var pageContext = context?.RenderContext?.PageContext;
+            var application = pageContext?.ApplicationContext;
+
+            if (request is null || elevationManager is null || application is null)
+            {
+                return null;
+            }
+
+            var required = (pageContext.Attributes ?? [])
+                .OfType<IElevationAttribute>()
+                .Where(x => x.Method is null || x.Method == RequestMethod.GET)
+                .Select(x => x.Action)
+                .ToList();
+
+            // the actions of the application's plugins, and the one of the setting pages, which
+            // the framework declares itself and therefore lists among no plugin's
+            var held = required
+                .Concat(elevationManager.Actions.Where(x => x.ApplicationContext == application).Select(x => x.Action))
+                .Append(typeof(ManageSettingsAction))
+                .Distinct()
+                .Where(x => elevationManager.IsElevated(request, x))
+                .Select(x => elevationManager.GetAction(application, x))
+                .FirstOrDefault(x => x is not null);
+
+            if (held is null)
+            {
+                return null;
+            }
+
+            var stay = !required.Contains(held.Action);
+
+            return new ControlElevationNotice("wx-elevation-notice")
+            {
+                ActionName = _ => held.Name,
+                // the path alone: the address the server was reached by is not necessarily the
+                // one the browser knows behind a proxy
+                ReturnUri = stay ? _ => new UriEndpoint([.. request.Uri.PathSegments]) : null
+            };
+        }
+
+        /// <summary>
         /// Convert to html.
         /// </summary>
         /// <param name="context">The context for rendering the page.</param>
@@ -204,6 +267,12 @@ namespace WebExpress.WebApp.WebPage
             html.Body.Add(RenderHeader(renderContext));
             html.Body.Add(Toast.Render(renderContext, this));
             html.Body.Add(RenderIntroduction(renderContext));
+            var notice = CreateElevationNotice(context)?.Render(renderContext, this);
+            if (notice is not null)
+            {
+                html.Body.Add(notice);
+            }
+
 
             var primary = WebEx.ComponentHub.FragmentManager.GetFragments<IFragmentControl, SectionBodyPrimary>
             (
