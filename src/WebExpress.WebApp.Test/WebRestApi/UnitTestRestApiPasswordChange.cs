@@ -132,6 +132,59 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// Tests that a password field named in the query is refused even when its name is
+        /// percent-encoded, because the server decodes it into the parameters all the same.
+        /// </summary>
+        [Theory]
+        [InlineData("/api/password?%63urrentPassword=old-secret")]
+        [InlineData("/api/password?current%50assword=old-secret")]
+        [InlineData("/api/password?%6E%65%77Password=other-secret")]
+        public void EncodedPasswordInTheQueryIsRefused(string uri)
+        {
+            // arrange
+            UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestRestApiPasswordChange(UniqueAccount(), "old-secret");
+
+            // act
+            var response = api.ChangePassword(CreateRawRequest
+            (
+                "NewPassword=new-secret&ConfirmPassword=new-secret",
+                "application/x-www-form-urlencoded",
+                uri
+            ));
+
+            // validation
+            Assert.Equal(400, response.Status);
+            Assert.Null(api.Stored);
+        }
+
+        /// <summary>
+        /// Tests that a field the form data leaves out is not filled from another source the
+        /// parameters of a request share, such as the route.
+        /// </summary>
+        [Fact]
+        public void FormFieldIsNotFilledFromElsewhere()
+        {
+            // arrange
+            UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestRestApiPasswordChange(UniqueAccount(), "old-secret");
+            var request = CreateRawRequest
+            (
+                "NewPassword=new-secret&ConfirmPassword=new-secret",
+                "application/x-www-form-urlencoded"
+            );
+            request.AddParameter(new WebCore.WebParameter.Parameter("currentPassword", "old-secret", WebCore.WebParameter.ParameterScope.Url));
+
+            // act
+            var response = api.ChangePassword(request);
+
+            // validation
+            Assert.Equal(400, response.Status);
+            Assert.Equal("currentPassword", Parse(response).GetProperty("field").GetString());
+            Assert.Null(api.Stored);
+        }
+
+        /// <summary>
         /// Tests that a caller without a changeable password is refused with 403.
         /// </summary>
         [Fact]
@@ -265,6 +318,65 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// Tests that parallel attempts cannot guess more often than the lock allows: while
+        /// attempts are being checked, only as many run as wrong ones are left before the lock,
+        /// and the rest are refused as busy before their password is looked at.
+        /// </summary>
+        [Fact]
+        public void ParallelAttemptsAreBoundedByTheLock()
+        {
+            // arrange
+            UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestRestApiPasswordChange(UniqueAccount(), "old-secret") { Gate = new ManualResetEventSlim(false) };
+            var requests = Enumerable.Range(0, 20)
+                .Select(_ => CreateRequest(new { currentPassword = "wrong", newPassword = "new-secret" }))
+                .ToArray();
+
+            // act
+            var tasks = requests.Select(request => Task.Run(() => api.ChangePassword(request))).ToArray();
+
+            // the verifications that got through are held until every request was answered or
+            // is waiting, so they are all in flight at once
+            SpinWait.SpinUntil(() => api.Verifications + tasks.Count(x => x.IsCompleted) == tasks.Length, TimeSpan.FromSeconds(10));
+            api.Gate.Set();
+            Task.WaitAll(tasks, TimeSpan.FromSeconds(10));
+
+            var statuses = tasks.Select(x => x.Result.Status).ToArray();
+            var after = api.ChangePassword(CreateRequest(new { currentPassword = "old-secret", newPassword = "new-secret" }));
+
+            // validation
+            Assert.Equal(5, api.Verifications);
+            Assert.Equal(5, statuses.Count(x => x == 422));
+            Assert.Equal(15, statuses.Count(x => x == 429));
+            Assert.Equal(429, after.Status);
+            Assert.Null(api.Stored);
+        }
+
+        /// <summary>
+        /// Tests that a verification that throws gives its reservation back without counting
+        /// as a wrong password.
+        /// </summary>
+        [Fact]
+        public void ThrowingVerificationGivesTheAttemptBack()
+        {
+            // arrange
+            UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestRestApiPasswordChange(UniqueAccount(), "old-secret") { VerifyThrows = true };
+
+            // act
+            for (var i = 0; i < 10; i++)
+            {
+                Assert.Throws<InvalidOperationException>(() => api.ChangePassword(CreateRequest(new { currentPassword = "old-secret", newPassword = "new-secret" })));
+            }
+
+            api.VerifyThrows = false;
+            var response = api.ChangePassword(CreateRequest(new { currentPassword = "old-secret", newPassword = "new-secret" }));
+
+            // validation
+            Assert.Equal(200, response.Status);
+        }
+
+        /// <summary>
         /// Creates a request carrying a payload as JSON.
         /// </summary>
         /// <param name="payload">The payload.</param>
@@ -341,6 +453,23 @@ namespace WebExpress.WebApp.Test.WebRestApi
             /// </summary>
             public bool StoreSucceeds { get; set; } = true;
 
+            private int _verifications;
+
+            /// <summary>
+            /// Gets how often a current password was verified.
+            /// </summary>
+            public int Verifications => Volatile.Read(ref _verifications);
+
+            /// <summary>
+            /// Gets or sets a gate every verification waits at, or null to verify at once.
+            /// </summary>
+            public ManualResetEventSlim Gate { get; set; }
+
+            /// <summary>
+            /// Gets or sets whether a verification throws, as a store that cannot be reached.
+            /// </summary>
+            public bool VerifyThrows { get; set; }
+
             /// <summary>
             /// Names the account of the caller.
             /// </summary>
@@ -363,7 +492,19 @@ namespace WebExpress.WebApp.Test.WebRestApi
             /// <param name="account">The account.</param>
             /// <param name="candidate">The password entered.</param>
             /// <returns>True when equal.</returns>
-            protected override bool VerifyPassword(IRequest request, string account, string candidate) => candidate == password;
+            protected override bool VerifyPassword(IRequest request, string account, string candidate)
+            {
+                Interlocked.Increment(ref _verifications);
+
+                if (VerifyThrows)
+                {
+                    throw new InvalidOperationException("The store is not reachable.");
+                }
+
+                Gate?.Wait(TimeSpan.FromSeconds(10));
+
+                return candidate == password;
+            }
 
             /// <summary>
             /// Applies the rule of the test.

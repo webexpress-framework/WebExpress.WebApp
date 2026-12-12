@@ -46,18 +46,18 @@ new ControlDataModalPasswordChange("pw")
 | `RequireCurrentPassword(request, account)` | Whether the current password is asked for; `true` by default. |
 | `MinimumLength` | The minimum length of a new password; 8 by default. |
 | `MaximumFailedAttempts`, `LockoutSeconds` | Wrong current passwords in a row that lock the change for the account (5), and how long the lock lasts (15 minutes). |
-| `IsLocked`, `RecordFailure`, `ResetFailures` | The lock, held in the memory of the node that answered; a cluster that must share it overrides these. |
+| `BeginAttempt`, `EndAttempt` | The lock, held in the memory of the node that answered; a cluster that must share it overrides these. An attempt is reserved before the current password is checked and settled after it, and one in flight counts as wrong until then, so parallel requests cannot guess more often than `MaximumFailedAttempts` allows. |
 
 The answers, in the order the checks are made:
 
 | Status | `field` | Cause |
 |---|---|---|
-| 400 | – | The body is neither a JSON object nor form data, a password is not a string or is named twice, or a password stands in the query of the address. |
+| 400 | – | The body is neither a JSON object nor form data, a password is not a string or is named twice, or a password stands in the query of the address (its name matched after decoding, as the server reads it). A field the form data leaves out is not filled from the query, the session or the route. |
 | 403 | – | `GetAccount` names no account. |
 | 400 | `currentPassword` / `newPassword` | A required field is empty. |
 | 422 | `confirmPassword` | The repetition was sent and differs. A caller may leave it out; the browser compares it. |
 | 422 | `newPassword` | The new password is shorter than `MinimumLength`. |
-| 429 | – | The change is locked for the account; `retryAfter` gives the seconds left. |
+| 429 | – | The change is locked for the account; `retryAfter` gives the seconds left. Also while as many attempts are running for the account as wrong ones are left before the lock (`retryAfter` 1). |
 | 422 | `currentPassword` | The current password is wrong (counted towards the lock). |
 | 422 | `newPassword` | The new password equals the current one, or `ValidatePassword` refused it (its reasons are the message). |
 | 422 | – | `StorePassword` answered `false`. |

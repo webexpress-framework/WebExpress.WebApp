@@ -368,6 +368,7 @@ password.change.error.length=The new password must be at least {0} characters lo
 password.change.error.same=The new password must differ from the current one.
 password.change.error.current=The current password is not correct.
 password.change.error.locked=Too many wrong attempts. Please try again in {0} minutes.
+password.change.error.busy=Another attempt to change the password is still being checked. Please try again in a moment.
 password.change.error.store=The password could not be changed. Please try again.
 
 logout.title=Signed out

@@ -367,6 +367,7 @@ password.change.error.length=Das neue Passwort muss mindestens {0} Zeichen lang 
 password.change.error.same=Das neue Passwort muss sich vom aktuellen unterscheiden.
 password.change.error.current=Das aktuelle Passwort ist nicht korrekt.
 password.change.error.locked=Zu viele Fehlversuche. Bitte versuchen Sie es in {0} Minuten erneut.
+password.change.error.busy=Ein anderer Versuch, das Passwort zu ändern, wird noch geprüft. Bitte versuchen Sie es gleich noch einmal.
 password.change.error.store=Das Passwort konnte nicht geändert werden. Bitte versuchen Sie es erneut.
 
 logout.title=Abgemeldet

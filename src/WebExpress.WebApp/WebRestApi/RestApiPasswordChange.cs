@@ -6,6 +6,7 @@ using System.Text.Json;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
+using WebExpress.WebCore.WebParameter;
 using WebExpress.WebCore.WebRestApi;
 
 namespace WebExpress.WebApp.WebRestApi
@@ -30,7 +31,7 @@ namespace WebExpress.WebApp.WebRestApi
     /// The endpoint is not public: like every endpoint without a policy it is answered for a
     /// signed-in caller only, and <see cref="GetAccount"/> names the account of that caller.
     /// The lock is held in the memory of the node that answered; a cluster that must share it
-    /// overrides <see cref="IsLocked"/> and <see cref="RecordFailure"/>.
+    /// overrides <see cref="BeginAttempt"/> and <see cref="EndAttempt"/>.
     /// </remarks>
     public abstract class RestApiPasswordChange : IRestApi
     {
@@ -163,24 +164,37 @@ namespace WebExpress.WebApp.WebRestApi
 
             if (requireCurrent)
             {
-                if (IsLocked(account, out var remaining))
+                // the attempt is reserved before the password is checked and settled after: a
+                // check and a count made apart would let parallel requests pass the check before
+                // the first wrong password is counted, each of them one more guess
+                if (BeginAttempt(account) is { } refusal)
                 {
                     return new RestApiPasswordChangeResult
                     {
                         Status = 429,
-                        Message = I18N.Translate(request, "webexpress.webapp:password.change.error.locked", Math.Max(1, (remaining + 59) / 60)),
-                        RetryAfter = remaining
+                        Message = refusal.Locked
+                            ? I18N.Translate(request, "webexpress.webapp:password.change.error.locked", Math.Max(1, (refusal.RetryAfterSeconds + 59) / 60))
+                            : I18N.Translate(request, "webexpress.webapp:password.change.error.busy"),
+                        RetryAfter = refusal.RetryAfterSeconds
                     }.ToResponse();
                 }
 
-                if (!VerifyPassword(request, account, currentPassword))
-                {
-                    RecordFailure(account);
+                bool? confirmed = null;
 
-                    return Refuse(request, 422, "webexpress.webapp:password.change.error.current", CurrentPasswordField);
+                try
+                {
+                    confirmed = VerifyPassword(request, account, currentPassword);
+                }
+                finally
+                {
+                    // a verification that threw gives the reservation back without a verdict
+                    EndAttempt(account, confirmed);
                 }
 
-                ResetFailures(account);
+                if (confirmed != true)
+                {
+                    return Refuse(request, 422, "webexpress.webapp:password.change.error.current", CurrentPasswordField);
+                }
 
                 if (newPassword == currentPassword)
                 {
@@ -212,70 +226,102 @@ namespace WebExpress.WebApp.WebRestApi
         }
 
         /// <summary>
-        /// Tells whether the change is locked for an account after too many wrong current passwords.
+        /// Reserves an attempt to confirm the current password of an account, or refuses it.
         /// </summary>
+        /// <remarks>
+        /// An attempt in flight is counted as if it were wrong until <see cref="EndAttempt"/>
+        /// settles it, so no more attempts run at once than wrong ones are left before the lock.
+        /// A caller who never sends in parallel is not held up by this; a burst beyond those left
+        /// is refused as busy rather than queued, so it cannot tie up the server either.
+        /// Every reservation that is granted is settled by exactly one <see cref="EndAttempt"/>.
+        /// </remarks>
         /// <param name="account">The account.</param>
-        /// <param name="remainingSeconds">The seconds the lock still lasts.</param>
-        /// <returns>True while locked.</returns>
-        protected virtual bool IsLocked(string account, out int remainingSeconds)
+        /// <returns>Null when the attempt may run; otherwise why it may not and for how long.</returns>
+        protected virtual AttemptRefusal? BeginAttempt(string account)
         {
-            remainingSeconds = 0;
-
-            if (!Failures.TryGetValue(account, out var failures))
+            while (true)
             {
-                return false;
-            }
+                var attempts = Failures.GetOrAdd(account, _ => new FailedAttempts());
 
-            lock (failures)
-            {
-                if (failures.LockedUntil is not { } until)
+                lock (attempts)
                 {
-                    return false;
-                }
+                    // an entry forgotten meanwhile is no longer the account's; take the new one
+                    if (attempts.Removed)
+                    {
+                        continue;
+                    }
 
-                var remaining = until - DateTime.UtcNow;
-                if (remaining <= TimeSpan.Zero)
-                {
-                    // the lock has run out; the next wrong password starts counting anew
-                    failures.LockedUntil = null;
-                    failures.Count = 0;
+                    if (attempts.LockedUntil is { } until)
+                    {
+                        var remaining = until - DateTime.UtcNow;
+                        if (remaining > TimeSpan.Zero)
+                        {
+                            return new AttemptRefusal(true, (int)Math.Ceiling(remaining.TotalSeconds));
+                        }
 
-                    return false;
-                }
+                        // the lock has run out; the next wrong password starts counting anew
+                        attempts.LockedUntil = null;
+                        attempts.Count = 0;
+                    }
 
-                remainingSeconds = (int)Math.Ceiling(remaining.TotalSeconds);
+                    if (attempts.Count + attempts.Pending >= MaximumFailedAttempts)
+                    {
+                        return new AttemptRefusal(false, 1);
+                    }
 
-                return true;
-            }
-        }
+                    attempts.Pending++;
 
-        /// <summary>
-        /// Records a wrong current password for an account, locking the change once
-        /// <see cref="MaximumFailedAttempts"/> are reached.
-        /// </summary>
-        /// <param name="account">The account.</param>
-        protected virtual void RecordFailure(string account)
-        {
-            var failures = Failures.GetOrAdd(account, _ => new FailedAttempts());
-
-            lock (failures)
-            {
-                failures.Count++;
-
-                if (failures.Count >= MaximumFailedAttempts)
-                {
-                    failures.LockedUntil = DateTime.UtcNow.AddSeconds(LockoutSeconds);
+                    return null;
                 }
             }
         }
 
         /// <summary>
-        /// Forgets the wrong current passwords of an account once it was confirmed.
+        /// Settles an attempt reserved by <see cref="BeginAttempt"/>: a wrong password is
+        /// counted, locking the change once <see cref="MaximumFailedAttempts"/> are reached; the
+        /// right one forgets the wrong ones before it.
         /// </summary>
         /// <param name="account">The account.</param>
-        protected virtual void ResetFailures(string account)
+        /// <param name="confirmed">
+        /// True for the right password, false for a wrong one, null when the verification gave
+        /// no verdict (it threw), which only gives the reservation back.
+        /// </param>
+        protected virtual void EndAttempt(string account, bool? confirmed)
         {
-            Failures.TryRemove(account, out _);
+            if (!Failures.TryGetValue(account, out var attempts))
+            {
+                return;
+            }
+
+            lock (attempts)
+            {
+                attempts.Pending = Math.Max(0, attempts.Pending - 1);
+
+                if (confirmed == false)
+                {
+                    attempts.Count++;
+
+                    if (attempts.Count >= MaximumFailedAttempts)
+                    {
+                        attempts.LockedUntil = DateTime.UtcNow.AddSeconds(LockoutSeconds);
+                    }
+                }
+                else if (confirmed == true && attempts.LockedUntil is null)
+                {
+                    // a lock that came about while this attempt ran stays: the right password
+                    // ends a series of wrong ones only while it has not been completed
+                    attempts.Count = 0;
+                }
+
+                // an entry nothing is left in is forgotten, so the map does not keep every
+                // account that ever changed its password; it is marked first, so a request that
+                // still holds it takes a fresh one instead of counting into the forgotten one
+                if (attempts.Pending == 0 && attempts.Count == 0 && attempts.LockedUntil is null)
+                {
+                    attempts.Removed = true;
+                    Failures.TryRemove(new KeyValuePair<string, FailedAttempts>(account, attempts));
+                }
+            }
         }
 
         /// <summary>
@@ -307,16 +353,18 @@ namespace WebExpress.WebApp.WebRestApi
                 return false;
             }
 
-            if (request.Uri?.Query?.Any(x => IsPasswordField(x.Key)) == true)
+            // the keys are decoded as the server decodes them into the parameters; compared raw,
+            // "%63urrentPassword" would pass here and still arrive as currentPassword
+            if (request.Uri?.Query?.Any(x => IsPasswordField(System.Web.HttpUtility.UrlDecode(x.Key ?? string.Empty))) == true)
             {
                 return false;
             }
 
             if (IsFormData(request.Header?.ContentType))
             {
-                currentPassword = request.GetParameter(CurrentPasswordField)?.Value;
-                newPassword = request.GetParameter(NewPasswordField)?.Value;
-                confirmPassword = request.GetParameter(ConfirmPasswordField)?.Value;
+                currentPassword = ReadFormField(request, CurrentPasswordField);
+                newPassword = ReadFormField(request, NewPasswordField);
+                confirmPassword = ReadFormField(request, ConfirmPasswordField);
 
                 return true;
             }
@@ -335,6 +383,25 @@ namespace WebExpress.WebApp.WebRestApi
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Reads a field of the form data in the body.
+        /// </summary>
+        /// <remarks>
+        /// The parameters of a request share one collection: the body's fields, the query, the
+        /// values kept in the session and the segments of the route. Only a value parsed from
+        /// the request itself is taken; the query was refused before, so such a value is the
+        /// body's, and a field the body left out is not filled from anywhere else.
+        /// </remarks>
+        /// <param name="request">The request.</param>
+        /// <param name="name">The field.</param>
+        /// <returns>The value, or null when the body does not carry the field.</returns>
+        private static string ReadFormField(IRequest request, string name)
+        {
+            var parameter = request.GetParameter(name);
+
+            return parameter?.Scope == ParameterScope.Parameter ? parameter.Value : null;
         }
 
         /// <summary>
@@ -414,10 +481,30 @@ namespace WebExpress.WebApp.WebRestApi
         }
 
         /// <summary>
-        /// The wrong current passwords of one account.
+        /// Says why an attempt to confirm the current password may not run.
+        /// </summary>
+        /// <param name="Locked">
+        /// True when too many wrong passwords locked the change; false when as many attempts
+        /// are already running as wrong ones are left before the lock.
+        /// </param>
+        /// <param name="RetryAfterSeconds">The seconds after which another attempt may be made.</param>
+        protected readonly record struct AttemptRefusal(bool Locked, int RetryAfterSeconds);
+
+        /// <summary>
+        /// The attempts to confirm the current password of one account.
         /// </summary>
         private sealed class FailedAttempts
         {
+            /// <summary>
+            /// Gets or sets the attempts reserved and not yet settled.
+            /// </summary>
+            public int Pending { get; set; }
+
+            /// <summary>
+            /// Gets or sets whether the entry was forgotten; a holder of it takes a fresh one.
+            /// </summary>
+            public bool Removed { get; set; }
+
             /// <summary>
             /// Gets or sets the wrong current passwords in a row.
             /// </summary>
