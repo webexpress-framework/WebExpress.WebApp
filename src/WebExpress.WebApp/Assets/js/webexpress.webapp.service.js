@@ -79,6 +79,12 @@ webexpress.webapp.ErrorChannel = new class {
      * @param {object} [context={}] - The reporting context: service, operation.
      */
     report(result, context = {}) {
+        // a challenge for a privileged action is answered by the confirmation prompt; the
+        // request is sent again, so there is no failure to announce
+        if (webexpress.webui.Elevation && webexpress.webui.Elevation.isChallenge(result)) {
+            return;
+        }
+
         const error = (result && result.error) || {};
         const detail = {
             service: context.service || null,
@@ -347,7 +353,17 @@ webexpress.webapp.RestService = class extends webexpress.webapp.Service {
      * @param {object} [init={}] - The fetch init, overriding declared headers when provided.
      * @returns {Promise<object>} A normalised result with response and contentType.
      */
-    async request(url, init = {}) {
+    request(url, init = {}) {
+        return webexpress.webui.Transport.through(url, init, (nextUrl, nextInit) => this._requestOnce(nextUrl, nextInit));
+    }
+
+    /**
+     * Sends a request once, as the transport's middlewares hand it on.
+     * @param {string} url - The request url.
+     * @param {object} init - The fetch init.
+     * @returns {Promise<object>} A normalised result with response and contentType.
+     */
+    async _requestOnce(url, init) {
         if (this._descriptor.headers) {
             const headers = new Headers(this._descriptor.headers);
             new Headers(init.headers).forEach((value, name) => headers.set(name, value));
@@ -620,6 +636,25 @@ webexpress.webapp.RestService = class extends webexpress.webapp.Service {
         }
 
         try {
+            return await webexpress.webui.Transport.through(url, init, (nextUrl, nextInit) => this._exchange(method, nextUrl, nextInit, abort));
+        } finally {
+            if (abort && channel.abort === abort) {
+                channel.abort = null;
+            }
+        }
+    }
+
+    /**
+     * Sends a request once, as the transport's middlewares hand it on, and normalises the
+     * outcome.
+     * @param {string} method - The http method.
+     * @param {string} url - The request url.
+     * @param {object} init - The fetch init.
+     * @param {AbortController|null} abort - The controller of an abortable request.
+     * @returns {Promise<object>} A normalised result.
+     */
+    async _exchange(method, url, init, abort) {
+        try {
             const response = await fetch(url, init);
 
             if (!response.ok) {
@@ -663,10 +698,6 @@ webexpress.webapp.RestService = class extends webexpress.webapp.Service {
                 return this._abortResult();
             }
             return webexpress.webapp.ServiceResult.fail("network", 0, networkError ? networkError.message : "network error", true);
-        } finally {
-            if (abort && channel.abort === abort) {
-                channel.abort = null;
-            }
         }
     }
 };

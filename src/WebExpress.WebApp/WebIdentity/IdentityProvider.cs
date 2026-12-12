@@ -2,6 +2,7 @@
 using WebExpress.WebApp.WebPage;
 using WebExpress.WebApp.WebScope;
 using WebExpress.WebCore;
+using WebExpress.WebCore.WebElevation;
 using WebExpress.WebCore.WebIdentity;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebPage;
@@ -124,6 +125,36 @@ namespace WebExpress.WebApp.WebIdentity
             var content = visualTree.Render(visualTreeContext)?.ToString();
 
             var response = new ResponseOK
+            {
+                Content = content
+            };
+            response.Header.ContentLength = content.Length;
+            response.Header.ContentType = "text/html; charset=utf-8";
+
+            return response;
+        }
+
+        /// <summary>
+        /// Shows the page that asks a signed-in user to confirm a privileged action before the
+        /// page they navigated to opens, in the look of the application.
+        /// </summary>
+        /// <param name="request">The request that requires the confirmation.</param>
+        /// <param name="initiator">The page the user navigated to.</param>
+        /// <param name="identity">The signed-in identity that is asked.</param>
+        /// <param name="demand">The action, and the resource it concerns, that has to be confirmed.</param>
+        /// <returns>The prompt page, answered with 403 so it is never taken for the page itself.</returns>
+        public override IResponse CreateElevationPrompt(IRequest request, IPageContext initiator, IIdentity identity, ElevationDemand demand)
+        {
+            var page = new PageWebAppElevation(demand);
+            var pageContext = new PageContext(initiator, scopes: [typeof(IScopeLogin)]);
+            var renderContext = new RenderControlContext(page, pageContext, request);
+            var visualTree = new VisualTreeWebApp(WebEx.ComponentHub, pageContext);
+            var visualTreeContext = new VisualTreeContext(renderContext);
+            page.Process(renderContext, visualTree);
+
+            var content = visualTree.Render(visualTreeContext)?.ToString();
+
+            var response = new ResponseForbidden
             {
                 Content = content
             };

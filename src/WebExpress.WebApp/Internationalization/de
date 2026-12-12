@@ -367,6 +367,7 @@ logout.login.label=Erneut anmelden
 forbidden.title=Zugriff verweigert
 forbidden.description=Sie verfügen nicht über die erforderlichen Berechtigungen, um auf diese Ressource zuzugreifen. Bitte wenden Sie sich an Ihren Administrator oder melden Sie sich mit einem Konto an, das über die notwendigen Berechtigungen verfügt.
 forbidden.switchaccount.label=Konto wechseln
+elevation.title=Bestätigung erforderlich
 
 status.401.title=Nicht autorisiert
 status.401.description=Der HTTP-Statuscode 401 bedeutet, dass die Anfrage nicht bearbeitet wurde, da gültige Authentifizierungsdaten für die Zielressource fehlen. <ul><li>Der Benutzer hat sich nicht authentifiziert.</li><li>Die angegebenen Anmeldedaten sind ungültig oder abgelaufen.</li><li>Die Authentifizierungsmethode wird nicht unterstützt.</li></ul>
@@ -486,6 +487,10 @@ setting.security.state.active=Aktiv
 setting.security.state.off=Aus
 setting.security.state.available=Verfügbar
 setting.security.state.unavailable=Nicht verfügbar
+setting.security.group.elevation.label=Bestätigung der Einstellungsseiten
+setting.security.item.elevation.settings=Kennwort vor dem Öffnen einer Einstellungsseite erneut abfragen (ElevateSettings)
+setting.security.item.elevation.lifetime=Endet nach einer Pause von (ElevateSettingsLifetime, in Sekunden)
+setting.security.minutes={0} Minuten
 
 setting.title.email.label=E-Mail
 setting.email.description=Prüfen Sie die aktiven E-Mail-Einstellungen und registrierten Versandprovider. Änderungen an der Serverkonfiguration werden nach einem Neustart wirksam. Zugangsdaten werden nicht angezeigt.

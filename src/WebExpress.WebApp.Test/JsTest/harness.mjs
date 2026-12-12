@@ -90,10 +90,20 @@ const BOOTSTRAP = `
     // a minimal transport so the service defaults, which install the service layer
     // as the adapter of the WebUI transport, can be loaded; the adapter itself is
     // covered by the WebUI transport tests
+    // the middleware chain mirrors the real one, so a test can watch what the service
+    // layer hands to the transport's middlewares
     webexpress.webui.Transport = {
         adapter: null,
+        middlewares: [],
         builtIn: { request: async () => ({ ok: true, status: 200, data: null, error: null }), upload: async () => ({ ok: true, status: 200, data: null, error: null }) },
         use(adapter) { this.adapter = adapter; },
+        intercept(middleware) { this.middlewares.push(middleware); return this; },
+        through(url, init, send) {
+            const dispatch = (index, u, i) => index >= this.middlewares.length
+                ? send(u, i || {})
+                : Promise.resolve(this.middlewares[index]((nu, ni) => dispatch(index + 1, nu, ni), u, i || {}));
+            return dispatch(0, url, init || {});
+        },
         request(url, init) { return (this.adapter || this.builtIn).request(url, init); },
         upload(url, body, options) { return (this.adapter && this.adapter.upload ? this.adapter : this.builtIn).upload(url, body, options); }
     };
