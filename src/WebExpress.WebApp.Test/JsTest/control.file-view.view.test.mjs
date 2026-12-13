@@ -122,3 +122,27 @@ test("inside a ViewState the query goes to the ViewState and the view state stay
     }
     assert.equal(ctrl.state.activePane, "tile");
 });
+
+test("a picture is the preview of its card, loaded lazily, and gives way to the glyph when it fails", () => {
+    const { element, ctrl } = view();
+    ctrl.files = [
+        { id: "3", name: "Shelf.jpg", icon: "file-image", image: "/attachments/preview?id=3" },
+        { id: "4", name: "Notes.txt", icon: "file-lines" }
+    ];
+    ctrl._store.flush();
+
+    const preview = card(element, "Shelf.jpg").querySelector(".wx-file-view-card-preview");
+    const image = preview.querySelector("img");
+    assert.ok(image, "the picture is drawn");
+    assert.equal(image.getAttribute("src"), "/attachments/preview?id=3");
+    assert.equal(image.getAttribute("loading"), "lazy");
+    assert.equal(image.getAttribute("alt"), "", "the name below labels the card");
+    assert.equal(preview.querySelector("i"), null, "the glyph is not shown beside the picture");
+    assert.equal(card(element, "Notes.txt").querySelector(".wx-file-view-card-preview img"), null);
+
+    image.dispatchEvent({ type: "error", preventDefault() { } });
+    ctrl._store.flush();
+    const fallen = card(element, "Shelf.jpg").querySelector(".wx-file-view-card-preview");
+    assert.equal(fallen.querySelector("img"), null, "a broken preview is removed");
+    assert.ok(fallen.querySelector("i"), "the glyph takes its place");
+});
