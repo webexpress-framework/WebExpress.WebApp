@@ -119,6 +119,41 @@ namespace WebExpress.WebApp.WebRestApi
         }
 
         /// <summary>
+        /// Narrows a query to one page of its result. A statement may already restrict the
+        /// result with skip and take; the page is a window within that result, so its offset
+        /// counts from the statement's offset and its size ends where the statement's limit
+        /// ends. A page beyond the limit is empty.
+        /// </summary>
+        /// <param name="query">The query, possibly restricted by the statement.</param>
+        /// <param name="offset">The position of the page within the result.</param>
+        /// <param name="count">The size of the page.</param>
+        /// <returns>The query narrowed to the page.</returns>
+        protected static IQuery<TIndexItem> Page(IQuery<TIndexItem> query, int offset, int count)
+        {
+            var start = (long)(query.Skip ?? 0) + Math.Max(0, offset);
+            var size = query.Take is { } limit
+                ? Math.Clamp(limit - (long)Math.Max(0, offset), 0, count)
+                : count;
+
+            return query
+                .WithSkip((int)Math.Min(start, int.MaxValue))
+                .WithTake((int)size);
+        }
+
+        /// <summary>
+        /// Refuses a statement that does not parse or names what the item does not have. Such a
+        /// statement says nothing about the result, and answering it with the unfiltered rows
+        /// would present every record as its result.
+        /// </summary>
+        /// <param name="statement">The statement in error.</param>
+        /// <param name="request">The request, whose language the reason is written in.</param>
+        /// <returns>The refusal, which carries the reason to the client.</returns>
+        protected static RestApiRefusal Refuse(IWqlStatement<TIndexItem> statement, IRequest request)
+        {
+            return new RestApiRefusal(I18N.Translate(request, statement?.Error?.Message ?? "webexpress.webindex:wql.parse_failed"));
+        }
+
+        /// <summary>
         /// Orders the query by what a client asked for: an order the endpoint declared, or else
         /// a property path the endpoint resolves the request to, such as the name of a column.
         /// </summary>

@@ -1,11 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebRestApi;
 using WebExpress.WebIndex;
 using WebExpress.WebIndex.Wql;
+using WebExpress.WebIndex.Wql.Predicate;
 
 namespace WebExpress.WebApp.WebRestApi
 {
@@ -147,6 +149,29 @@ namespace WebExpress.WebApp.WebRestApi
                     ? null
                     : "Query is invalid or incomplete.";
 
+                // a submitted statement is judged as it will be executed: the lookahead lets an
+                // unknown attribute or an unconvertible literal pass, since a statement being
+                // typed passes through them, but the endpoint that runs it refuses them
+                bool? isValid = null;
+
+                if (bool.TryParse(request.GetParameter("final")?.Value, out var final) && final)
+                {
+                    try
+                    {
+                        var statement = GetStatement(parser, wql, request);
+
+                        isValid = !statement.HasErrors;
+                        errorMessage = statement.HasErrors
+                            ? I18N.Translate(request, statement.Error.Message)
+                            : null;
+                    }
+                    catch (WqlPredicateException)
+                    {
+                        // a predicate that fails for a reason other than its arguments says
+                        // nothing about the statement, so the verdict stays open
+                    }
+                }
+
                 // the cursor sits inside an open string literal when an odd
                 // number of quotation tokens precedes it
                 var quoted = ila.Items
@@ -217,6 +242,7 @@ namespace WebExpress.WebApp.WebRestApi
                     CurrentExpressionType = currentExpressionType,
                     NextExpressionTypes = nextExpressionTypes,
                     ErrorMessage = errorMessage,
+                    IsValid = isValid,
                     Suggestions = suggestions,
                     Calls = calls.Distinct().Where(suggestions.Contains).ToList(),
                     Prefix = prefix,
@@ -275,6 +301,23 @@ namespace WebExpress.WebApp.WebRestApi
         }
 
         /// <summary>
+        /// Parses a submitted WQL query as the endpoint that executes it does, so that the
+        /// prompt learns of semantic errors before it applies the query.
+        /// </summary>
+        /// <param name="parser">
+        /// The parser of the request, from <see cref="RestApiWql{TIndexItem}.CreateWqlParser"/>,
+        /// which knows the predicates the executing endpoint knows.
+        /// </param>
+        /// <param name="wql">The submitted WQL query.</param>
+        /// <param name="request">The request context.</param>
+        /// <returns>The parsed statement with its first error, if any.</returns>
+        /// <exception cref="WqlPredicateException">A predicate failed while it bound its arguments.</exception>
+        protected virtual IWqlStatement<TIndexItem> GetStatement(WqlParser<TIndexItem> parser, string wql, IRequest request)
+        {
+            return parser.Parse(wql);
+        }
+
+        /// <summary>
         /// Retrieves a list of suggested values based on the specified type, prefix,
         /// and attribute.
         /// </summary>
@@ -309,7 +352,7 @@ namespace WebExpress.WebApp.WebRestApi
                 case WqlExpressionType.Function:
                     var names = type switch
                     {
-                        WqlExpressionType.Attribute => typeof(TIndexItem).GetProperties().Select(p => p.Name),
+                        WqlExpressionType.Attribute => WqlPropertyMembers.Of(typeof(TIndexItem)).Select(p => p.Name),
                         WqlExpressionType.Predicate => parser.PredicateNames,
                         _ => parser.FunctionNames
                     };

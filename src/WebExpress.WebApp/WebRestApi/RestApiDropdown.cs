@@ -146,11 +146,17 @@ namespace WebExpress.WebApp.WebRestApi
         /// query. The returned query may be further composed or executed to retrieve 
         /// filtered results.
         /// </returns>
+        /// <exception cref="RestApiRefusal">The statement has an error.</exception>
         protected virtual IQuery<TIndexItem> Filter(IWqlStatement<TIndexItem> wqlStatement, IQuery<TIndexItem> query, IRequest request)
         {
-            if (wqlStatement is null || wqlStatement.HasErrors)
+            if (wqlStatement is null)
             {
                 return query;
+            }
+
+            if (wqlStatement.HasErrors)
+            {
+                throw Refuse(wqlStatement, request);
             }
 
             return wqlStatement.ToQuery(QueryMode);

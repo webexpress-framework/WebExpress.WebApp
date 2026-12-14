@@ -838,6 +838,8 @@ test("exhausted history retries preserve local history and the submission status
 for (const [response, status, message] of [
     [{ ok: true, data: { isValidSoFar: true } }, "valid", "wql.status.sent"],
     [{ ok: true, data: { isValidSoFar: false, errorMessage: "broken" } }, "invalid", "broken"],
+    [{ ok: true, data: { isValidSoFar: true, isValid: false, errorMessage: "unknown attribute" } }, "invalid", "unknown attribute"],
+    [{ ok: true, data: { isValidSoFar: true, isValid: true } }, "valid", "wql.status.sent"],
     [{ ok: false }, "unchecked", "wql.status.unchecked"],
     [{ ok: true, data: {} }, "unchecked", "wql.status.unchecked"]
 ]) {
@@ -850,6 +852,16 @@ for (const [response, status, message] of [
         assert.equal(ctrl._dispatched.length, status === "invalid" ? 0 : 1);
     });
 }
+
+test("a submission asks the service for the semantic verdict, the analysis while typing does not", async () => {
+    const { ctrl, requests } = loadPrompt({ response: () => ({ ok: true, data: { isValidSoFar: true } }) });
+    ctrl.value = "Number = 2 and Missing = 1";
+    await ctrl._submitInput();
+    await ctrl._refreshContextAndSuggestions();
+    const urls = requests.map((url) => new URL(url)).filter((url) => url.pathname.endsWith("/analyze"));
+    assert.equal(urls[0].searchParams.get("final"), "true", "the submission asks for the verdict of execution");
+    assert.equal(urls[urls.length - 1].searchParams.get("final"), null, "a statement being typed passes through semantic errors");
+});
 
 test("destroy cancels requests, timers and listeners and ignores late responses", async () => {
     const pending = deferred();

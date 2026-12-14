@@ -886,12 +886,16 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
      * Builds an analysis request without appending path segments to query values.
      * @param {string} text - The WQL text.
      * @param {number} cursorPos - The normalized cursor position.
+     * @param {boolean} [final=false] - Asks for the verdict of a submission, semantic checks included.
      * @returns {string} The analysis URL.
      */
-    _analyzeUrl(text, cursorPos) {
+    _analyzeUrl(text, cursorPos, final = false) {
         const url = new URL(this._endpointUrl("analyze"));
         url.searchParams.set("wql", text);
         url.searchParams.set("c", String(cursorPos));
+        if (final) {
+            url.searchParams.set("final", "true");
+        }
         return url.href;
     }
 
@@ -1189,8 +1193,10 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
             return { status: "unchecked" };
         }
         try {
-            const response = await this._service.request(this._analyzeUrl(text, text.length), { signal: signal });
-            if (response.ok && response.data?.isValidSoFar === false) {
+            const response = await this._service.request(this._analyzeUrl(text, text.length, true), { signal: signal });
+            // the syntax verdict lets an unknown attribute pass, since a statement being typed
+            // passes through it; a submission is refused on the semantic verdict as well
+            if (response.ok && (response.data?.isValidSoFar === false || response.data?.isValid === false)) {
                 return {
                     status: "invalid",
                     error: response.data.errorMessage || this._i18n("webexpress.webapp:wql.error.label")

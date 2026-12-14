@@ -38,13 +38,13 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
-        /// Tests that a board without a filter, or with one that does not parse, keeps its query.
+        /// Tests that a board without a filter keeps its query.
         /// </summary>
         /// <param name="wql">The filter of the board.</param>
         [Theory]
         [InlineData(null)]
         [InlineData("")]
-        [InlineData("Description ~")]
+        [InlineData("   ")]
         public void KanbanWithoutFilter(string wql)
         {
             // arrange
@@ -55,6 +55,40 @@ namespace WebExpress.WebApp.Test.WebRestApi
 
             // validation
             Assert.Empty(query.Filters);
+        }
+
+        /// <summary>
+        /// Tests that a board filter in error is refused rather than taken for no filter, which
+        /// would put every card on the board.
+        /// </summary>
+        /// <param name="wql">The filter of the board.</param>
+        [Theory]
+        [InlineData("Description ~")]
+        [InlineData("Missing = 1")]
+        public void KanbanRefusesFilterInError(string wql)
+        {
+            // arrange
+            var kanban = new ModeKanban(WqlQueryMode.Translatable);
+
+            // act and validation
+            Assert.Throws<RestApiRefusal>(() => kanban.Apply(wql));
+        }
+
+        /// <summary>
+        /// Tests that quickfilter criteria in error are refused rather than taken for no
+        /// criteria, which would count every record, while empty criteria remain none.
+        /// </summary>
+        [Fact]
+        public void QuickfilterRefusesCriteriaInError()
+        {
+            // arrange
+            var quickfilter = new ModeQuickfilter(null);
+
+            // act and validation
+            Assert.Null(quickfilter.Criteria(""));
+            Assert.NotNull(quickfilter.Criteria("Key = 'a'"));
+            Assert.Throws<RestApiRefusal>(() => quickfilter.Criteria("Missing = 1"));
+            Assert.Throws<RestApiRefusal>(() => quickfilter.Criteria("Key ="));
         }
 
         /// <summary>
