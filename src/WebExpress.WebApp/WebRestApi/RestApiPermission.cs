@@ -175,6 +175,11 @@ namespace WebExpress.WebApp.WebRestApi
                     return new ResponseNotFound();
                 }
 
+                if (IsLocked(segments[0], request))
+                {
+                    return new ResponseConflict(new StatusMessage("the entry is held by the resource and cannot be revoked."));
+                }
+
                 var assigned = PoliciesOf(segments[0], request);
                 if (assigned.Count == 0)
                 {
@@ -279,6 +284,12 @@ namespace WebExpress.WebApp.WebRestApi
         /// <returns>The HTTP response.</returns>
         private IResponse Apply(string groupId, IEnumerable<string> policyIds, IRequest request)
         {
+            // a locked row is the resource's own (its owner's rights): it is shown, never changed
+            if (IsLocked(groupId, request))
+            {
+                return new ResponseConflict(new StatusMessage("the entry is held by the resource and cannot be changed."));
+            }
+
             var requested = (policyIds ?? [])
                 .Where(x => !string.IsNullOrWhiteSpace(x))
                 .Distinct()
@@ -318,6 +329,19 @@ namespace WebExpress.WebApp.WebRestApi
         }
 
         /// <summary>
+        /// Determines whether the row of a group is locked: held by the resource itself, so
+        /// it is neither changed nor revoked.
+        /// </summary>
+        /// <param name="groupId">The id of the group.</param>
+        /// <param name="request">The incoming request.</param>
+        /// <returns><see langword="true"/> when an assignment of the row is locked.</returns>
+        private bool IsLocked(string groupId, IRequest request)
+        {
+            return (RetrieveAssignments(request) ?? [])
+                .Any(x => x is not null && x.Locked && x.GroupId == groupId);
+        }
+
+        /// <summary>
         /// Returns the ids of the policies a group currently carries.
         /// </summary>
         /// <param name="groupId">The id of the group.</param>
@@ -350,7 +374,9 @@ namespace WebExpress.WebApp.WebRestApi
                     PolicyIds = [.. group
                         .Select(x => x.PolicyId)
                         .Where(x => !string.IsNullOrWhiteSpace(x))
-                        .Distinct()]
+                        .Distinct()],
+                    Locked = group.Any(x => x.Locked),
+                    Badge = group.Select(x => x.Badge).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
                 });
         }
 

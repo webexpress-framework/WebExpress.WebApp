@@ -35,5 +35,20 @@ namespace WebExpress.WebApp.WebRestApi
         /// </summary>
         [JsonPropertyName("policyName")]
         public string PolicyName { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the assignment is held by the resource itself rather than
+        /// granted - the rights of its owner, say. The surface shows a locked row but offers
+        /// neither to change nor to revoke it, and the endpoint refuses both.
+        /// </summary>
+        [JsonPropertyName("locked")]
+        public bool Locked { get; set; }
+
+        /// <summary>
+        /// Gets or sets a short label the surface shows as a badge beside the name - the role
+        /// of the row, say "Owner" - or null for none.
+        /// </summary>
+        [JsonPropertyName("badge")]
+        public string Badge { get; set; }
     }
 }
