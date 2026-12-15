@@ -383,7 +383,7 @@ namespace WebExpress.WebApp.WebRestApi
                 case WqlExpressionType.Function:
                     var names = type switch
                     {
-                        WqlExpressionType.Attribute => AttributeNames(parser),
+                        WqlExpressionType.Attribute => AttributeNames(parser, prefix),
                         WqlExpressionType.Predicate => parser.PredicateNames,
                         _ => parser.FunctionNames
                     };
@@ -510,19 +510,108 @@ namespace WebExpress.WebApp.WebRestApi
 
         /// <summary>
         /// Returns the names of the attributes a condition may start with: the properties WQL
-        /// admits, then the attributes registered with the parser that no property hides.
+        /// admits, then the attributes registered with the parser that no property hides. A
+        /// prefix that is a path (<c>Workspace.</c>, <c>Workspace.N</c>) is answered with the
+        /// properties of the object the path leads to, and the complete name of a reference
+        /// (<c>Workspace</c>) with the paths into it as well, so the prompt continues past the
+        /// reference rather than stopping at a name no condition can compare.
         /// </summary>
         /// <param name="parser">The parser of the request.</param>
+        /// <param name="prefix">What has been typed of the attribute so far, or null.</param>
         /// <returns>The names.</returns>
-        private static IEnumerable<string> AttributeNames(WqlParser<TIndexItem> parser)
+        private static IEnumerable<string> AttributeNames(WqlParser<TIndexItem> parser, string prefix)
         {
+            var dot = prefix?.LastIndexOf('.') ?? -1;
+
+            if (dot >= 0)
+            {
+                return MembersOf(prefix[..dot]);
+            }
+
             var properties = WqlPropertyMembers.Of(typeof(TIndexItem)).Select(p => p.Name).ToList();
             var registered = parser.RegisteredAttributes
                 .Select(x => x.Name)
                 .Where(x => !properties.Contains(x, StringComparer.OrdinalIgnoreCase))
                 .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase);
+            var names = properties.Concat(registered).ToList();
 
-            return properties.Concat(registered);
+            // a reference typed out in full continues into its properties
+            var reference = names.FirstOrDefault(x => string.Equals(x, prefix, StringComparison.OrdinalIgnoreCase));
+
+            return reference is null ? names : names.Concat(MembersOf(reference));
+        }
+
+        /// <summary>
+        /// Returns the paths to the properties of the object a path of references leads to.
+        /// </summary>
+        /// <param name="path">The path of references from the item, such as <c>Parent.Workspace</c>.</param>
+        /// <returns>The paths, written as the path followed by the property; empty where the
+        /// path names no reference. A collection of objects, which no condition compares, is
+        /// left out.</returns>
+        private static IEnumerable<string> MembersOf(string path)
+        {
+            var type = typeof(TIndexItem);
+
+            foreach (var segment in path.Split('.'))
+            {
+                var property = WqlPropertyMembers.Of(type)
+                    .FirstOrDefault(x => string.Equals(x.Name, segment.Trim(), StringComparison.OrdinalIgnoreCase));
+
+                if (property is null)
+                {
+                    return [];
+                }
+
+                type = property.PropertyType;
+            }
+
+            if (!IsReference(type))
+            {
+                return [];
+            }
+
+            return WqlPropertyMembers.Of(type)
+                .Where(x => !IsCollectionOfReferences(x.PropertyType))
+                .Select(x => path + "." + x.Name);
+        }
+
+        /// <summary>
+        /// Returns whether a type is a collection of objects, such as the classes of a
+        /// workspace, as opposed to a collection of values (a list of tags).
+        /// </summary>
+        /// <param name="type">The type.</param>
+        /// <returns>True for a collection whose elements are references.</returns>
+        private static bool IsCollectionOfReferences(Type type)
+        {
+            if (type == typeof(string) || !typeof(System.Collections.IEnumerable).IsAssignableFrom(type))
+            {
+                return false;
+            }
+
+            var element = type.IsArray
+                ? type.GetElementType()
+                : type.GetInterfaces().Append(type)
+                    .FirstOrDefault(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+                    ?.GetGenericArguments()[0];
+
+            return element is not null && IsReference(element);
+        }
+
+        /// <summary>
+        /// Returns whether a type is an object whose properties a path reaches: neither a value
+        /// a condition compares (a number, a text, a point in time, an id, an enumeration) nor a
+        /// collection, which a path does not follow.
+        /// </summary>
+        /// <param name="type">The type.</param>
+        /// <returns>True for a reference into an object.</returns>
+        private static bool IsReference(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+
+            return !(type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)
+                || type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(DateOnly)
+                || type == typeof(TimeOnly) || type == typeof(TimeSpan) || type == typeof(Guid)
+                || typeof(System.Collections.IEnumerable).IsAssignableFrom(type));
         }
 
         /// <summary>

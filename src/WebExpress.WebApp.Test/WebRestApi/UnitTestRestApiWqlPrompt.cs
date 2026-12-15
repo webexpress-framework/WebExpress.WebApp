@@ -180,6 +180,87 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// Verifies that the prompt continues past a reference: its complete name is offered
+        /// with the paths into it, and a path is answered with the properties of the object it
+        /// leads to, at any depth; a value or an unknown name has no properties to offer.
+        /// </summary>
+        [Theory]
+        [InlineData("Origin", 6, "Origin", "Origin.Id", "Origin.Name", "Origin.Stage", "Origin.FormerStage", "Origin.Pinned", "Origin.Origin")]
+        [InlineData("Origin.", 7, "Origin.Id", "Origin.Name", "Origin.Stage", "Origin.FormerStage", "Origin.Pinned", "Origin.Origin")]
+        [InlineData("Origin.N", 8, "Origin.Name")]
+        [InlineData("Pinned = true and origin.origin.st", 34, "origin.origin.Stage")]
+        [InlineData("Name.", 5)]
+        [InlineData("Nobody.", 7)]
+        public void SuggestionsOfReferences(string wql, int cursor, params string[] values)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var wqlApi = new TestRestApiWqlPrompt<TestIndexItemTyped>();
+            var request = UnitTestControlFixture.CreateRequestMock(uri: $"/api/analyze?wql={Uri.EscapeDataString(wql)}&c={cursor}");
+
+            // act
+            var result = wqlApi.Get(request);
+
+            // validation
+            using var doc = JsonDocument.Parse(Encoding.UTF8.GetString((byte[])result.Content));
+            var suggestions = doc.RootElement.GetProperty("suggestions")
+                .EnumerateArray()
+                .Select(x => x.GetString())
+                .ToList();
+            Assert.Equal(values, suggestions);
+        }
+
+        /// <summary>
+        /// An item with a reference that holds collections, of values and of objects.
+        /// </summary>
+        public sealed class TestIndexItemWithCollections : WebExpress.WebIndex.IIndexItem
+        {
+            /// <summary>
+            /// Gets or sets the unique identifier.
+            /// </summary>
+            public Guid Id { get; set; }
+
+            /// <summary>
+            /// Gets or sets the tags, a collection of values.
+            /// </summary>
+            public List<string> Tags { get; set; }
+
+            /// <summary>
+            /// Gets or sets the related items, a collection of objects.
+            /// </summary>
+            public List<TestIndexItemWithCollections> Related { get; set; }
+
+            /// <summary>
+            /// Gets or sets the item the path leads to.
+            /// </summary>
+            public TestIndexItemWithCollections Owner { get; set; }
+        }
+
+        /// <summary>
+        /// Verifies that the paths into a reference leave out a collection of objects, which
+        /// no condition compares, and keep a collection of values.
+        /// </summary>
+        [Fact]
+        public void SuggestionsOfReferencesWithoutCollectionsOfObjects()
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var wqlApi = new TestRestApiWqlPrompt<TestIndexItemWithCollections>();
+            var request = UnitTestControlFixture.CreateRequestMock(uri: $"/api/analyze?wql={Uri.EscapeDataString("Owner.")}&c=6");
+
+            // act
+            var result = wqlApi.Get(request);
+
+            // validation
+            using var doc = JsonDocument.Parse(Encoding.UTF8.GetString((byte[])result.Content));
+            var suggestions = doc.RootElement.GetProperty("suggestions")
+                .EnumerateArray()
+                .Select(x => x.GetString())
+                .ToList();
+            Assert.Equal(["Owner.Id", "Owner.Tags", "Owner.Owner"], suggestions);
+        }
+
+        /// <summary>
         /// Verifies that a keyword begun after a complete condition, which the lookahead reads
         /// no token from, is reported as the prefix, so the prompt replaces it on completion
         /// instead of writing the keyword after it.
