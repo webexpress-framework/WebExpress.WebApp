@@ -252,11 +252,31 @@ when it matches the text before the cursor; the end extends over the token suffi
 quoted set, `,` and `)` take back the blank the previous value left, and a trailing blank is added
 unless one follows.
 
+What `analyze` suggests depends on the expression expected at the cursor (`currentExpressionType`),
+narrowed to the entries that start with `prefix`, ignoring case:
+
+|Expected        |Suggestions
+|----------------|---------------------------------------------------------------------------------------
+|`Attribute`     |the properties WQL admits (no `[WqlIgnore]`), then the attributes registered with the parser that no property hides, sorted. A prefix that is a path (`Workspace.`, `Workspace.N`, `Parent.Workspace.K`) is answered with the properties of the object the path leads to, written as the path; the complete name of a reference (`Workspace`) with itself and the paths into it. A collection of objects (`Workspace.Classes`) is not offered as a path, since no condition compares it; a collection of values is
+|`Predicate`     |the registered predicates, such as `within`
+|`Function`      |the scalar functions
+|`Operator`      |`~`, `!~`, `=`, `!=`, `>`, `<`, `>=`, `<=`, `is`, `is not`, `in`, `not in`, `between`, `not between`, `starts with`, `ends with`, `contains`
+|`Parameter`     |outside a literal and before anything is typed, first `"`; then the names of an enum and `true`/`false` of a `bool` attribute (followed through a path, or the type of a registered attribute); then the values of `GetSuggestions(prefix, attribute)`, for example from a database, which the override narrows by the prefix itself
+|`LogicalOperator`, `Order`, `PartitioningOperator` |`and`, `or`; `order by`; `take`, `skip`
+|punctuation     |`(`, `)`, `,`, offered without a prefix
+
+A keyword begun after a complete condition (the `a` of `and`) yields no token of its own; `analyze`
+reports the word between the last token and the cursor as `prefix`, so completion replaces it
+(`a` + Tab gives `and`, not `aand`). Accepting the suggested `"` inserts a pair of quotes with the
+caret between them, so the value suggestions of the literal follow.
+
 ### Standalone mode
 
 Without a service island the prompt is a highlighting editor only: hint `wql.status.ready`, no
-requests, submit dispatches `CHANGE_FILTER_EVENT` with status `unchecked`. Used in the kanban
-settings dialog (`prompt.value` written and read) and in dialogs generally.
+requests, submit dispatches `CHANGE_FILTER_EVENT` with status `unchecked`. Used in dialogs
+generally. The kanban settings dialogs write and read `prompt.value` and pass the board's service
+named `wql` when it has one (see *Settings* in the kanban documentation of WebUI), so their filter
+is completed like any other prompt.
 
 ### Accessibility
 
@@ -275,7 +295,18 @@ the hint line; there is **no** combobox or listbox semantics (`role="combobox"`,
 
 `ControlDataWqlPrompt` renders `div.wx-webapp-wql-prompt[id]` with the optional `name` and the data
 islands (`wx-service`, `wx-state`, template, ViewState resource/model/viewstate attributes).
-`RestApiWqlPrompt<T>` serves `analyze` and `history` as described above.
+`RestApiWqlPrompt<T>` serves `analyze` and `history` as described above. One parser serves a whole
+request, so the suggested names are those the statement is analysed with. An endpoint shapes the
+answers by overriding:
+
+|Member                                              |Purpose
+|----------------------------------------------------|-----------------------------------------------------
+|`CreateWqlParser()`                                 |the parser of the request; by default the index manager's, with its functions, predicates and attributes. Register or remove predicates and attributes here (for example narrow the attributes to those a view shows)
+|`GetLookahead(parser, wql, request)`                |the lookahead analysis the suggestions are derived from
+|`GetStatement(parser, wql, request)`                |the statement judged on submission (`final=true`); parse with another parser here to judge as the executing endpoint does
+|`GetSuggestions(parser, type, prefix, attribute)`   |all suggestions of an expected expression type (the table above)
+|`GetSuggestions(prefix, attribute)`                 |additional values of a literal; `attribute` is the attribute the value is compared with as written in the statement (a path such as `Workspace.Name`), or null for the argument of a predicate; the override narrows by `prefix` itself
+|`GetHistory(request)`                               |the history entries
 
 ## Deliberate changes against the baseline
 
