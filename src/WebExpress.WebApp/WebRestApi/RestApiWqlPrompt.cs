@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
@@ -111,6 +112,21 @@ namespace WebExpress.WebApp.WebRestApi
                     var offset = Math.Max(0, Math.Min(pos - currentToken.Token.Offset, currentToken.Token.Value.Length));
                     prefix = currentToken.Token.Value[..offset];
                 }
+                else if (currentToken is null)
+                {
+                    // the lookahead reads no token from a keyword begun but not yet complete (the
+                    // "a" of "and" after a condition), so a single word between the last token
+                    // and the cursor is the prefix the suggestions are narrowed by and the prompt
+                    // replaces, rather than inserting the keyword after it
+                    var start = lastToken is null ? 0 : lastToken.Token.Offset + lastToken.Token.Length;
+                    var tail = start <= pos && pos <= wql.Length ? wql[start..pos] : "";
+                    var word = Regex.Match(tail, @"^\s*([\p{L}\p{M}\p{N}_]+)$");
+
+                    if (word.Success)
+                    {
+                        prefix = word.Groups[1].Value;
+                    }
+                }
 
                 // find the current attribute (look backwards for the last attribute-type token);
                 // the arguments of a predicate belong to no attribute, so the search ends at its name
@@ -211,6 +227,21 @@ namespace WebExpress.WebApp.WebRestApi
                 }
 
                 suggestions = suggestions.Distinct().ToList();
+
+                // punctuation is offered without a prefix, so a word begun before the cursor rules it out
+                if (prefix.Length > 0)
+                {
+                    suggestions.RemoveAll(x => x is "(" or ")" or ",");
+                }
+
+                // a value can always be written as a string literal, so where one is expected
+                // and none is open the opening quote leads the suggestions, also for an attribute
+                // whose values are not known in advance
+                if (!quoted && prefix.Length == 0 && suggestionTypes.Contains(WqlExpressionType.Parameter))
+                {
+                    suggestions.Remove("\"");
+                    suggestions.Insert(0, "\"");
+                }
 
                 var preceding = referenceToken is null
                     ? []
@@ -389,6 +420,16 @@ namespace WebExpress.WebApp.WebRestApi
                 case WqlExpressionType.Parameter:
                     items.AddRange
                     (
+                        ValuesOf(attribute)
+                            .Where
+                            (
+                                x =>
+                                prefix == null ||
+                                x.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                            )
+                    );
+                    items.AddRange
+                    (
                         GetSuggestions(prefix, attribute)
                     );
                     break;
@@ -465,6 +506,42 @@ namespace WebExpress.WebApp.WebRestApi
         protected virtual IEnumerable<string> GetSuggestions(string prefix, string attribute)
         {
             return [];
+        }
+
+        /// <summary>
+        /// Returns the values an attribute can take by its type alone: the names of an
+        /// enumeration and the two truth values of a boolean. The attribute may be a path
+        /// (<c>Parent.State</c>), which is followed through the properties WQL admits.
+        /// </summary>
+        /// <param name="attribute">The attribute the value is compared with, or null.</param>
+        /// <returns>The values; empty for any other type or an attribute that names no property.</returns>
+        private static IEnumerable<string> ValuesOf(string attribute)
+        {
+            if (string.IsNullOrWhiteSpace(attribute))
+            {
+                return [];
+            }
+
+            var type = typeof(TIndexItem);
+
+            foreach (var segment in attribute.Split('.'))
+            {
+                var property = WqlPropertyMembers.Of(type)
+                    .FirstOrDefault(x => string.Equals(x.Name, segment.Trim(), StringComparison.OrdinalIgnoreCase));
+
+                if (property is null)
+                {
+                    return [];
+                }
+
+                type = property.PropertyType;
+            }
+
+            type = Nullable.GetUnderlyingType(type) ?? type;
+
+            return type.IsEnum
+                ? Enum.GetNames(type)
+                : type == typeof(bool) ? ["true", "false"] : [];
         }
     }
 }

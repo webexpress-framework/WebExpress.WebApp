@@ -45,7 +45,7 @@ namespace WebExpress.WebApp.Test.WebRestApi
         [InlineData("Description not", 15, "not in", "not between")]
         [InlineData("Description between \"A item\" ", 29, "and")]
         [InlineData("Description not between \"A item\" ", 33, "and")]
-        [InlineData("Description between \"A item\" and ", 33, "A item", "B item", "C item")]
+        [InlineData("Description between \"A item\" and ", 33, "\"", "A item", "B item", "C item")]
         [InlineData("Description ~ \"A item\" and ", 27, "Id", "Key", "Names", "State", "Description", "Icon", "Uri", "(", "not")]
         [InlineData("not ", 4, "Id", "Key", "Names", "State", "Description", "Icon", "Uri", "(", "not")]
         [InlineData("not", 3, "not")]
@@ -53,17 +53,23 @@ namespace WebExpress.WebApp.Test.WebRestApi
         [InlineData("order by ", 9, "Id", "Key", "Names", "State", "Description", "Icon", "Uri")]
         [InlineData("Description ~", 13, "~")]
         [InlineData("Description >", 13, ">", ">=")]
-        [InlineData("Description ~ ", 14, "A item", "B item", "C item")]
+        [InlineData("Description ~ ", 14, "\"", "A item", "B item", "C item")]
         [InlineData("Description ~ \"", 15, "A item", "B item", "C item")]
         [InlineData("Description ~ \"A item\"", 22, "and", "or", "order by", "take", "skip")]
         [InlineData("Description ~ \"A item\" ", 23, "and", "or", "order by", "take", "skip")]
         [InlineData("Description in ", 15, "(")]
         [InlineData("Description not in ", 19, "(")]
-        [InlineData("Description in (", 16, "A item", "B item", "C item")]
+        [InlineData("Description in (", 16, "\"", "A item", "B item", "C item")]
         [InlineData("Description in (\"A item\"", 24, ",", ")")]
         [InlineData("Description in (\"A item\" ", 25, ",", ")")]
-        [InlineData("Description in (\"A item\", ", 26, "A item", "B item", "C item")]
+        [InlineData("Description in (\"A item\", ", 26, "\"", "A item", "B item", "C item")]
         [InlineData("Description in (\"A item\") ", 26, "and", "or", "order by", "take", "skip")]
+        [InlineData("Description ~ \"A item\" a", 24, "and")]
+        [InlineData("Description ~ \"A item\" an", 25, "and")]
+        [InlineData("Description ~ \"A item\" O", 24, "or", "order by")]
+        [InlineData("Description ~ \"A item\" t", 24, "take")]
+        [InlineData("Description ~ \"A item\" x", 24)]
+        [InlineData("(Description ~ \"A item\" o", 25, "or")]
         [InlineData("(Description ~ \"A item\" ", 24, "and", "or", ")")]
         public void Suggestions(string wql, int cursor, params string[] values)
         {
@@ -91,6 +97,62 @@ namespace WebExpress.WebApp.Test.WebRestApi
                 .ToList();
             Assert.Equal(values.Length, suggestions.Count);
             Assert.True(values.All(v => suggestions.Contains(v)));
+        }
+
+        /// <summary>
+        /// Verifies that a value position offers the opening quote while no literal is open,
+        /// and the values an enumeration or a boolean attribute can take, also along a path.
+        /// </summary>
+        [Theory]
+        [InlineData("Name ~ ", 7, "\"", "A item", "B item", "C item")]
+        [InlineData("Stage = ", 8, "\"", "Draft", "Active", "Archived", "A item", "B item", "C item")]
+        [InlineData("Stage = \"", 9, "Draft", "Active", "Archived", "A item", "B item", "C item")]
+        [InlineData("Stage = \"Ar", 11, "Archived", "A item", "B item", "C item")]
+        [InlineData("FormerStage = \"D", 16, "Draft", "A item", "B item", "C item")]
+        [InlineData("Origin.Stage = \"Ac", 18, "Active", "A item", "B item", "C item")]
+        [InlineData("Pinned = ", 9, "\"", "true", "false", "A item", "B item", "C item")]
+        public void SuggestionsOfTypedValues(string wql, int cursor, params string[] values)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var wqlApi = new TestRestApiWqlPrompt<TestIndexItemTyped>();
+            var request = UnitTestControlFixture.CreateRequestMock(uri: $"/api/analyze?wql={Uri.EscapeDataString(wql)}&c={cursor}");
+
+            // act
+            var result = wqlApi.Get(request);
+
+            // validation
+            using var doc = JsonDocument.Parse(Encoding.UTF8.GetString((byte[])result.Content));
+            var suggestions = doc.RootElement.GetProperty("suggestions")
+                .EnumerateArray()
+                .Select(x => x.GetString())
+                .ToList();
+            Assert.Equal(values, suggestions);
+        }
+
+        /// <summary>
+        /// Verifies that a keyword begun after a complete condition, which the lookahead reads
+        /// no token from, is reported as the prefix, so the prompt replaces it on completion
+        /// instead of writing the keyword after it.
+        /// </summary>
+        [Theory]
+        [InlineData("Description ~ \"A item\" a", 24, "a")]
+        [InlineData("Description ~ \"A item\" an", 25, "an")]
+        [InlineData("Description ~ \"A item\" ", 23, "")]
+        [InlineData("Description ~ \"A item\"", 22, "")]
+        public void PrefixOfAnUnreadKeyword(string wql, int cursor, string prefix)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var wqlApi = new TestRestApiWqlPrompt<TestIndexItem>();
+            var request = UnitTestControlFixture.CreateRequestMock(uri: $"/api/analyze?wql={Uri.EscapeDataString(wql)}&c={cursor}");
+
+            // act
+            var result = wqlApi.Get(request);
+
+            // validation
+            using var doc = JsonDocument.Parse(Encoding.UTF8.GetString((byte[])result.Content));
+            Assert.Equal(prefix, doc.RootElement.GetProperty("prefix").GetString());
         }
     }
 }

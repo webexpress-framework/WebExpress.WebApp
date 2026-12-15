@@ -251,6 +251,18 @@ test("a parameter suggestion inside an open literal is not quoted again", () => 
     assert.deepEqual(calls, [[7, 7, "Helena"]]);
 });
 
+test("the quote suggestion writes a pair of quotes with the caret between them", () => {
+    const { ctrl } = loadPrompt();
+    ctrl.value = "Text = ";
+    ctrl._select(7);
+    ctrl._currentContext = { type: "parameter", prefix: "", tokenStart: 7, tokenEnd: 7, quoted: false };
+
+    ctrl._applySuggestion('"');
+
+    assert.equal(ctrl.value, 'Text = ""');
+    assert.equal(ctrl._model.cursor, 8, "the caret sits inside the literal");
+});
+
 test("an open parenthesis suggestion starts a quoted set", () => {
     const { ctrl } = loadPrompt();
     const calls = armApply(ctrl, "openparenthesis", false);

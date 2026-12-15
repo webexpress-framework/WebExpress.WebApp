@@ -1033,7 +1033,12 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
         // punctuation is recognised by its value, as it is offered alongside
         // other types (a closing parenthesis next to a separator, an opening
         // one next to attributes)
-        if (value === "(" || value === ")" || value === ",") {
+        if (value === '"' && !this._currentContext.quoted) {
+            // the opening quote of a value comes with its closing one, and the caret between
+            // them, where the service offers the values of the attribute next
+            this._insertReplacementAt(cursorPos, cursorPos, '""', cursorPos + 1);
+            return;
+        } else if (value === "(" || value === ")" || value === ",") {
             // the blank a chosen value leaves behind is taken back, so a list
             // reads ("a", "b") rather than ("a" , "b" )
             const blank = value === "(" ? "" : text.slice(0, cursorPos).match(/[ \t]*$/)[0];
@@ -1078,10 +1083,12 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
      * @param {number} start - Start index.
      * @param {number} end - End index.
      * @param {string} text - Replacement text.
+     * @param {number} [caret] - Where the caret lands; behind the replacement text by default.
      */
-    _insertReplacementAt(start, end, text) {
+    _insertReplacementAt(start, end, text, caret) {
         // the follow-up analysis runs at once, so the next suggestion is ready for the next Tab
-        this._edit("completion", () => this._model.replace(start, end, text), 0);
+        const selection = caret === undefined ? undefined : { anchor: caret };
+        this._edit("completion", () => this._model.replace(start, end, text, selection), 0);
     }
 
     /**
