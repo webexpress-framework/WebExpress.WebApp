@@ -383,7 +383,7 @@ namespace WebExpress.WebApp.WebRestApi
                 case WqlExpressionType.Function:
                     var names = type switch
                     {
-                        WqlExpressionType.Attribute => WqlPropertyMembers.Of(typeof(TIndexItem)).Select(p => p.Name),
+                        WqlExpressionType.Attribute => AttributeNames(parser),
                         WqlExpressionType.Predicate => parser.PredicateNames,
                         _ => parser.FunctionNames
                     };
@@ -420,7 +420,7 @@ namespace WebExpress.WebApp.WebRestApi
                 case WqlExpressionType.Parameter:
                     items.AddRange
                     (
-                        ValuesOf(attribute)
+                        ValuesOf(parser, attribute)
                             .Where
                             (
                                 x =>
@@ -509,13 +509,32 @@ namespace WebExpress.WebApp.WebRestApi
         }
 
         /// <summary>
+        /// Returns the names of the attributes a condition may start with: the properties WQL
+        /// admits, then the attributes registered with the parser that no property hides.
+        /// </summary>
+        /// <param name="parser">The parser of the request.</param>
+        /// <returns>The names.</returns>
+        private static IEnumerable<string> AttributeNames(WqlParser<TIndexItem> parser)
+        {
+            var properties = WqlPropertyMembers.Of(typeof(TIndexItem)).Select(p => p.Name).ToList();
+            var registered = parser.RegisteredAttributes
+                .Select(x => x.Name)
+                .Where(x => !properties.Contains(x, StringComparer.OrdinalIgnoreCase))
+                .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase);
+
+            return properties.Concat(registered);
+        }
+
+        /// <summary>
         /// Returns the values an attribute can take by its type alone: the names of an
         /// enumeration and the two truth values of a boolean. The attribute may be a path
-        /// (<c>Parent.State</c>), which is followed through the properties WQL admits.
+        /// (<c>Parent.State</c>), which is followed through the properties WQL admits, or an
+        /// attribute registered with the parser.
         /// </summary>
+        /// <param name="parser">The parser of the request.</param>
         /// <param name="attribute">The attribute the value is compared with, or null.</param>
         /// <returns>The values; empty for any other type or an attribute that names no property.</returns>
-        private static IEnumerable<string> ValuesOf(string attribute)
+        private static IEnumerable<string> ValuesOf(WqlParser<TIndexItem> parser, string attribute)
         {
             if (string.IsNullOrWhiteSpace(attribute))
             {
@@ -531,7 +550,19 @@ namespace WebExpress.WebApp.WebRestApi
 
                 if (property is null)
                 {
-                    return [];
+                    // a registered attribute is a single word the properties do not hide
+                    var registered = type == typeof(TIndexItem)
+                        ? parser.RegisteredAttributes.FirstOrDefault(x => string.Equals(x.Name, attribute.Trim(), StringComparison.OrdinalIgnoreCase))
+                        : null;
+
+                    if (registered is null)
+                    {
+                        return [];
+                    }
+
+                    type = registered.Type;
+
+                    break;
                 }
 
                 type = property.PropertyType;

@@ -2,6 +2,7 @@
 using System.Text.Json;
 using WebExpress.WebApp.Test.Fixture;
 using WebExpress.WebApp.Test.Model;
+using WebExpress.WebIndex.Wql;
 
 namespace WebExpress.WebApp.Test.WebRestApi
 {
@@ -116,6 +117,54 @@ namespace WebExpress.WebApp.Test.WebRestApi
             // arrange
             _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var wqlApi = new TestRestApiWqlPrompt<TestIndexItemTyped>();
+            var request = UnitTestControlFixture.CreateRequestMock(uri: $"/api/analyze?wql={Uri.EscapeDataString(wql)}&c={cursor}");
+
+            // act
+            var result = wqlApi.Get(request);
+
+            // validation
+            using var doc = JsonDocument.Parse(Encoding.UTF8.GetString((byte[])result.Content));
+            var suggestions = doc.RootElement.GetProperty("suggestions")
+                .EnumerateArray()
+                .Select(x => x.GetString())
+                .ToList();
+            Assert.Equal(values, suggestions);
+        }
+
+        /// <summary>
+        /// A prompt whose parser knows the stage as the registered attribute <c>Phase</c>, and
+        /// an attribute <c>Name</c> that the property of that name hides.
+        /// </summary>
+        private sealed class PromptWithAttributes : TestRestApiWqlPrompt<TestIndexItemTyped>
+        {
+            /// <summary>
+            /// Creates the parser of a request, with the registered attributes.
+            /// </summary>
+            /// <returns>The parser.</returns>
+            protected override WqlParser<TestIndexItemTyped> CreateWqlParser()
+            {
+                var parser = base.CreateWqlParser();
+                parser.RegisterAttribute(new WqlAttribute<TestIndexItemTyped, TestIndexItemStage>("Phase", x => x.Stage));
+                parser.RegisterAttribute(new WqlAttribute<TestIndexItemTyped, int>("Name", x => 1));
+
+                return parser;
+            }
+        }
+
+        /// <summary>
+        /// Verifies that the prompt offers the attributes registered with its parser after the
+        /// properties, not one a property hides, and the values of a registered enumeration.
+        /// </summary>
+        [Theory]
+        [InlineData("", 0, "Id", "Name", "Stage", "FormerStage", "Pinned", "Origin", "Phase", "not")]
+        [InlineData("Ph", 2, "Phase")]
+        [InlineData("Phase = ", 8, "\"", "Draft", "Active", "Archived", "A item", "B item", "C item")]
+        [InlineData("Phase = \"Dr", 11, "Draft", "A item", "B item", "C item")]
+        public void SuggestionsOfRegisteredAttributes(string wql, int cursor, params string[] values)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var wqlApi = new PromptWithAttributes();
             var request = UnitTestControlFixture.CreateRequestMock(uri: $"/api/analyze?wql={Uri.EscapeDataString(wql)}&c={cursor}");
 
             // act
