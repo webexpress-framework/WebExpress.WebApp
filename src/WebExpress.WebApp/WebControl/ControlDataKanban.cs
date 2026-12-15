@@ -116,6 +116,11 @@ namespace WebExpress.WebApp.WebControl
         /// preference to the legacy data-uri fallback, which keeps the endpoint
         /// and parameter knowledge authored in C#. When empty, the control
         /// behaves exactly as before and the client uses its legacy descriptor.
+        /// A service named <c>wql</c> (a WQL prompt endpoint) backs the filter
+        /// prompts of the board and swimlane settings dialogs with suggestions,
+        /// history and validation; without it those prompts only highlight. A
+        /// ViewState-bound board emits no islands of its own and takes the
+        /// enclosing ViewState's service named <c>wql</c> instead.
         /// See WebExpress/docs/view-state-service.md.
         /// </summary>
         public IList<Func<IRenderControlContext, DataServiceDescriptor>> ServiceFactories { get; } = [];

@@ -60,6 +60,12 @@ webexpress.webapp.KanbanCtrl = class extends webexpress.webui.KanbanCtrl {
         this._service = islandServices.data;
         this._restUri = this._service ? this._service.baseUri : "";
 
+        // the wql service of the board (an island named "wql"): the filter prompts of the
+        // board and swimlane settings ask it for suggestions, history and validation. a
+        // ViewState-bound board carries no islands of its own and takes the ViewState's
+        // service of that name instead
+        this._filterService = islandServices.wql || null;
+
         this._initRestPersistence(element);
 
         if (this._resource) {
@@ -96,6 +102,10 @@ webexpress.webapp.KanbanCtrl = class extends webexpress.webui.KanbanCtrl {
             if (service) {
                 this._service = service;
                 this._restUri = service.baseUri;
+            }
+
+            if (!this._filterService && typeof viewState.useService === "function") {
+                this._filterService = viewState.useService("wql");
             }
 
             const unsubscribe = viewState.watch((state) => viewState.slice(this._resource, state), (slice) => this._applySlice(slice));
