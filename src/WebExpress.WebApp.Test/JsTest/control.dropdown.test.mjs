@@ -118,3 +118,24 @@ test("wx-webapp-dropdown without a star address shows no stars and keeps the ord
     assert.deepEqual(outline(host), ["Alpha", "Beta"]);
     assert.equal(host.querySelector(".wx-dropdown-star"), null);
 });
+
+test("wx-webapp-dropdown keeps an entry without an address from navigating", () => {
+    const rt = loadControl({ file: "webexpress.webapp.dropdown.js" });
+    const host = rt.createElement("div");
+    host.classList.add("wx-webapp-dropdown");
+    const add = rt.createElement("div");
+    add.classList.add("wx-dropdown-item");
+    add.setAttribute("data-wx-primary-action", "modal");
+    add.textContent = "Add";
+    host.appendChild(add);
+    rt.document.body.appendChild(host);
+
+    new rt.wxapp.DropdownCtrl(host);
+
+    const link = Array.from(host.querySelectorAll("a.dropdown-item")).find((a) => a.textContent === "Add");
+    assert.ok(link, "the static entry is rendered as a link");
+    assert.equal(link.getAttribute("href"), "#");
+    const click = { type: "click", defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() { } };
+    link.dispatchEvent(click);
+    assert.equal(click.defaultPrevented, true, "a click runs the action only; against the page's base a bare # would load the start page");
+});

@@ -181,7 +181,10 @@ webexpress.webapp.DropdownCtrl = class extends webexpress.webui.DropdownCtrl {
         const li = document.createElement("li");
         const a = document.createElement("a");
         a.className = "dropdown-item";
-        a.href = item.uri || "#";
+        // an entry that only carries an action - "add", opening a dialog - has no address; a
+        // bare "#" would resolve against the page's base and load the start page over the
+        // dialog, so the link helper keeps it from navigating (and drops unsafe addresses)
+        webexpress.webui.Url.link(a, item.uri);
         if (item.id) {
             a.id = item.id;
         }
