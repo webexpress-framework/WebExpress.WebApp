@@ -255,3 +255,51 @@ test("a column reorder the server stores with an empty answer is kept, not taken
     assert.equal(popups.length, 0, "no refusal is reported for a write that succeeded");
     assert.deepEqual(rt.wx.LocalStorage.getJson("crew").order, ["role", "name"]);
 });
+
+/**
+ * Builds a response whose first row carries a child, so the table shows a tree.
+ * @returns {object} The response.
+ */
+function treeResponse() {
+    return responseWith((r) => {
+        r.rows[0].children = [{ id: "r1a", cells: [{ content: "Ada" }, { content: "Intern" }] }];
+    });
+}
+
+test("a row the reader closed stays closed when the rows are loaded again", async () => {
+    const { table } = await restTable();
+    table.updateData(treeResponse());
+    table._store.flush();
+    assert.equal(table._findRowById("r1").expanded, true, "the server sends the row open");
+
+    table._element.querySelector(".wx-tree-toggle").click();
+    assert.equal(table._findRowById("r1").expanded, false);
+
+    table.updateData(treeResponse());
+    table._store.flush();
+    assert.equal(table._findRowById("r1").expanded, false, "the next load keeps the row closed");
+});
+
+test("a row the reader closed stays closed on the next page, keyed by the endpoint", async () => {
+    const { rt, table, net } = await restTable();
+    table.updateData(treeResponse());
+    table._store.flush();
+    table._element.querySelector(".wx-tree-toggle").click();
+
+    // the next page renders the table with another random id on the same endpoint
+    net.response = treeResponse();
+    const element = rt.createElement("div");
+    element.id = "crew-next-page";
+    appendServiceIsland(rt.document, element, { name: "data", kind: "rest", baseUri: "/api/crew", method: "GET", updateMethod: "PUT" });
+    rt.document.body.appendChild(element);
+    const next = new rt.wxapp.TableCtrl(element);
+    await settle();
+
+    assert.equal(next._findRowById("r1").expanded, false, "the row is closed again");
+
+    // and opening it again is remembered as well
+    element.querySelector(".wx-tree-toggle").click();
+    next.updateData(treeResponse());
+    next._store.flush();
+    assert.equal(next._findRowById("r1").expanded, true);
+});

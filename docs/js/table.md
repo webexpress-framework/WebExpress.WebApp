@@ -18,18 +18,20 @@ The `TableCtrl` component (`wx-webapp-table`, C#: `ControlDataTable`) is the RES
 
 The additions are configured through `data-` attributes on the host element. The actions of the selection bar are server markup inside the host, which `ControlDataTable.AddSelectionAction` renders.
 
-| Attribute          | Description                                                                                          | Example
-|--------------------|------------------------------------------------------------------------------------------------------|---------------------------
-| `data-multiselect` | Enables the checkbox column, the Ctrl and Shift clicks and the selection bar.                        | `data-multiselect="true"`
-| `data-drag-kind`   | The kind the rows carry as drag sources; ignored by a table with movable rows, which keeps its own moves. | `data-drag-kind="issue"`
-| `data-drop-kind`   | The kind the rows carry as drop targets, so items can be dropped onto a row.                          | `data-drop-kind="team"`
-| `.wx-table-selection` | A child element with the controls that act on the chosen rows.                                    | `<div class="wx-table-selection" hidden>…</div>`
+|Attribute             |Description                                                                                          | Example
+|----------------------|------------------------------------------------------------------------------------------------------|---------------------------
+|`data-multiselect`    |Enables the checkbox column, the Ctrl and Shift clicks and the selection bar.                        | `data-multiselect="true"`
+|`data-drag-kind`      |The kind the rows carry as drag sources; ignored by a table with movable rows, which keeps its own moves. | `data-drag-kind="issue"`
+|`data-drop-kind`      |The kind the rows carry as drop targets, so items can be dropped onto a row.                          | `data-drop-kind="team"`
+|`.wx-table-selection` |A child element with the controls that act on the chosen rows.                                    | `<div class="wx-table-selection" hidden>…</div>`
 
 ## Functionality and Behavior
 
 Rows are chosen with the checkbox in front of each row, and the checkbox in the header chooses every row on screen or releases them again. A click on a row with Ctrl (Cmd on a Mac) adds the row to the choice or removes it, and Shift adds every row from the one chosen last up to the clicked one. A plain click still selects the row as before, because the selected row and the chosen rows are two separate things: the first drives a detail view, the second a bulk action. A chosen row carries `aria-selected="true"`, so assistive technology reads the choice as well.
 
 The selection bar appears above the rows while at least one row is chosen and names how many are. The choice belongs to the rows on screen: when the table loads again, it releases the rows it no longer shows. That is the usual end of a bulk action, which changes or removes the rows it acted on, and it keeps the bar from acting on rows that are gone.
+
+A row the reader opens or closes in a tree stays that way when the table loads again and on the next page (see *Remembered Tree Rows* of the WebUI table). A `ControlDataTable` gets a new random id with every render, so without a `data-persist-key` of its own the rows are remembered by the address of its data service - path and query of the base address, which names the endpoint and, for a view-scoped endpoint, the view - under `wx-table-tree-{path}{query}`.
 
 With a drag kind the rows carry their ids as sources of the drag-and-drop protocol, and a drag that starts on a chosen row carries every chosen row, so a multi-selection is moved as one. With a drop kind the rows become targets, so items such as tree nodes or rows of another table can be dropped onto a row. `ControlDataTile` and `ControlDataList` take the same two properties for their tiles and items, and a movable tile set keeps its own reordering.
 
@@ -68,10 +70,10 @@ host.setAttribute('data-multiselect', 'true');
 const tableCtrl = new webexpress.webapp.TableCtrl(host);
 ```
 
-| Member             | Description
-|--------------------|-------------------------------------------------------------------
-| `selection`        | The ids of the chosen rows; writable.
-| `clearSelection()` | Releases every chosen row.
+|Member             |Description
+|-------------------|------------------------------------------------------------------
+|`selection`        |The ids of the chosen rows; writable.
+|`clearSelection()` |Releases every chosen row.
 
 ## Events
 
