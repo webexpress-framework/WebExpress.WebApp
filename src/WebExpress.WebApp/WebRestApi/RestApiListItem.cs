@@ -34,6 +34,28 @@ namespace WebExpress.WebApp.WebRestApi
         public string Image { get; set; }
 
         /// <summary>
+        /// Gets or sets the name of the template the client draws the item with, or null for the
+        /// default drawing of icon and text.
+        /// </summary>
+        /// <remarks>
+        /// The name is looked up in the client's template registry
+        /// (<c>webexpress.webui.TableTemplates</c>), the same registry table cells draw from, and
+        /// the template is handed the item and its <see cref="RendererOptions"/>. It lets an
+        /// application draw a richer entry - a title with a meta line, badges, a state - while
+        /// the list keeps searching, paging and selecting it through its bindings. A name the
+        /// client does not know falls back to the default drawing.
+        /// </remarks>
+        [JsonPropertyName("type")]
+        public string Type { get; set; }
+
+        /// <summary>
+        /// Gets or sets the values the template named by <see cref="Type"/> draws the item from,
+        /// or null. Ignored without a template.
+        /// </summary>
+        [JsonPropertyName("rendererOptions")]
+        public IDictionary<string, object> RendererOptions { get; set; }
+
+        /// <summary>
         /// Gets or sets optional per-item options (edit/delete etc.).
         /// </summary>
         [JsonPropertyName("options")]

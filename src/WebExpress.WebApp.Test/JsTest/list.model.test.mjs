@@ -133,3 +133,17 @@ test("model feeds a rest service with the legacy parameter names end to end", as
     assert.equal(items.length, 1);
     assert.equal(items[0].content, "a");
 });
+
+test("map item list keeps the template and its values an item names", () => {
+    const { wxapp } = load();
+    const [item] = wxapp.listModel.mapItemList([{
+        id: "a",
+        text: "Alpha",
+        type: "app-row",
+        rendererOptions: { title: "Alpha", meta: "A-1" }
+    }]);
+
+    assert.equal(item.rendererType, "app-row");
+    assert.deepEqual(item.rendererOptions, { title: "Alpha", meta: "A-1" });
+    assert.equal(item.content, "Alpha");
+});
