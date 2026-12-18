@@ -133,6 +133,8 @@ webexpress.webui.Actions.register("plugin-package", {
  *   data-wx-{primary|secondary}-durability   - lifetime in ms (-1 = pinned,
  *                                              default: 5000)
  *   data-wx-{primary|secondary}-icon         - optional icon URL
+ *   data-wx-{primary|secondary}-heading-icon - optional icon in front of the heading
+ *                                              (symbolic name or css class)
  *
  * Example:
  *   <button type="button"
@@ -154,6 +156,7 @@ webexpress.webui.Actions.register("popup", {
         const message = attr("message") || "";
         const type = attr("type") || "alert-primary";
         const icon = attr("icon") || null;
+        const headingIcon = attr("heading-icon") || null;
         const durabilityRaw = attr("durability");
         let durability = durabilityRaw === null || durabilityRaw === ""
             ? 5000
@@ -175,6 +178,7 @@ webexpress.webui.Actions.register("popup", {
                 message: message,
                 type: type,
                 icon: icon,
+                headingIcon: headingIcon,
                 durability: durability,
                 progress: -1,
                 created: new Date().toISOString()

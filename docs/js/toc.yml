@@ -38,6 +38,8 @@
   href: theme-selector.md
 - name: PermissionCtrl
   href: permission.md
+- name: PopupNotificationCtrl
+  href: popupnotification.md
 - name: ScheduleCtrl
   href: schedule.md
 - name: SearchSuggestionCtrl

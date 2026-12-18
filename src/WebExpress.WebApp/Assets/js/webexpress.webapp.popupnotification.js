@@ -15,6 +15,11 @@
  * "webexpress.webapp.popup.dismiss" message so they are not replayed on
  * subsequent reconnects.
  *
+ * A notification may carry two icons. "icon" is the picture of the content - usually who
+ * or what caused the notification - and is drawn beside the message. "headingIcon" is a
+ * symbol of the icon set (or a css class string) drawn in front of the heading; it tells at a
+ * glance what kind of notification this is, for example a warning triangle.
+ *
  * Dispatched custom events:
  * - webexpress.webui.Event.HIDE_EVENT with the notification id when the
  *   alert is closed or expires.
@@ -134,7 +139,7 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
         // page's outline at an arbitrary level; the alert role already announces the title
         const heading = document.createElement("p");
         heading.className = "wx-popup-heading";
-        heading.textContent = notification.heading || "";
+        this._renderHeading(heading, notification);
         alert.appendChild(heading);
 
         // A notification says that something changed; the reader's next move is almost always
@@ -234,8 +239,8 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
             data.alert.classList.add(nextType);
             data.typeClass = nextType;
         }
-        if (notification.heading !== previous.heading) {
-            data.heading.textContent = notification.heading || "";
+        if (notification.heading !== previous.heading || notification.headingIcon !== previous.headingIcon) {
+            this._renderHeading(data.heading, notification);
         }
         if (notification.message !== previous.message) {
             data.message.innerHTML = webexpress.webui.Html.sanitize(notification.message);
@@ -263,6 +268,39 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
         }
 
         data.notification = notification;
+    }
+
+    /**
+     * Fills the heading of an alert: the optional icon, then the text. A notification with
+     * neither leaves the element empty, which the stylesheet hides, so a message without a
+     * heading does not open with a blank line.
+     * @param {HTMLElement} heading - The heading element.
+     * @param {Object} notification - The notification payload.
+     */
+    _renderHeading(heading, notification) {
+        heading.textContent = "";
+
+        const text = notification.heading || "";
+        const symbol = typeof notification.headingIcon === "string" ? notification.headingIcon.trim() : "";
+
+        if (!text && !symbol) {
+            return;
+        }
+
+        if (symbol) {
+            // the icon only repeats what the alert type and the heading say, so assistive
+            // technology is not told about it twice
+            const icon = webexpress.webui.Icon.create(symbol, "wx-popup-heading-icon");
+            if (icon) {
+                icon.setAttribute("aria-hidden", "true");
+                heading.appendChild(icon);
+            }
+        }
+
+        const label = document.createElement("span");
+        label.className = "wx-popup-heading-text";
+        label.textContent = text;
+        heading.appendChild(label);
     }
 
     /**

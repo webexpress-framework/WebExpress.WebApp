@@ -26,6 +26,7 @@ This section documents the JavaScript controllers and client-side behavior used 
 - [RestFormEditorCtrl](form-editor.md)
 - [DropdownThemeCtrl](theme-selector.md)
 - [PermissionCtrl](permission.md)
+- [PopupNotificationCtrl](popupnotification.md)
 - [ScheduleCtrl](schedule.md)
 - [SearchSuggestionCtrl](search.suggestion.md)
 - [SlaCtrl](sla.md)
