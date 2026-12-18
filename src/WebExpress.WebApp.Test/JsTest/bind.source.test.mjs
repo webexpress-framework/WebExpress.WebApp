@@ -318,9 +318,9 @@ test("a filter bind applies the quickfilter selection to the control", () => {
     // the filter registry announces the selection on the document, without a
     // sender, because a quickfilter bar drives every reader that declares the
     // bind rather than one named surface
-    rt.fire(CHANGE_FILTER_EVENT, { activeFilters: ["qf_starred", "qf_mine"] });
+    rt.fire(CHANGE_FILTER_EVENT, { activeFilters: ["qf_favorites", "qf_mine"] });
 
-    assert.deepEqual(component.filtered, ["qf_starred,qf_mine"], "the selection reaches the control");
+    assert.deepEqual(component.filtered, ["qf_favorites,qf_mine"], "the selection reaches the control");
     assert.ok(reader, "the reader is the element the bind was declared on");
 });
 
@@ -368,7 +368,7 @@ test("a filter bind leaves a viewstate bound control to the shared state", () =>
     // in ViewState mode the quickfilter writes the selection into the shared
     // state and re-queries centrally; driving the control here as well would
     // query twice for one click
-    rt.fire(CHANGE_FILTER_EVENT, { activeFilters: ["qf_starred"] });
+    rt.fire(CHANGE_FILTER_EVENT, { activeFilters: ["qf_favorites"] });
 
     assert.deepEqual(component.filtered, [], "the central re-query is the only one");
 });
