@@ -193,14 +193,18 @@ namespace WebExpress.WebApp.WebRestApi
                         above = complete ? [.. chain.Select(x => x.Id).Append(parent.Id)] : null;
                     }
 
-                    foreach (var entry in nodes)
+                    var retrieved = nodes.Select(x => RetrieveNode(x.Id, context, request)).ToList();
+                    var lineage = Lineage(retrieved, context, request);
+
+                    for (var i = 0; i < nodes.Count; i++)
                     {
-                        var node = RetrieveNode(entry.Id, context, request);
+                        var entry = nodes[i];
+                        var node = retrieved[i];
                         var refusal = Check(node, entry, parent, above, request);
 
                         if (refusal is null && (node.Parent ?? string.Empty) != (parent?.Id ?? string.Empty))
                         {
-                            refusal = MoveNode(node, parent, context, request);
+                            refusal = lineage.GetValueOrDefault(node.Id) ?? MoveNode(node, parent, context, request);
                         }
 
                         if (refusal is null)
@@ -345,6 +349,47 @@ namespace WebExpress.WebApp.WebRestApi
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Tells which nodes of a move may not be moved on their own. A node below another node
+        /// of the same move goes along with it; moved by itself it would be taken out of that
+        /// subtree. A node whose path cannot be followed to the top level - deeper than
+        /// <see cref="MaxDepth"/>, or passing a node hidden from the caller - may lie below
+        /// another node of the move without anyone being able to tell. The client sends only the
+        /// topmost of the nodes it knows, but it knows no more of a path than the endpoint tells.
+        /// The lineage is read before the first node moves.
+        /// </summary>
+        /// <param name="nodes">The nodes of the move; null for an unknown one.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The reason by node; a node without one may go on.</returns>
+        private Dictionary<string, string> Lineage(List<RestApiHierarchyEditorNode> nodes, IQueryContext context, IRequest request)
+        {
+            var moved = nodes.Where(x => x is not null).Select(x => x.Id).ToHashSet();
+            var refused = new Dictionary<string, string>();
+
+            // a single node has no other node of the move above it
+            if (moved.Count < 2)
+            {
+                return refused;
+            }
+
+            foreach (var node in nodes.Where(x => x is not null))
+            {
+                var chain = Ancestors(node, context, request, out var complete);
+
+                if (chain.Any(x => moved.Contains(x.Id)))
+                {
+                    refused[node.Id] = I18N.Translate(request, "webexpress.webapp:hierarchy.editor.refused.along");
+                }
+                else if (!complete)
+                {
+                    refused[node.Id] = I18N.Translate(request, "webexpress.webapp:hierarchy.editor.refused.lineage");
+                }
+            }
+
+            return refused;
         }
 
         /// <summary>

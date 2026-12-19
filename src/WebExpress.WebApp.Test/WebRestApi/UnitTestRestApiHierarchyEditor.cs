@@ -238,6 +238,59 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// Tests that a node moved together with one of its ancestors is not moved on its own,
+        /// which would take it out of that subtree, nor is a node whose path cannot be followed
+        /// to the top and so may lie below another node of the move; a single such node moves.
+        /// </summary>
+        /// <param name="hidden">True for a path that passes a hidden node, false for a deep one.</param>
+        /// <param name="nodes">The nodes of the move.</param>
+        /// <param name="hooked">The expected moves of the hook, comma separated.</param>
+        /// <param name="refusal">A part of the expected reason for the last node, or null when it moves.</param>
+        [Theory]
+        [InlineData(false, "a,a11", "a>c", "stays below it")]
+        [InlineData(false, "a11,a", "a>c", "stays below it")]
+        [InlineData(false, "a,k65", "a>c", "cannot be followed")]
+        [InlineData(true, "a,k3", "a>c", "cannot be followed")]
+        [InlineData(false, "k65", "k65>c", null)]
+        [InlineData(true, "k3", "k3>c", null)]
+        public void MoveTogetherWithAnAncestor(bool hidden, string nodes, string hooked, string refusal)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestEditor();
+            api.Add("k0", "a");
+
+            for (var i = 1; i <= 65; i++)
+            {
+                api.Add($"k{i}", $"k{i - 1}");
+            }
+
+            if (hidden)
+            {
+                api.Hidden.Add("k2");
+            }
+
+            var body = string.Join(",", nodes.Split(',').Select(x => $"{{\"id\":\"{x}\"}}"));
+
+            // act
+            var json = Read(api.Update(Request("PUT", "/organize", $"{{\"nodes\":[{body}],\"parent\":\"c\"}}")));
+
+            // validation
+            Assert.Equal(hooked, string.Join(",", api.Moves));
+
+            if (refusal is null)
+            {
+                Assert.Empty(json.GetProperty("refused").EnumerateArray());
+            }
+            else
+            {
+                var refused = Assert.Single(json.GetProperty("refused").EnumerateArray());
+                Assert.Equal(nodes.Split(',').First(x => x != "a"), refused.GetProperty("id").GetString());
+                Assert.Contains(refusal, refused.GetProperty("error").GetString());
+            }
+        }
+
+        /// <summary>
         /// Tests that the path of the new parent is read within the scope of the move, so that a
         /// store which locks there checks the hierarchy as it is when the nodes are moved.
         /// </summary>

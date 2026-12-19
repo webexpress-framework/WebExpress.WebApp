@@ -45,11 +45,12 @@ The base keeps the rules every hierarchy shares:
 - a node with `movable: false` stays where it is;
 - a parent with `droppable: false` takes no children;
 - a node whose parent changed is refused;
+- in a move of several nodes, a node below another node of the move is not moved on its own but stays below it, and a node whose own path cannot be followed to the top level is refused, since it may lie below another node of the move;
 - a node that already stands below the parent counts as moved, without calling the hook.
 
 The new parent is read, and its path walked, within the scope of `BeginMove`, so a store that locks there checks it as it stands when the nodes are moved.
 
-The base moves every node it is sent, each below the new parent. A client that moves a node together with one of its descendants flattens that subtree; the editor therefore sends only the topmost ticked nodes. It keeps the parent and whole path of every ticked node - from the path of a match, or put together from the loaded levels - so a ticked node is still known as a descendant once the search ended or the levels above it were read again without it. After a move, the moved nodes and the ticked nodes below them are no longer ticked; a ticked node below a refused node stays ticked, since it stayed in place. The change of the ticks is announced once, with the value the editor then holds.
+The base moves every node it is sent, each below the new parent, except a node below another node of the same move. The editor sends only the topmost ticked nodes as far as it can tell; the endpoint checks the same, since a path cut short at `MaxDepth` or at a hidden node tells the editor no more than it tells the endpoint. It keeps the parent and whole path of every ticked node - from the path of a match, or put together from the loaded levels - so a ticked node is still known as a descendant once the search ended or the levels above it were read again without it. After a move, the moved nodes and the ticked nodes below them are no longer ticked; a ticked node below a refused node stays ticked, since it stayed in place. The change of the ticks is announced once, with the value the editor then holds.
 
 The derived endpoint answers pages, single nodes and the move itself:
 
