@@ -176,14 +176,22 @@ namespace WebExpress.WebApp.WebRestApi
                     }
                 }
 
-                // the ancestry of the parent is the same for every node, so it is walked once
-                var above = parent is null
-                    ? new HashSet<string>()
-                    : [.. Ancestors(parent, context, request).Select(x => x.Id).Append(parent.Id)];
                 var result = new RestApiHierarchyEditorMoveResult();
 
                 using (BeginMove(context, request))
                 {
+                    // the ancestry of the parent is the same for every node, so it is walked once,
+                    // and within the scope, so a store that locks there answers it as it stands;
+                    // a path that cannot be followed to the top may pass through a moved node
+                    // and is never taken as the whole one
+                    HashSet<string> above = [];
+
+                    if (parent is not null)
+                    {
+                        var chain = Ancestors(parent, context, request, out var complete);
+                        above = complete ? [.. chain.Select(x => x.Id).Append(parent.Id)] : null;
+                    }
+
                     foreach (var entry in nodes)
                     {
                         var node = RetrieveNode(entry.Id, context, request);
@@ -250,7 +258,8 @@ namespace WebExpress.WebApp.WebRestApi
         /// <summary>
         /// Returns a node with its parent, or null when the node is unknown or hidden from the
         /// caller. The base walks the parents to reveal a node, to fill the path of a match and to
-        /// keep a node out of its own subtree.
+        /// keep a node out of its own subtree; a parent whose path ends at a hidden node, or
+        /// deeper than <see cref="MaxDepth"/>, takes no moved nodes.
         /// </summary>
         /// <param name="id">The node.</param>
         /// <param name="context">The query context.</param>
@@ -292,7 +301,7 @@ namespace WebExpress.WebApp.WebRestApi
         /// <param name="node">The node, or null when it is unknown.</param>
         /// <param name="entry">The node as the client sent it.</param>
         /// <param name="parent">The new parent, or null for the top level.</param>
-        /// <param name="above">The new parent and its ancestors.</param>
+        /// <param name="above">The new parent and its ancestors, or null when they do not reach the top level.</param>
         /// <param name="request">The request.</param>
         /// <returns>Null when the node may go on; otherwise the reason it may not.</returns>
         private static string Check(RestApiHierarchyEditorNode node, MoveNodeRequest entry, RestApiHierarchyEditorNode parent, HashSet<string> above, IRequest request)
@@ -314,7 +323,7 @@ namespace WebExpress.WebApp.WebRestApi
                 return null;
             }
 
-            if (above.Contains(node.Id))
+            if (above is not null && above.Contains(node.Id))
             {
                 return I18N.Translate(request, "webexpress.webapp:hierarchy.editor.refused.subtree");
             }
@@ -327,6 +336,11 @@ namespace WebExpress.WebApp.WebRestApi
             if (parent is not null && !parent.Droppable)
             {
                 return I18N.Translate(request, "webexpress.webapp:hierarchy.editor.refused.target");
+            }
+
+            if (above is null)
+            {
+                return I18N.Translate(request, "webexpress.webapp:hierarchy.editor.refused.depth");
             }
 
             return null;
@@ -382,22 +396,42 @@ namespace WebExpress.WebApp.WebRestApi
         /// <returns>The ancestors.</returns>
         private List<RestApiHierarchyEditorNode> Ancestors(RestApiHierarchyEditorNode node, IQueryContext context, IRequest request)
         {
+            return Ancestors(node, context, request, out _);
+        }
+
+        /// <summary>
+        /// Returns the ancestors of a node, from the top level down, without the node, and tells
+        /// whether they reach the top level. The walk stops at <see cref="MaxDepth"/>, at a parent
+        /// that is unknown or hidden from the caller and at a cycle; a path cut short there is
+        /// enough to show a node, but it proves nothing about what lies above it.
+        /// </summary>
+        /// <param name="node">The node.</param>
+        /// <param name="context">The query context.</param>
+        /// <param name="request">The request.</param>
+        /// <param name="complete">True when the ancestors reach the top level.</param>
+        /// <returns>The ancestors.</returns>
+        private List<RestApiHierarchyEditorNode> Ancestors(RestApiHierarchyEditorNode node, IQueryContext context, IRequest request, out bool complete)
+        {
             var chain = new List<RestApiHierarchyEditorNode>();
             var seen = new HashSet<string> { node.Id };
             var parentId = node.Parent;
 
-            while (!string.IsNullOrEmpty(parentId) && chain.Count < MaxDepth && seen.Add(parentId))
+            while (!string.IsNullOrEmpty(parentId))
             {
-                var parent = RetrieveNode(parentId, context, request);
+                var parent = chain.Count < MaxDepth && seen.Add(parentId) ? RetrieveNode(parentId, context, request) : null;
 
                 if (parent is null)
                 {
-                    break;
+                    complete = false;
+
+                    return chain;
                 }
 
                 chain.Insert(0, parent);
                 parentId = parent.Parent;
             }
+
+            complete = true;
 
             return chain;
         }

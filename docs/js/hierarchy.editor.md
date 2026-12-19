@@ -41,13 +41,15 @@ A node is `{ id, label, description, icon, uri, parent, children, droppable, mov
 
 The base keeps the rules every hierarchy shares:
 
-- a node is never placed into its own subtree;
+- a node is never placed into its own subtree; a parent whose path cannot be followed to the top level - deeper than `MaxDepth`, or through a node hidden from the caller - takes no nodes, since the part not seen may hold the moved node;
 - a node with `movable: false` stays where it is;
 - a parent with `droppable: false` takes no children;
 - a node whose parent changed is refused;
 - a node that already stands below the parent counts as moved, without calling the hook.
 
-The base moves every node it is sent, each below the new parent. A client that moves a node together with one of its descendants flattens that subtree; the editor therefore sends only the topmost ticked nodes.
+The path of the new parent is walked within the scope of `BeginMove`, so a store that locks there checks it as it stands when the nodes are moved.
+
+The base moves every node it is sent, each below the new parent. A client that moves a node together with one of its descendants flattens that subtree; the editor therefore sends only the topmost ticked nodes. It keeps the parent and path of every ticked node, so a node ticked among the matches of a search is still known as a descendant once the search ended.
 
 The derived endpoint answers pages, single nodes and the move itself:
 

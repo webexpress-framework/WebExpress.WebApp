@@ -537,6 +537,7 @@ setting.email.validation=This overview checks local configuration and provider r
 hierarchy.editor.refused.unknown=The node does not exist or is not visible to you.
 hierarchy.editor.refused.changed=The node was moved by someone else in the meantime.
 hierarchy.editor.refused.subtree=A node cannot be placed below itself or below one of its descendants.
+hierarchy.editor.refused.depth=The path from the chosen parent to the top level cannot be followed in full.
 hierarchy.editor.refused.fixed=The node cannot be moved.
 hierarchy.editor.refused.target=No nodes can be placed below the chosen parent.
 hierarchy.editor.refused.notsupported=Moving is not supported here.

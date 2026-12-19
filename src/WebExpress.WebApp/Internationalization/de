@@ -536,6 +536,7 @@ setting.email.validation=Diese Übersicht prüft die lokale Konfiguration und Pr
 hierarchy.editor.refused.unknown=Der Knoten existiert nicht oder ist für Sie nicht sichtbar.
 hierarchy.editor.refused.changed=Der Knoten wurde zwischenzeitlich von jemand anderem verschoben.
 hierarchy.editor.refused.subtree=Ein Knoten kann nicht unter sich selbst oder einen seiner Nachfahren verschoben werden.
+hierarchy.editor.refused.depth=Der Weg vom gewählten übergeordneten Element zur obersten Ebene lässt sich nicht vollständig verfolgen.
 hierarchy.editor.refused.fixed=Der Knoten kann nicht verschoben werden.
 hierarchy.editor.refused.target=Unter das gewählte übergeordnete Element können keine Knoten verschoben werden.
 hierarchy.editor.refused.notsupported=Verschieben wird hier nicht unterstützt.

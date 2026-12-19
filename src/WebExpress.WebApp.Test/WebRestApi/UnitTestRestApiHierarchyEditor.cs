@@ -181,6 +181,83 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// Tests that a node is not moved below its own descendant when the path of the new parent
+        /// is too deep to be followed to the top: the walk stops there, and the node it never
+        /// reached would have closed a cycle.
+        /// </summary>
+        /// <param name="depth">The number of levels between the moved root and the new parent.</param>
+        /// <param name="refusal">A part of the expected reason.</param>
+        [Theory]
+        [InlineData(10, "below itself")]
+        [InlineData(64, "below itself")]
+        [InlineData(65, "cannot be followed")]
+        public void MoveBelowDeepDescendant(int depth, string refusal)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestEditor();
+            api.Add("d0", null);
+
+            for (var i = 1; i <= depth; i++)
+            {
+                api.Add($"d{i}", $"d{i - 1}");
+            }
+
+            // act
+            var json = Read(api.Update(Request("PUT", "/organize", $"{{\"nodes\":[{{\"id\":\"d0\"}}],\"parent\":\"d{depth}\"}}")));
+
+            // validation
+            Assert.Empty(json.GetProperty("moved").EnumerateArray());
+            Assert.Equal("d0", Assert.Single(json.GetProperty("refused").EnumerateArray()).GetProperty("id").GetString());
+            Assert.Empty(api.Moves);
+            Assert.Contains(refusal, Assert.Single(json.GetProperty("refused").EnumerateArray()).GetProperty("error").GetString());
+        }
+
+        /// <summary>
+        /// Tests that a parent whose path passes a node hidden from the caller takes no node: what
+        /// lies above the hidden node is unknown and may be the moved node itself.
+        /// </summary>
+        [Fact]
+        public void MoveBelowHiddenAncestor()
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestEditor();
+            api.Add("x", null);
+            api.Add("h", "x");
+            api.Add("p", "h");
+            api.Hidden.Add("h");
+
+            // act
+            var json = Read(api.Update(Request("PUT", "/organize", "{\"nodes\":[{\"id\":\"x\"},{\"id\":\"b\"}],\"parent\":\"p\"}")));
+
+            // validation
+            Assert.Empty(json.GetProperty("moved").EnumerateArray());
+            Assert.Equal("x,b", string.Join(",", json.GetProperty("refused").EnumerateArray().Select(x => x.GetProperty("id").GetString())));
+            Assert.Empty(api.Moves);
+        }
+
+        /// <summary>
+        /// Tests that the path of the new parent is read within the scope of the move, so that a
+        /// store which locks there checks the hierarchy as it is when the nodes are moved.
+        /// </summary>
+        [Fact]
+        public void MoveReadsAncestryWithinScope()
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestEditor();
+
+            // act
+            _ = Read(api.Update(Request("PUT", "/organize", "{\"nodes\":[{\"id\":\"b\"}],\"parent\":\"a11\"}")));
+
+            // validation
+            Assert.Contains("a1", api.ReadInScope);
+            Assert.Contains("a", api.ReadInScope);
+            Assert.Equal("b>a11", Assert.Single(api.Moves));
+        }
+
+        /// <summary>
         /// Tests that a malformed move, an empty one or one to an unknown parent is refused as a whole.
         /// </summary>
         /// <param name="body">The body of the move.</param>
@@ -332,6 +409,26 @@ namespace WebExpress.WebApp.Test.WebRestApi
             public int Scopes { get; private set; }
 
             /// <summary>
+            /// Gets the nodes that are known but hidden from the caller.
+            /// </summary>
+            public HashSet<string> Hidden { get; } = [];
+
+            /// <summary>
+            /// Gets the nodes read after the scope of the move was opened.
+            /// </summary>
+            public List<string> ReadInScope { get; } = [];
+
+            /// <summary>
+            /// Adds a node.
+            /// </summary>
+            /// <param name="id">The node.</param>
+            /// <param name="parent">The parent, or null for the top level.</param>
+            public void Add(string id, string parent)
+            {
+                _parents[id] = parent;
+            }
+
+            /// <summary>
             /// Returns a page of a level, in the order of the ids.
             /// </summary>
             /// <param name="parentId">The parent, or null for the top level.</param>
@@ -380,7 +477,12 @@ namespace WebExpress.WebApp.Test.WebRestApi
             /// <returns>The node, or null.</returns>
             protected override RestApiHierarchyEditorNode RetrieveNode(string id, IQueryContext context, IRequest request)
             {
-                return _parents.ContainsKey(id) ? Node(id) : null;
+                if (Scopes > 0)
+                {
+                    ReadInScope.Add(id);
+                }
+
+                return _parents.ContainsKey(id) && !Hidden.Contains(id) ? Node(id) : null;
             }
 
             /// <summary>
