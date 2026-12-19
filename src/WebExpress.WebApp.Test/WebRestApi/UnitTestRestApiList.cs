@@ -114,5 +114,33 @@ namespace WebExpress.WebApp.Test.WebRestApi
             Assert.True(items[0].TryGetProperty("image", out var imageElement) && imageElement.ValueKind == JsonValueKind.Null);
             Assert.False(items[0].TryGetProperty("uri", out var uriElement) && uriElement.ValueKind == JsonValueKind.Null);
         }
+
+        /// <summary>
+        /// Verifies that a page whose offset exceeds the range of a number is empty and does not
+        /// answer the first page again.
+        /// </summary>
+        [Fact]
+        public void Retrieve_PageBeyondRange()
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var list = new TestRestApiList(
+            [
+                new TestIndexItem { Id = Guid.NewGuid(), Key = "A1", Description = "a" },
+                new TestIndexItem { Id = Guid.NewGuid(), Key = "B1", Description = "b" }
+            ], "Title");
+            var request = UnitTestControlFixture.CreateRequestMock();
+            request.AddParameter(new Parameter("p", "42949673", ParameterScope.Parameter));
+            request.AddParameter(new Parameter("l", "50", ParameterScope.Parameter));
+
+            // act
+            var result = list.Retrieve(request);
+
+            // validation
+            Assert.Equal(200, result.Status);
+
+            using var doc = JsonDocument.Parse(Encoding.UTF8.GetString((byte[])result.Content));
+            Assert.Empty(doc.RootElement.GetProperty("items").EnumerateArray());
+        }
     }
 }

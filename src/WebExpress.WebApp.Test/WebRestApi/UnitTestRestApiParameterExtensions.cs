@@ -80,5 +80,26 @@ namespace WebExpress.WebApp.Test.WebRestApi
             // validation
             Assert.Equal(99, actual);
         }
+
+        /// <summary>
+        /// Verifies that the offset of a page is formed without wrapping around: a page far
+        /// beyond the result stays there instead of turning into the first page.
+        /// </summary>
+        /// <param name="pageNumber">The page number.</param>
+        /// <param name="pageSize">The page size.</param>
+        /// <param name="expected">The expected offset.</param>
+        [Theory]
+        [InlineData(0, 50, 0)]
+        [InlineData(3, 50, 150)]
+        [InlineData(42949673, 50, int.MaxValue)]
+        [InlineData(int.MaxValue, 500, int.MaxValue)]
+        public void PageOffset_DoesNotWrapAround(int pageNumber, int pageSize, int expected)
+        {
+            // act
+            var actual = RestApiParameterExtensions.PageOffset(pageNumber, pageSize);
+
+            // validation
+            Assert.Equal(expected, actual);
+        }
     }
 }

@@ -78,7 +78,7 @@ namespace WebExpress.WebApp.WebRestApi
                 var total = RetrieveTotal(query, context, request);
 
                 // paging
-                query = query.WithPaging(pageNumber * pageSize, pageSize);
+                query = query.WithPaging(RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize);
 
                 var items = RetrieveItems(query, context, request);
 

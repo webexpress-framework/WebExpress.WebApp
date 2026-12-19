@@ -61,5 +61,19 @@ namespace WebExpress.WebApp.WebRestApi
         {
             return Math.Max(0, request.ParseIntParameter(name, 0));
         }
+
+        /// <summary>
+        /// Returns the position of the first item of a page. The product is formed in 64 bits:
+        /// in 32 bits a page number from the query wrapped around to a negative offset, which the
+        /// paging reads as zero, so a page far beyond the result answered the first page again.
+        /// An offset beyond the range of the stores is held at its end, where every page is empty.
+        /// </summary>
+        /// <param name="pageNumber">The zero-based page number.</param>
+        /// <param name="pageSize">The size of a page.</param>
+        /// <returns>The offset, between zero and <see cref="int.MaxValue"/>.</returns>
+        public static int PageOffset(int pageNumber, int pageSize)
+        {
+            return (int)Math.Clamp((long)pageNumber * pageSize, 0, int.MaxValue);
+        }
     }
 }

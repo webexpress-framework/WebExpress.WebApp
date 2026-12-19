@@ -92,7 +92,7 @@ namespace WebExpress.WebApp.WebRestApi
 
                 using var context = CreateContext();
 
-                var arranged = Arrange(request, query, context, pageNumber * pageSize, pageSize, out var fault);
+                var arranged = Arrange(request, query, context, RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize, out var fault);
 
                 if (fault is not null)
                 {
@@ -114,7 +114,7 @@ namespace WebExpress.WebApp.WebRestApi
                     total = RetrieveTotal(query, context, request);
 
                     // paging
-                    query = Page(query, pageNumber * pageSize, pageSize);
+                    query = Page(query, RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize);
 
                     rows = RetrieveRows(query, context, columns, request) ?? [];
                 }

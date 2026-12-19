@@ -88,7 +88,7 @@ namespace WebExpress.WebApp.WebRestApi
                 // because that is the only point at which it can still be counted
                 var total = RetrieveTotal(query, context, request);
 
-                query = query.WithPaging(pageNumber * pageSize, pageSize);
+                query = query.WithPaging(RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize);
 
                 var items = RetrieveItems(query, context, request);
 
@@ -103,7 +103,7 @@ namespace WebExpress.WebApp.WebRestApi
 
                         // an endpoint that cannot count its result reports the size of the page it
                         // returned; the control then stops offering more once a short page arrives
-                        TotalCount = total >= 0 ? total : pageNumber * pageSize + items.Count()
+                        TotalCount = total >= 0 ? total : (int)Math.Min((long)RestApiParameterExtensions.PageOffset(pageNumber, pageSize) + items.Count(), int.MaxValue)
                     }
                 };
 

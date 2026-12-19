@@ -163,7 +163,7 @@ namespace WebExpress.WebApp.WebRestApi
                 else
                 {
                     // paging
-                    query = query.WithPaging(pageNumber * pageSize, pageSize);
+                    query = query.WithPaging(RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize);
 
                     using var context = CreateContext();
                     var data = Retrieve(query, context, request);
