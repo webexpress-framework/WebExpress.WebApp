@@ -323,7 +323,7 @@ namespace WebExpress.WebApp.Test.WebRestApi
         /// and the rest are refused as busy before their password is looked at.
         /// </summary>
         [Fact]
-        public void ParallelAttemptsAreBoundedByTheLock()
+        public async Task ParallelAttemptsAreBoundedByTheLock()
         {
             // arrange
             UnitTestControlFixture.CreateAndRegisterComponentHubMock();
@@ -339,9 +339,10 @@ namespace WebExpress.WebApp.Test.WebRestApi
             // is waiting, so they are all in flight at once
             SpinWait.SpinUntil(() => api.Verifications + tasks.Count(x => x.IsCompleted) == tasks.Length, TimeSpan.FromSeconds(10));
             api.Gate.Set();
-            Task.WaitAll(tasks, TimeSpan.FromSeconds(10));
 
-            var statuses = tasks.Select(x => x.Result.Status).ToArray();
+            var statuses = (await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken))
+                .Select(x => x.Status)
+                .ToArray();
             var after = api.ChangePassword(CreateRequest(new { currentPassword = "old-secret", newPassword = "new-secret" }));
 
             // validation
