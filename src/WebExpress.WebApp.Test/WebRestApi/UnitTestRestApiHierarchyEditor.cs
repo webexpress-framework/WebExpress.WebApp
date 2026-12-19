@@ -258,6 +258,26 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// Tests that a move reads its parent within the scope: a competing move that lands while
+        /// the scope is being entered puts the parent below the moved node, which must be refused.
+        /// </summary>
+        [Fact]
+        public void MoveReadsParentWithinScope()
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestEditor { OnBeginMove = x => x.Add("b", "a") };
+
+            // act
+            var json = Read(api.Update(Request("PUT", "/organize", "{\"nodes\":[{\"id\":\"a\"}],\"parent\":\"b\"}")));
+
+            // validation
+            Assert.Empty(api.Moves);
+            Assert.Empty(json.GetProperty("moved").EnumerateArray());
+            Assert.Contains("below itself", Assert.Single(json.GetProperty("refused").EnumerateArray()).GetProperty("error").GetString());
+        }
+
+        /// <summary>
         /// Tests that a malformed move, an empty one or one to an unknown parent is refused as a whole.
         /// </summary>
         /// <param name="body">The body of the move.</param>
@@ -414,6 +434,11 @@ namespace WebExpress.WebApp.Test.WebRestApi
             public HashSet<string> Hidden { get; } = [];
 
             /// <summary>
+            /// Gets or sets a change another request makes while the scope of a move is entered.
+            /// </summary>
+            public Action<TestEditor> OnBeginMove { get; set; }
+
+            /// <summary>
             /// Gets the nodes read after the scope of the move was opened.
             /// </summary>
             public List<string> ReadInScope { get; } = [];
@@ -515,6 +540,7 @@ namespace WebExpress.WebApp.Test.WebRestApi
             protected override IDisposable BeginMove(IQueryContext context, IRequest request)
             {
                 Scopes++;
+                OnBeginMove?.Invoke(this);
 
                 return null;
             }

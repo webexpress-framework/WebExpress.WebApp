@@ -164,24 +164,25 @@ namespace WebExpress.WebApp.WebRestApi
                 }
 
                 using var context = CreateContext();
-                RestApiHierarchyEditorNode parent = null;
-
-                if (!string.IsNullOrWhiteSpace(move.Parent))
-                {
-                    parent = RetrieveNode(move.Parent, context, request);
-
-                    if (parent is null)
-                    {
-                        return new ResponseBadRequest(new StatusMessage($"Unknown node '{move.Parent}'."));
-                    }
-                }
-
                 var result = new RestApiHierarchyEditorMoveResult();
 
                 using (BeginMove(context, request))
                 {
-                    // the ancestry of the parent is the same for every node, so it is walked once,
-                    // and within the scope, so a store that locks there answers it as it stands;
+                    // the parent is read within the scope as well: read before it, its own parent
+                    // may already be stale once a store that locks there lets this move go on
+                    RestApiHierarchyEditorNode parent = null;
+
+                    if (!string.IsNullOrWhiteSpace(move.Parent))
+                    {
+                        parent = RetrieveNode(move.Parent, context, request);
+
+                        if (parent is null)
+                        {
+                            return new ResponseBadRequest(new StatusMessage($"Unknown node '{move.Parent}'."));
+                        }
+                    }
+
+                    // the ancestry of the parent is the same for every node, so it is walked once;
                     // a path that cannot be followed to the top may pass through a moved node
                     // and is never taken as the whole one
                     HashSet<string> above = [];
