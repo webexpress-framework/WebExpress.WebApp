@@ -188,12 +188,13 @@ namespace WebExpress.WebApp.WebPage
                 .ToList();
 
             // the actions of the application's plugins, and the one of the setting pages, which
-            // the framework declares itself and therefore lists among no plugin's
+            // the framework declares itself and therefore lists among no plugin's; a confirmation
+            // bound to a resource counts too, as the caller holds it and may want to give it up
             var held = required
                 .Concat(elevationManager.Actions.Where(x => x.ApplicationContext == application).Select(x => x.Action))
                 .Append(typeof(ManageSettingsAction))
                 .Distinct()
-                .Where(x => elevationManager.IsElevated(request, x))
+                .Where(x => elevationManager.HoldsElevation(request, x))
                 .Select(x => elevationManager.GetAction(application, x))
                 .FirstOrDefault(x => x is not null);
 
