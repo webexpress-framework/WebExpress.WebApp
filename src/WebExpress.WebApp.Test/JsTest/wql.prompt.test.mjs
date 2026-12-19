@@ -447,6 +447,13 @@ test("a valid analyze response builds the context and clears the error state", a
     assert.ok(requests[0].indexOf("/api/items/analyze?wql=Hel") !== -1, "the analyze endpoint is called");
 });
 
+test("a prompt over a service is ready at once, before it was ever focused", () => {
+    const { ctrl, requests } = loadPrompt();
+
+    assert.equal(ctrl._hint.innerHTML, "webexpress.webapp:wql.status.ready", "nothing waits for the first click");
+    assert.deepEqual(requests, [], "the history is still left for the first focus");
+});
+
 test("the history endpoint fills the history buffer", async () => {
     const { ctrl } = loadPrompt({
         response: () => ({ ok: true, data: { history: ["a = 1", "b = 2"] } })

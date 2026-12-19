@@ -74,16 +74,13 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
         this._attachListeners();
         this._attachViewState(element);
 
+        // standalone (no wx-service), the prompt is a syntax-highlighting WQL editor only, with
+        // no server suggestions, history or validation, as inside the kanban filter settings
         if (this._apiUri) {
             // the history is browsed from the focused prompt only, and a page carries a
             // prompt per view - loaded at construction, each asked for the same history
             // although at most one is ever used
             this._listen(this._input, "focus", () => this._ensureHistory());
-        } else {
-            // standalone (no wx-service): the prompt is a syntax-highlighting WQL
-            // editor only, with no server suggestions, history or validation. it
-            // is used this way inside dialogs (e.g. the kanban filter settings).
-            this._setHintHtml(this._i18n("webexpress.webapp:wql.status.ready", "Ready."));
         }
     }
 
@@ -273,8 +270,9 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
         this._hint = document.createElement("small");
         this._hint.className = "form-text text-muted wx-wql-hint mt-1";
 
-        const initMsg = this._i18n("webexpress.webapp:wql.status.initializing");
-        this._setHintHtml(initMsg);
+        // nothing is loaded on construction - the history waits for the first focus - so the
+        // prompt is ready at once; an initializing state would stand until someone clicks in
+        this._setHintHtml(this._i18n("webexpress.webapp:wql.status.ready", "Ready."));
 
         formGroup.appendChild(this._hint);
         this._element.appendChild(formGroup);

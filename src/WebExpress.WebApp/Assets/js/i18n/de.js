@@ -90,7 +90,6 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     // wql
     "wql.input.label": "WQL-Abfrage",
     "wql.placeholder": "wql",
-    "wql.status.initializing": "Initialisiere...",
     "wql.status.ready": "Bereit.",
     "wql.status.sent": "Gültige Abfrage gesendet.",
     "wql.status.unchecked": "Abfrage ungeprüft gesendet.",

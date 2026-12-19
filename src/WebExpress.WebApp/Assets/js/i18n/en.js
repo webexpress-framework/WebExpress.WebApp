@@ -90,7 +90,6 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     // wql
     "wql.input.label": "WQL query",
     "wql.placeholder": "wql",
-    "wql.status.initializing": "Initializing...",
     "wql.status.ready": "Ready.",
     "wql.status.sent": "Valid query sent.",
     "wql.status.unchecked": "Query sent without validation.",

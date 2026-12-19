@@ -286,7 +286,7 @@ the hint line; there is **no** combobox or listbox semantics (`role="combobox"`,
 
 ### i18n keys
 
-`wql.input.label`, `wql.placeholder`, `wql.clear`, `wql.status.initializing`, `wql.status.ready`,
+`wql.input.label`, `wql.placeholder`, `wql.clear`, `wql.status.ready`,
 `wql.status.sent`, `wql.status.unchecked`, `wql.status.cleared`, `wql.error.label`,
 `wql.error.history.unavailable`, `wql.no.suggestions`, `wql.tab.label`, `wql.cursor.label`,
 `wql.type.*`.
