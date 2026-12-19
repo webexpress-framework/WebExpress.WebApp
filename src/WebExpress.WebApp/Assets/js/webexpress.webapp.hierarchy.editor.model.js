@@ -97,7 +97,8 @@ webexpress.webapp.HierarchyEditorModel = class {
     }
 
     /**
-     * Indexes every node the levels and the search hold by id.
+     * Indexes every node the levels and the search hold by id, and the ticked nodes as they were
+     * when they were ticked, where neither holds them any more.
      * @param {object} state - The state.
      * @returns {Map<string, object>} The nodes.
      */
@@ -111,6 +112,12 @@ webexpress.webapp.HierarchyEditorModel = class {
         for (const node of (state.search && state.search.items) || []) {
             if (!nodes.has(node.id)) {
                 nodes.set(node.id, node);
+            }
+        }
+        for (const id of state.ticked || []) {
+            const node = (state.held || {})[id];
+            if (node && !nodes.has(id)) {
+                nodes.set(id, node);
             }
         }
         return nodes;

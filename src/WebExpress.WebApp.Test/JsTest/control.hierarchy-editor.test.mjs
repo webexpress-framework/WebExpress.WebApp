@@ -224,6 +224,40 @@ test("a ticked node below another ticked node is not sent, it moves with it", as
     assert.ok(element);
 });
 
+test("a node ticked among the matches still moves with its ticked ancestor once the search ended", async () => {
+    const { element, ctrl, requests } = editor();
+    await settle();
+    const click = (id) => row(element, id).dispatchEvent({ type: "click", target: row(element, id), detail: 1 });
+
+    click("a");
+    await ctrl.search("a11");
+    await settle();
+    click("a11");
+    await ctrl.search("");
+    ctrl.store.flush();
+    assert.deepEqual(plain(ctrl.value), ["a", "a11"], "the ticks outlast the search");
+
+    await ctrl.move(ctrl.value, "c");
+
+    const put = requests.find((x) => x.method === "PUT");
+    assert.deepEqual(plain(put.body.nodes), [{ id: "a", expectedParent: "" }], "a11 goes along with a and is not taken out of it");
+});
+
+test("a node ticked among the matches states the parent it was seen below once the search ended", async () => {
+    const { element, ctrl, requests } = editor();
+    await settle();
+
+    await ctrl.search("a11");
+    await settle();
+    row(element, "a11").dispatchEvent({ type: "click", target: row(element, "a11"), detail: 1 });
+    await ctrl.search("");
+
+    await ctrl.move(ctrl.value, "c");
+
+    const put = requests.find((x) => x.method === "PUT");
+    assert.deepEqual(plain(put.body.nodes), [{ id: "a11", expectedParent: "a1" }]);
+});
+
 test("the ticked rows move to the top level with the parent each was seen below", async () => {
     const { rt, element, ctrl, requests } = editor({ selected: "a11" });
     await settle();

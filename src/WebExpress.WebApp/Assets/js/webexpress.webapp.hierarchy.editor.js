@@ -65,6 +65,7 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
                 levels: {},
                 expanded: [],
                 ticked: [],
+                held: {},
                 current: current,
                 query: "",
                 search: null,
@@ -482,7 +483,17 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
         if (next.length === before.length && next.every((x) => before.includes(x))) {
             return;
         }
-        this.setState({ ticked: next });
+        // a node ticked among the matches of a search is known by the search alone; its parent
+        // and path are kept, so that ending the search does not turn a node below another ticked
+        // node into one that is sent on its own and taken out of its subtree
+        const nodes = webexpress.webapp.HierarchyEditorModel.index(this.state);
+        const held = {};
+        for (const id of next) {
+            if (nodes.has(id)) {
+                held[id] = nodes.get(id);
+            }
+        }
+        this.setState({ ticked: next, held: held });
         this._dispatch(webexpress.webui.Event.CHANGE_VALUE_EVENT, { value: this.value });
     }
 
