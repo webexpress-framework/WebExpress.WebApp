@@ -258,6 +258,27 @@ test("a node ticked among the matches states the parent it was seen below once t
     assert.deepEqual(plain(put.body.nodes), [{ id: "a11", expectedParent: "a1" }]);
 });
 
+test("an open node inside a closed branch closes once the levels were read again, rather than show a level nobody reads", async () => {
+    const { element, ctrl } = editor();
+    await settle();
+
+    await ctrl.toggle("a");
+    await ctrl.toggle("a1");
+    await ctrl.toggle("a");
+    await ctrl.load();
+    await ctrl.toggle("a");
+    await settle();
+    ctrl.store.flush();
+
+    assert.deepEqual(plain(ctrl.state.expanded), ["a"]);
+    assert.deepEqual(ids(element), ["a", "a1", "a2", "b", "c"]);
+    assert.equal(row(element, "a1").getAttribute("aria-expanded"), "false");
+
+    await ctrl.toggle("a1");
+    await settle();
+    assert.deepEqual(ids(element), ["a", "a1", "a11", "a2", "b", "c"], "opened again, its level is read");
+});
+
 test("a node ticked in a closed branch still moves with its ticked ancestor once the levels were read again", async () => {
     const { element, ctrl, requests } = editor();
     await settle();

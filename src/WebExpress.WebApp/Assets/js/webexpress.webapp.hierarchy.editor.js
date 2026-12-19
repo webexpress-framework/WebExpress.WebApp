@@ -154,7 +154,9 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
             levels[key] = level || before;
         }
 
-        // a node that lost its last child closes; a closed branch is read again when it opens
+        // a node that lost its last child closes; a closed branch is read again when it opens,
+        // so an open node inside it, whose level is given up with it, closes as well - left open
+        // without its level, it would show its level as loading with nothing asking for it
         const children = new Map();
         for (const level of Object.values(levels)) {
             for (const node of level.items) {
@@ -163,7 +165,7 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
         }
         this.setState({
             levels: levels,
-            expanded: this.state.expanded.filter((x) => (children.get(x) ?? 1) > 0)
+            expanded: this.state.expanded.filter((x) => x in levels && (children.get(x) ?? 1) > 0)
         });
 
         if (this.state.search) {
