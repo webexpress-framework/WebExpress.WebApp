@@ -180,6 +180,106 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// A prompt whose parser knows the registered path attribute <c>Lead</c>, whose
+        /// members are <c>Name</c> and <c>Stage</c>, and <c>Lead.Next</c>, again a path.
+        /// </summary>
+        private sealed class PromptWithPaths : TestRestApiWqlPrompt<TestIndexItemTyped>
+        {
+            /// <summary>
+            /// Creates the parser of a request, with the registered path attribute.
+            /// </summary>
+            /// <returns>The parser.</returns>
+            protected override WqlParser<TestIndexItemTyped> CreateWqlParser()
+            {
+                var parser = base.CreateWqlParser();
+                parser.RegisterAttribute(new LeadPath("Lead"));
+
+                return parser;
+            }
+        }
+
+        /// <summary>
+        /// A path attribute over the item itself, for the prompt tests.
+        /// </summary>
+        /// <param name="name">The name, the whole path.</param>
+        private sealed class LeadPath(string name) : IWqlPathAttribute<TestIndexItemTyped>
+        {
+            /// <summary>
+            /// Returns the name a statement writes.
+            /// </summary>
+            public string Name { get; } = name;
+
+            /// <summary>
+            /// Returns the type of the value.
+            /// </summary>
+            public Type Type => typeof(string);
+
+            /// <summary>
+            /// Returns the names a path continues with.
+            /// </summary>
+            public IEnumerable<string> Members => ["Name", "Next", "Stage"];
+
+            /// <summary>
+            /// Returns the attribute of a path.
+            /// </summary>
+            /// <param name="path">The path after the attribute.</param>
+            /// <returns>The attribute, or null.</returns>
+            public IWqlAttribute<TestIndexItemTyped> Member(string path)
+            {
+                var dot = path.IndexOf('.');
+                var head = dot < 0 ? path : path[..dot];
+
+                return head.ToLowerInvariant() switch
+                {
+                    "name" when dot < 0 => new WqlAttribute<TestIndexItemTyped, string>(Name + ".Name", x => x.Name),
+                    "stage" when dot < 0 => new WqlAttribute<TestIndexItemTyped, TestIndexItemStage>(Name + ".Stage", x => x.Stage),
+                    "next" => dot < 0 ? new LeadPath(Name + ".Next") : new LeadPath(Name + ".Next").Member(path[(dot + 1)..]),
+                    _ => null
+                };
+            }
+
+            /// <summary>
+            /// Builds the expression that reads the value.
+            /// </summary>
+            /// <param name="item">The parameter of the item.</param>
+            /// <returns>The expression.</returns>
+            public System.Linq.Expressions.Expression ToExpression(System.Linq.Expressions.ParameterExpression item)
+            {
+                return System.Linq.Expressions.Expression.Property(item, nameof(TestIndexItemTyped.Name));
+            }
+        }
+
+        /// <summary>
+        /// Verifies that the prompt continues into a registered path attribute at any depth and
+        /// offers the values of the enumeration a path ends in.
+        /// </summary>
+        [Theory]
+        [InlineData("Lead", 4, "Lead", "Lead.Name", "Lead.Next", "Lead.Stage")]
+        [InlineData("Lead.", 5, "Lead.Name", "Lead.Next", "Lead.Stage")]
+        [InlineData("Lead.S", 6, "Lead.Stage")]
+        [InlineData("Lead.Next.", 10, "Lead.Next.Name", "Lead.Next.Next", "Lead.Next.Stage")]
+        [InlineData("Lead.Next.Stage = \"Ar", 21, "Archived", "A item", "B item", "C item")]
+        [InlineData("Lead.Missing.", 13)]
+        public void SuggestionsOfRegisteredPaths(string wql, int cursor, params string[] values)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var wqlApi = new PromptWithPaths();
+            var request = UnitTestControlFixture.CreateRequestMock(uri: $"/api/analyze?wql={Uri.EscapeDataString(wql)}&c={cursor}");
+
+            // act
+            var result = wqlApi.Get(request);
+
+            // validation
+            using var doc = JsonDocument.Parse(Encoding.UTF8.GetString((byte[])result.Content));
+            var suggestions = doc.RootElement.GetProperty("suggestions")
+                .EnumerateArray()
+                .Select(x => x.GetString())
+                .ToList();
+            Assert.Equal(values, suggestions);
+        }
+
+        /// <summary>
         /// Verifies that the prompt continues past a reference: its complete name is offered
         /// with the paths into it, and a path is answered with the properties of the object it
         /// leads to, at any depth; a value or an unknown name has no properties to offer.

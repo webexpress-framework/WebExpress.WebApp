@@ -514,7 +514,10 @@ namespace WebExpress.WebApp.WebRestApi
         /// prefix that is a path (<c>Workspace.</c>, <c>Workspace.N</c>) is answered with the
         /// properties of the object the path leads to, and the complete name of a reference
         /// (<c>Workspace</c>) with the paths into it as well, so the prompt continues past the
-        /// reference rather than stopping at a name no condition can compare.
+        /// reference rather than stopping at a name no condition can compare. A registered
+        /// attribute that is a path into an object (<see cref="IWqlPathAttribute{TIndexItem}"/>)
+        /// continues into the members it names, at any depth (<c>Manufacturer.</c>,
+        /// <c>Manufacturer.Supplier.</c>).
         /// </summary>
         /// <param name="parser">The parser of the request.</param>
         /// <param name="prefix">What has been typed of the attribute so far, or null.</param>
@@ -525,7 +528,12 @@ namespace WebExpress.WebApp.WebRestApi
 
             if (dot >= 0)
             {
-                return MembersOf(prefix[..dot]);
+                var head = prefix[..dot];
+
+                return MembersOf(head)
+                    .Concat(RegisteredMembersOf(parser, head))
+                    .Concat(RegisteredMembersOf(parser, prefix))
+                    .Distinct(StringComparer.OrdinalIgnoreCase);
             }
 
             var properties = WqlPropertyMembers.Of(typeof(TIndexItem)).Select(p => p.Name).ToList();
@@ -538,7 +546,22 @@ namespace WebExpress.WebApp.WebRestApi
             // a reference typed out in full continues into its properties
             var reference = names.FirstOrDefault(x => string.Equals(x, prefix, StringComparison.OrdinalIgnoreCase));
 
-            return reference is null ? names : names.Concat(MembersOf(reference));
+            return reference is null ? names : names.Concat(MembersOf(reference)).Concat(RegisteredMembersOf(parser, reference));
+        }
+
+        /// <summary>
+        /// Returns the paths to the members of a registered attribute that is a path into an
+        /// object.
+        /// </summary>
+        /// <param name="parser">The parser of the request.</param>
+        /// <param name="path">The name of the attribute, or a path into one, such as <c>Manufacturer.Supplier</c>.</param>
+        /// <returns>The paths, written as the path followed by the member; empty where the
+        /// path names no registered path attribute.</returns>
+        private static IEnumerable<string> RegisteredMembersOf(WqlParser<TIndexItem> parser, string path)
+        {
+            return parser.FindAttribute(path?.Trim()) is IWqlPathAttribute<TIndexItem> attribute
+                ? (attribute.Members ?? []).Select(x => path.Trim() + "." + x)
+                : [];
         }
 
         /// <summary>
@@ -639,9 +662,9 @@ namespace WebExpress.WebApp.WebRestApi
 
                 if (property is null)
                 {
-                    // a registered attribute is a single word the properties do not hide
+                    // a registered attribute, or a path into one, that the properties do not hide
                     var registered = type == typeof(TIndexItem)
-                        ? parser.RegisteredAttributes.FirstOrDefault(x => string.Equals(x.Name, attribute.Trim(), StringComparison.OrdinalIgnoreCase))
+                        ? parser.FindAttribute(attribute.Trim())
                         : null;
 
                     if (registered is null)
