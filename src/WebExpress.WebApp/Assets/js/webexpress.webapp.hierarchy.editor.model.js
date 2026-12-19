@@ -124,6 +124,62 @@ webexpress.webapp.HierarchyEditorModel = class {
     }
 
     /**
+     * Returns a node as it is held while ticked: with its whole path, taken from the path of a
+     * match where one is known and otherwise put together from the loaded levels. The levels
+     * above a node are given up once they are no longer shown; a node held without its path
+     * could then no longer tell that it lies below another ticked node.
+     * @param {string} id - The node.
+     * @param {Map<string, object>} nodes - The index of the nodes.
+     * @param {object} [before] - The node as it was held so far.
+     * @returns {object|null} The node with its path, or null when it is not known.
+     */
+    static hold(id, nodes, before) {
+        const node = nodes.get(id);
+        if (!node) {
+            return before || null;
+        }
+        const above = [];
+        const seen = new Set([id]);
+        let current = node;
+        let path = null;
+        while (current) {
+            if (current.path && current.path.length > 0) {
+                path = [...current.path, ...above.reverse()];
+                break;
+            }
+            const parent = current.parent;
+            if (!parent || seen.has(parent)) {
+                break;
+            }
+            seen.add(parent);
+            current = nodes.get(parent) || null;
+            // a parent that is not loaded is still known by its id, the last step of the path
+            above.push(current ? { id: current.id, label: current.label, description: current.description } : { id: parent, label: parent, description: null });
+        }
+        path = path || above.reverse();
+        // the same node seen with less of its path above it keeps what was known before
+        if (before && before.parent === node.parent && before.path && before.path.length > path.length) {
+            path = before.path;
+        }
+        return Object.assign({}, node, { path: path });
+    }
+
+    /**
+     * Returns the nodes that went along with a move: those of the ticked nodes that were not
+     * sent and lie below a moved one. A node below a refused one stays where it was.
+     * @param {Array<string>} carried - The ticked nodes that were not sent.
+     * @param {Array<string>} moved - The moved nodes.
+     * @param {Map<string, object>} nodes - The index of the nodes before the move.
+     * @returns {Array<string>} The nodes that went along.
+     */
+    static along(carried, moved, nodes) {
+        if (moved.length === 0) {
+            return [];
+        }
+        return carried.filter((id) => !webexpress.webapp.HierarchyEditorModel.topmost([...moved, id], nodes).includes(id));
+    }
+
+    /**
      * Tells whether a level is on screen: every node above it is open and known.
      * @param {object} state - The state.
      * @param {string} parent - The parent key of the level.

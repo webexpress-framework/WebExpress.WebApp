@@ -47,9 +47,9 @@ The base keeps the rules every hierarchy shares:
 - a node whose parent changed is refused;
 - a node that already stands below the parent counts as moved, without calling the hook.
 
-The path of the new parent is walked within the scope of `BeginMove`, so a store that locks there checks it as it stands when the nodes are moved.
+The new parent is read, and its path walked, within the scope of `BeginMove`, so a store that locks there checks it as it stands when the nodes are moved.
 
-The base moves every node it is sent, each below the new parent. A client that moves a node together with one of its descendants flattens that subtree; the editor therefore sends only the topmost ticked nodes. It keeps the parent and path of every ticked node, so a node ticked among the matches of a search is still known as a descendant once the search ended.
+The base moves every node it is sent, each below the new parent. A client that moves a node together with one of its descendants flattens that subtree; the editor therefore sends only the topmost ticked nodes. It keeps the parent and whole path of every ticked node - from the path of a match, or put together from the loaded levels - so a ticked node is still known as a descendant once the search ended or the levels above it were read again without it. After a move, the moved nodes and the ticked nodes below them are no longer ticked; a ticked node below a refused node stays ticked, since it stayed in place. The change of the ticks is announced once, with the value the editor then holds.
 
 The derived endpoint answers pages, single nodes and the move itself:
 

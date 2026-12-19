@@ -258,6 +258,55 @@ test("a node ticked among the matches states the parent it was seen below once t
     assert.deepEqual(plain(put.body.nodes), [{ id: "a11", expectedParent: "a1" }]);
 });
 
+test("a node ticked in a closed branch still moves with its ticked ancestor once the levels were read again", async () => {
+    const { element, ctrl, requests } = editor();
+    await settle();
+    const click = (id) => row(element, id).dispatchEvent({ type: "click", target: row(element, id), detail: 1 });
+
+    await ctrl.toggle("a");
+    await ctrl.toggle("a1");
+    await ctrl.toggle("a");
+    ctrl.store.flush();
+    click("a");
+    await ctrl.search("a11");
+    await settle();
+    click("a11");
+    await ctrl.search("");
+    await ctrl.load();
+    assert.equal(ctrl.state.levels.a1, undefined, "the level of a11 is no longer held");
+
+    await ctrl.move(ctrl.value, "c");
+
+    const put = requests.find((x) => x.method === "PUT");
+    assert.deepEqual(plain(put.body.nodes), [{ id: "a", expectedParent: "" }], "a11 goes along with a and is not taken out of it");
+});
+
+test("the value announced after a move is the one the editor holds", async () => {
+    const { rt, element, ctrl } = editor({ selected: "a11" });
+    await settle();
+    const changes = [];
+
+    ctrl.value = ["a", "a11"];
+    element.addEventListener(rt.wx.Event.CHANGE_VALUE_EVENT, (e) => changes.push(plain(e.detail.value)));
+    await ctrl.move(ctrl.value, "c");
+
+    assert.deepEqual(plain(ctrl.value), []);
+    assert.deepEqual(changes, [[]], "one announcement, of the ticks as they stand");
+});
+
+test("a node below a refused node stays ticked, since it did not go anywhere", async () => {
+    const { rt, element, ctrl } = editor({ selected: "a11", move: { moved: [{ id: "b", label: "B" }], refused: [{ id: "a", label: "A", error: "Not allowed here." }] } });
+    await settle();
+    const changes = [];
+
+    ctrl.value = ["a", "a11", "b"];
+    element.addEventListener(rt.wx.Event.CHANGE_VALUE_EVENT, (e) => changes.push(plain(e.detail.value)));
+    await ctrl.move(ctrl.value, "c");
+
+    assert.deepEqual(plain(ctrl.value), ["a", "a11"]);
+    assert.deepEqual(changes, [["a", "a11"]]);
+});
+
 test("the ticked rows move to the top level with the parent each was seen below", async () => {
     const { rt, element, ctrl, requests } = editor({ selected: "a11" });
     await settle();

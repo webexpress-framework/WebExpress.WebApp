@@ -265,12 +265,7 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
         let answer = null;
         if (result.ok) {
             answer = { moved: (result.data && result.data.moved) || [], refused: (result.data && result.data.refused) || [] };
-            this._report(answer, parent, nodes);
-            // the nodes below a moved node went along with it
-            const along = ids.filter((x) => !sent.includes(x));
-            if (along.length > 0) {
-                this.setState({ ticked: this.state.ticked.filter((x) => !along.includes(x)) });
-            }
+            this._report(answer, parent, nodes, ids.filter((x) => !sent.includes(x)));
         } else if (!(result.error && result.error.kind === "abort")) {
             this._fail("move", result);
             webexpress.webapp.ErrorChannel.present(result, {
@@ -434,14 +429,19 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
-     * Shows the outcome of a move and announces the moved nodes.
+     * Shows the outcome of a move and announces the moved nodes. The ticks are settled once,
+     * before the change is announced, so the announced value is the one the editor holds.
      * @param {object} answer - { moved, refused }.
      * @param {string|null} parent - The new parent.
      * @param {Map<string, object>} nodes - The index of the nodes before the move.
+     * @param {Array<string>} carried - The nodes of the move that were not sent, being below a sent one.
      */
-    _report(answer, parent, nodes) {
+    _report(answer, parent, nodes, carried) {
         const model = webexpress.webapp.HierarchyEditorModel;
         const moved = answer.moved.map((x) => String(x.id));
+        const gone = new Set([...moved, ...model.along(carried || [], moved, nodes)]);
+        const before = this.state.ticked;
+        const ticked = before.filter((x) => !gone.has(x));
         const lines = [];
 
         if (moved.length > 0) {
@@ -456,12 +456,14 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
         const expanded = parent && moved.length > 0 && !this.state.expanded.includes(parent) ? [...this.state.expanded, parent] : this.state.expanded;
         this.setState({
             message: lines.length > 0 ? { tone: tone, lines: lines } : null,
-            ticked: this.state.ticked.filter((x) => !moved.includes(x)),
+            ticked: ticked,
             expanded: expanded
         });
 
         if (moved.length > 0) {
             this._dispatch(webexpress.webui.Event.MOVE_EVENT, { nodes: moved, parent: parent || null });
+        }
+        if (ticked.length !== before.length) {
             this._dispatch(webexpress.webui.Event.CHANGE_VALUE_EVENT, { value: this.value });
         }
 
@@ -483,14 +485,16 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
         if (next.length === before.length && next.every((x) => before.includes(x))) {
             return;
         }
-        // a node ticked among the matches of a search is known by the search alone; its parent
-        // and path are kept, so that ending the search does not turn a node below another ticked
-        // node into one that is sent on its own and taken out of its subtree
-        const nodes = webexpress.webapp.HierarchyEditorModel.index(this.state);
+        // a ticked node outlasts the search and the levels it was seen in; its parent and path
+        // are kept, so that a node below another ticked node is never sent on its own and taken
+        // out of its subtree
+        const model = webexpress.webapp.HierarchyEditorModel;
+        const nodes = model.index(this.state);
         const held = {};
         for (const id of next) {
-            if (nodes.has(id)) {
-                held[id] = nodes.get(id);
+            const node = model.hold(id, nodes, (this.state.held || {})[id]);
+            if (node) {
+                held[id] = node;
             }
         }
         this.setState({ ticked: next, held: held });
