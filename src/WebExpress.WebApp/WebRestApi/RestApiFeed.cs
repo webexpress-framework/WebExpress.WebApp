@@ -88,7 +88,7 @@ namespace WebExpress.WebApp.WebRestApi
                 // because that is the only point at which it can still be counted
                 var total = RetrieveTotal(query, context, request);
 
-                query = query.WithPaging(pageNumber * pageSize, pageSize);
+                query = query.WithPaging(RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize);
 
                 var items = RetrieveItems(query, context, request);
 
@@ -103,7 +103,7 @@ namespace WebExpress.WebApp.WebRestApi
 
                         // an endpoint that cannot count its result reports the size of the page it
                         // returned; the control then stops offering more once a short page arrives
-                        TotalCount = total >= 0 ? total : pageNumber * pageSize + items.Count()
+                        TotalCount = total >= 0 ? total : (int)Math.Min((long)RestApiParameterExtensions.PageOffset(pageNumber, pageSize) + items.Count(), int.MaxValue)
                     }
                 };
 
@@ -165,11 +165,17 @@ namespace WebExpress.WebApp.WebRestApi
         /// <param name="query">The query object to which the criteria are applied.</param>
         /// <param name="request">The request that provides the operational context.</param>
         /// <returns>The filtered query.</returns>
+        /// <exception cref="RestApiRefusal">The statement has an error.</exception>
         protected virtual IQuery<TIndexItem> Filter(IWqlStatement<TIndexItem> wqlStatement, IQuery<TIndexItem> query, IRequest request)
         {
-            if (wqlStatement is null || wqlStatement.HasErrors)
+            if (wqlStatement is null)
             {
                 return query;
+            }
+
+            if (wqlStatement.HasErrors)
+            {
+                throw Refuse(wqlStatement, request);
             }
 
             return wqlStatement.ToQuery(QueryMode);

@@ -4,9 +4,9 @@
 webexpress.webui.I18N.register("en", "webexpress.webapp", {
 
     "dropdown.search.placeholder": "Search...",
-    "dropdown.starred": "Starred",
-    "dropdown.star": "Star",
-    "dropdown.unstar": "Remove star",
+    "dropdown.favorites": "Favorites",
+    "dropdown.favorite.add": "Add to favorites",
+    "dropdown.favorite.remove": "Remove from favorites",
     "search.suggestion.empty": "No matches found.",
 
     "statustask.none": "Unknown",
@@ -90,7 +90,6 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     // wql
     "wql.input.label": "WQL query",
     "wql.placeholder": "wql",
-    "wql.status.initializing": "Initializing...",
     "wql.status.ready": "Ready.",
     "wql.status.sent": "Valid query sent.",
     "wql.status.unchecked": "Query sent without validation.",
@@ -292,6 +291,10 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "scrum.menu.move_to": "Move to",
     "scrum.menu.move_n_to": "Move {n} items to",
     "scrum.menu.start_sprint": "Start sprint",
+    "scrum.menu": "Options",
+    "scrum.menu.edit_named": "Edit {name}",
+    "scrum.menu.complete_named": "Complete {name}",
+    "scrum.menu.start_named": "Start {name}",
     "scrum.menu.complete_sprint": "Complete sprint",
     "scrum.menu.edit_sprint": "Edit sprint",
     "scrum.menu.delete_sprint": "Delete sprint",
@@ -305,6 +308,9 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "scrum.confirm.remove_from_active.title": "Remove from active sprint?",
     "scrum.confirm.remove_from_active.prompt": "Are you sure you want to remove this item from the active sprint \"{sprint}\"?",
     "scrum.confirm.remove_from_active.prompt_n": "Are you sure you want to remove {n} items from the active sprint \"{sprint}\"?",
+
+    // scrum assign and estimate dialog
+    "scrum.warning.active_sprint": "This item belongs to the active sprint \"{sprint}\". A change of assignee or estimate changes the running sprint.",
 
     // scrum sprint dialog fields
     "scrum.field.name": "Sprint name",
@@ -329,7 +335,6 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "scrum.field.assignee": "Assignee",
     "scrum.field.points": "Story points",
     "scrum.assignee.unassigned": "Unassigned",
-    "scrum.assignee.search": "Search people…",
 
     // scrum team workload
     "scrum.team.title": "Sprint team",
@@ -359,6 +364,37 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "table.selection.toolbar": "Actions for the selected rows",
     "tree.heading": "Tree",
     "tree.move.rejected": "The move was not saved and has been taken back.",
+    "hierarchy.editor.heading": "Hierarchy",
+    "hierarchy.editor.search": "Search",
+    "hierarchy.editor.matches": "{0} matches",
+    "hierarchy.editor.toplevelcount": "{0} at the top level",
+    "hierarchy.editor.toplevel": "Top level",
+    "hierarchy.editor.rootdrop": "Drop here to move to the top level",
+    "hierarchy.editor.loading": "Loading ...",
+    "hierarchy.editor.failed": "The nodes could not be loaded.",
+    "hierarchy.editor.empty": "There are no nodes yet.",
+    "hierarchy.editor.nomatch": "No node matches the search.",
+    "hierarchy.editor.more": "Show more ({0} remaining)",
+    "hierarchy.editor.expand": "Expand",
+    "hierarchy.editor.collapse": "Collapse",
+    "hierarchy.editor.tick": "Tick {0}",
+    "hierarchy.editor.current": "Current",
+    "hierarchy.editor.children": "{0} below",
+    "hierarchy.editor.count": "{0} nodes",
+    "hierarchy.editor.ticked": "{0} ticked",
+    "hierarchy.editor.move": "Move to ...",
+    "hierarchy.editor.moveroot": "Move to top level",
+    "hierarchy.editor.clear": "Clear",
+    "hierarchy.editor.cancel": "Cancel",
+    "hierarchy.editor.open": "Open in a new tab",
+    "hierarchy.editor.picker.title": "Move {0} below ...",
+    "hierarchy.editor.picker.search": "Search for the new parent",
+    "hierarchy.editor.picker.root": "Top level (no parent)",
+    "hierarchy.editor.picker.invalid": "A node cannot be placed below itself or below one of its descendants.",
+    "hierarchy.editor.picker.narrow": "{0} in total. Type to narrow the list.",
+    "hierarchy.editor.result.moved": "Moved below {1}: {0}",
+    "hierarchy.editor.result.refused": "Not moved: {0}. {1}",
+    "hierarchy.editor.move.failed": "The move was not saved.",
 
     // paging (the info line the paged data controls render below their content)
     "paging.info": "Page {0} of {1} / {2} of {3} items",
@@ -480,6 +516,8 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     // tags
     "tag.title": "Tags",
     "tag.edit": "Edit tags",
+    "tag.hint": "Type a tag and press Enter, or pick one already in use.",
+    "tag.placeholder": "Add a tag…",
 
     // link surface: the relations of one object
     "relation.title": "Links",

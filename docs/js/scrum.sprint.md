@@ -22,7 +22,21 @@ The `ScrumSprintCtrl` component shows the active sprint at a glance: its name, g
 
 ## Folding
 
-The chevron at the top right folds the overview into one line that keeps the figures at a glance (name, day, days left, progress, capacity, trend; the goal and the full captions become tooltips) and opens it again. The choice is remembered in the browser (`localStorage`, key `webexpress.webapp.scrum.sprint.collapsed`, or the key named by `data-storage-key`) and announced through `CHANGE_VISIBILITY_EVENT`. The chevron points left when the overview is folded and down when it is open. The button exposes its state through `aria-expanded` and labels the next action with `scrum.sprint.collapse` or `scrum.sprint.expand`. Programmatically: `ctrl.collapsed = true`.
+The chevron at the top right folds the overview into one line that keeps the figures at a glance (name, day, days left, progress, capacity, trend; the goal and the full captions become tooltips) and opens it again. The choice is remembered in the browser (`localStorage`, key `webexpress.webapp.scrum.sprint.collapsed`, or the key named by `data-persist-key`) and announced through `CHANGE_VISIBILITY_EVENT`. The chevron points left when the overview is folded and down when it is open. The button exposes its state through `aria-expanded` and labels the next action with `scrum.sprint.collapse` or `scrum.sprint.expand`. Programmatically: `ctrl.collapsed = true`.
+
+Overviews without a key of their own share `webexpress.webapp.scrum.sprint.collapsed`, so a reader who folded one finds every overview folded on the next page. An overview whose state should be its own - a second sprint on a dashboard, say - names a key through `PersistKey`, which `ControlDataScrumSprint` writes as `data-persist-key`:
+
+```csharp
+new ControlDataScrumSprint("nextSprint")
+{
+    PersistKey = _ => "dashboard.sprint.next"
+}
+    .DataService<RestApiScrumSprint>();
+```
+
+## Unit
+
+The sprint counts in story points or in items. `RestApiScrumSprint` answers `unit`: `points` when at least one item of the sprint carries an estimate (`RestApiScrumItem.Points` is not `null`), else `items`, in which case every item weighs one and `committedPoints`, `completedPoints` and `capacity` are numbers of items (`RestApiScrumEstimate.UnitOf`, `Weight`). The overview labels its figures, the burndown axis and the tooltips with that unit; an answer without `unit` counts in points. The backlog follows the same rule per section: a section none of whose items carries an estimate shows no points, and an item without an estimate shows neither a badge nor an estimate input in its dialog (`Points` stays `null`, it never turns into `0`).
 
 ## Loading
 

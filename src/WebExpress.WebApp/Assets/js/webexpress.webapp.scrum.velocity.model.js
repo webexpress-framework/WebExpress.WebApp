@@ -36,8 +36,20 @@ webexpress.webapp.scrumVelocityModel = {
             id: sprint.id != null ? String(sprint.id) : "",
             name: sprint.name || "",
             committed: this._coercePoints(sprint.committed != null ? sprint.committed : sprint.committedPoints),
-            completed: this._coercePoints(sprint.completed != null ? sprint.completed : sprint.completedPoints)
+            completed: this._coercePoints(sprint.completed != null ? sprint.completed : sprint.completedPoints),
+            unit: sprint.unit === "items" ? "items" : "points"
         };
+    },
+
+    /**
+     * Returns the unit the sprints are counted in: "items" when every sprint is
+     * counted in items (none carries an estimate), else "points".
+     * @param {Array<object>} sprints - The normalised sprints.
+     * @returns {string} "points" or "items".
+     */
+    unitOf(sprints) {
+        const list = Array.isArray(sprints) ? sprints : [];
+        return list.length > 0 && list.every((s) => s && s.unit === "items") ? "items" : "points";
     },
 
     /**

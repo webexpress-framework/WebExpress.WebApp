@@ -48,6 +48,16 @@ namespace WebExpress.WebApp.WWW.Settings.System
         /// </summary>
         private const string TableId = "wx-plugin-table";
 
+        /// <summary>
+        /// Identifies the status filters and keeps them scoped to the plugin table.
+        /// </summary>
+        private const string FilterScope = "plugin-state";
+
+        /// <summary>
+        /// The row field that carries the state of a package, which the status filters compare.
+        /// </summary>
+        private const string StateField = "state";
+
         private readonly IComponentHub _componentHub;
 
         /// <summary>
@@ -134,7 +144,9 @@ namespace WebExpress.WebApp.WWW.Settings.System
             var packageTable = new ControlTable(TableId)
             {
                 Striped = _ => TypeStripedTable.Row,
-                Bind = _ => new Binding().Add(new BindSearch() { Source = SearchId })
+                Bind = _ => new Binding()
+                    .Add(new BindSearch() { Source = SearchId })
+                    .Add(new BindQuickbar() { Scope = FilterScope })
             };
             packageTable.AddColumn(I18N.Translate(renderContext, "webexpress.webapp:setting.plugin.name.label"));
             packageTable.AddColumn(I18N.Translate(renderContext, "webexpress.webapp:setting.plugin.version.label"));
@@ -151,7 +163,35 @@ namespace WebExpress.WebApp.WWW.Settings.System
                 packageApiUri
             )));
 
-            visualTree.Content.MainPanel.AddPrimary(search, packageTable);
+            visualTree.Content.MainPanel.AddPrimary
+            (
+                search,
+                CreateQuickfilter(),
+                new ControlLine() { Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Null, PropertySpacing.Space.Two) },
+                packageTable
+            );
+        }
+
+        /// <summary>
+        /// Builds one-click filters for the plugin states in the table.
+        /// </summary>
+        /// <returns>The quickfilter for the plugin table.</returns>
+        private static IControlQuickbar CreateQuickfilter()
+        {
+            // the bar carries an id of its own, so the chips it renders get unique ones
+            return new ControlQuickbar("wx-plugin-quickfilter") { Scope = _ => FilterScope }
+                .Add(new[] { PackageCatalogItemState.Active, PackageCatalogItemState.Disable, PackageCatalogItemState.Available }
+                    .Select(state => new ControlQuickfilterItemButton($"{FilterScope}-{state}")
+                    {
+                        Text = _ => DescribeState(state).Label,
+                        PrimaryAction = _ => new ActionFilter()
+                        {
+                            Group = FilterScope,
+                            Exclusive = true,
+                            Field = StateField,
+                            Value = state.ToString()
+                        }
+                    }));
         }
 
         /// <summary>
@@ -168,7 +208,9 @@ namespace WebExpress.WebApp.WWW.Settings.System
         private static ControlTableRow CreateRow(IRenderContext renderContext, IComponentHub componentHub, PackageCatalogItem package, IReadOnlyList<string> dependents, IReadOnlyList<string> stoppedWith, bool required, IUri apiUri)
         {
             var pluginContext = package.Plugins.FirstOrDefault();
-            var pluginIcon = SettingIcon.Resolve(componentHub, pluginContext, pluginContext?.Icon);
+            var iconData = package.PluginIconDataUri ?? package.Metadata?.IconDataUri;
+            var pluginIcon = SettingIcon.Resolve(componentHub, pluginContext, pluginContext?.Icon)
+                ?? (iconData?.StartsWith("data:image/", StringComparison.Ordinal) == true ? new UriData(iconData) : null);
             // a package that is not running has no plugin context; its own title keeps the row
             // from falling back to the bare id and changing its name with every state change
             var packageName = pluginContext?.PluginName
@@ -179,16 +221,37 @@ namespace WebExpress.WebApp.WWW.Settings.System
             {
                 // a plugin is free to ship without an icon, so the generic puzzle piece stands
                 // in for it - an empty slot would read as a rendering fault rather than a choice
-                Icon = _ => pluginIcon is not null ? new ImageIcon(pluginIcon) : (IIcon)new IconPuzzlePiece()
+                Icon = _ => pluginIcon is not null ? new ImageIcon(pluginIcon) : (IIcon)new IconPuzzlePiece(),
+                // a package that is not running shows its icon faded
+                Class = _ => package.State == PackageCatalogItemState.Active ? null : "wx-plugin-inactive"
             };
 
-            var nameCell = new ControlTableCellPanel() { Class = _ => "wx-table-cell-stack" }.Add
+            row.Fields[StateField] = package.State.ToString();
+
+            var name = new ControlPanel() { Classes = ["wx-table-cell-panel"] }.Add
             (
                 new ControlText()
                 {
                     Text = _ => I18N.Translate(renderContext, packageName),
                     Format = _ => TypeFormatText.Bold
-                },
+                }
+            );
+            if (package.BuiltIn)
+            {
+                name.Add(new ControlBadge()
+                {
+                    Classes = ["flex-shrink-0"],
+                    Value = _ => I18N.Translate(renderContext, package.SystemPlugin
+                        ? "webexpress.webapp:setting.plugin.system.label"
+                        : "webexpress.webapp:setting.plugin.builtin.label"),
+                    BackgroundColor = _ => new PropertyColorBackgroundBadge(TypeColorBackgroundBadge.Light),
+                    Pill = _ => TypePillBadge.Pill
+                });
+            }
+
+            var nameCell = new ControlTableCellPanel() { Class = _ => "wx-table-cell-stack" }.Add
+            (
+                name,
                 CreateNote(CreateSubtitle(renderContext, package), TypeColorText.Secondary)
             );
 
@@ -221,7 +284,7 @@ namespace WebExpress.WebApp.WWW.Settings.System
                 {
                     Text = _ => packageVersion
                 },
-                new ControlTableCellPanel().Add(CreateStateBadges(renderContext, package))
+                new ControlTableCellPanel().Add(CreateStateBadge(renderContext, package.State))
             );
 
             // a row without a single possible action carries no menu at all rather than an
@@ -316,40 +379,35 @@ namespace WebExpress.WebApp.WWW.Settings.System
         }
 
         /// <summary>
-        /// Creates the state chips of a package.
+        /// Creates the badge that shows the state of a package.
         /// </summary>
         /// <param name="renderContext">The render context.</param>
-        /// <param name="package">The package.</param>
-        /// <returns>The chips.</returns>
-        private static IEnumerable<IControl> CreateStateBadges(IRenderContext renderContext, PackageCatalogItem package)
+        /// <param name="state">The state of the package.</param>
+        /// <returns>The state badge.</returns>
+        private static ControlBadge CreateStateBadge(IRenderContext renderContext, PackageCatalogItemState state)
         {
-            var (label, color) = package.State switch
-            {
-                PackageCatalogItemState.Active => ("webexpress.webapp:setting.plugin.state.active", TypeColorBackgroundBadge.Success),
-                PackageCatalogItemState.Disable => ("webexpress.webapp:setting.plugin.state.disabled", TypeColorBackgroundBadge.Secondary),
-                _ => ("webexpress.webapp:setting.plugin.state.available", TypeColorBackgroundBadge.Warning)
-            };
-
-            yield return new ControlBadge()
+            var (label, color) = DescribeState(state);
+            return new ControlBadge()
             {
                 Value = _ => I18N.Translate(renderContext, label),
                 BackgroundColor = _ => new PropertyColorBackgroundBadge(color),
                 Pill = _ => TypePillBadge.Pill
             };
+        }
 
-            if (package.BuiltIn)
+        /// <summary>
+        /// Describes a package state consistently in the table and quickfilter.
+        /// </summary>
+        /// <param name="state">The state of the package.</param>
+        /// <returns>The translation key and badge color for the state.</returns>
+        private static (string Label, TypeColorBackgroundBadge Color) DescribeState(PackageCatalogItemState state)
+        {
+            return state switch
             {
-                var builtInLabel = package.SystemPlugin
-                    ? "webexpress.webapp:setting.plugin.system.label"
-                    : "webexpress.webapp:setting.plugin.builtin.label";
-
-                yield return new ControlBadge()
-                {
-                    Value = _ => I18N.Translate(renderContext, builtInLabel),
-                    BackgroundColor = _ => new PropertyColorBackgroundBadge(TypeColorBackgroundBadge.Light),
-                    Pill = _ => TypePillBadge.Pill
-                };
-            }
+                PackageCatalogItemState.Active => ("webexpress.webapp:setting.plugin.state.active", TypeColorBackgroundBadge.Success),
+                PackageCatalogItemState.Disable => ("webexpress.webapp:setting.plugin.state.disabled", TypeColorBackgroundBadge.Secondary),
+                _ => ("webexpress.webapp:setting.plugin.state.available", TypeColorBackgroundBadge.Warning)
+            };
         }
 
         /// <summary>

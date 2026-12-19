@@ -883,14 +883,21 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
-     * Takes what the fields hold now as the saved state. The field controls of the form take
-     * their value as baseline as well, so each of them answers dirty in the sense of the form.
+     * Takes what the fields hold now as the saved state. The field controls and the native
+     * fields of the form take their value as baseline as well, so each of them answers dirty
+     * in the sense of the form, and a value the form loaded is no change.
      */
     markPristine() {
         this._pristinePayload = this._buildPayload();
         this._pristineKey = this._payloadKey(this._pristinePayload);
         for (const ctrl of this._fieldControls()) {
             webexpress.webui.Field.markPristine(ctrl);
+        }
+        const Field = webexpress.webui.Field;
+        for (const el of Array.from(this._element.elements || [])) {
+            if (Field && !this._fieldOwner(el) && Field.isField(el)) {
+                Field.markPristine(el);
+            }
         }
     }
 
@@ -900,6 +907,8 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
     reset() {
         if (this._pristinePayload) {
             this._populate(this._pristinePayload);
+            // the native fields were written without an event of their own
+            this._dispatch(webexpress.webui.Event.CHANGE_VALUE_EVENT, { source: "reset" });
         }
         this.clearErrors();
     }

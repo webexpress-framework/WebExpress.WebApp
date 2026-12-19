@@ -12,6 +12,7 @@
  *   "end":   "2026-05-13",
  *   "daysTotal": 14,
  *   "daysElapsed": 7,
+ *   "unit": "points",
  *   "capacity": 60,
  *   "committedPoints": 47,
  *   "completedPoints": 18,
@@ -28,7 +29,9 @@
  *   }
  * }
  *
- * "actual" holds the remaining points per sprint day; the optional "points" are the measured
+ * "unit" is "points", or "items" when no item of the sprint carries an estimate: then the
+ * capacity, the committed and completed figures and the burndown count items, and the card
+ * labels them so. "actual" holds the remaining points per sprint day; the optional "points" are the measured
  * moments - one per completed item, at the fraction of the sprint day it was completed in,
  * the first being the start and a last one marked "now" the present. With points the actual
  * line is drawn as steps through them and every completed item is a point of its own; without
@@ -83,13 +86,13 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
 
     /**
      * Returns the key the folded state of a host is remembered under: the one named by
-     * data-storage-key, else the shared key, so the choice follows the reader to every
+     * data-persist-key, else the shared key, so the choice follows the reader to every
      * overview (the host id is generated per page and would forget it).
      * @param {HTMLElement} element - The host element.
      * @returns {string} The storage key.
      */
     static _storageKey(element) {
-        const own = element && element.dataset ? element.dataset.storageKey : null;
+        const own = element && element.dataset ? element.dataset.persistKey : null;
         return own || webexpress.webapp.ScrumSprintCtrl.STORAGE_KEY;
     }
 
@@ -155,6 +158,25 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
         }
 
         this._followSaves(element);
+        this._followChanges(element);
+    }
+
+    /**
+     * Reads the sprint again when the data change channel announces a change of the domains its
+     * service serves, so a change another person made - an assignee, an estimate, a card
+     * moved - reaches it too. In ViewState mode the ViewState re-queries the resource itself.
+     * @param {HTMLElement} element - The host element.
+     * @returns {void}
+     */
+    _followChanges(element) {
+        if (this._resource || !this._service) {
+            return;
+        }
+        const changes = webexpress.webapp.DataChangeSubscription.attachReload(
+            [this._service], () => this._load(true), element);
+        if (changes) {
+            (element._wxCleanup = element._wxCleanup || []).push(() => changes.detach());
+        }
     }
 
     /**
@@ -526,7 +548,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
 
         line.appendChild(this._buildFigure(
             this._i18n("webexpress.webapp:scrum.progress", "Progress"),
-            v.completed + "/" + v.committed + " pts",
+            v.completed + "/" + v.committed + " " + v.unit,
             v.progressPct,
             false,
             v.progressPct + "% " + this._i18n("webexpress.webapp:scrum.completed", "completed")
@@ -534,10 +556,10 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
 
         line.appendChild(this._buildFigure(
             this._i18n("webexpress.webapp:scrum.capacity", "Capacity"),
-            v.committed + "/" + v.capacity + " pts",
+            v.committed + "/" + v.capacity + " " + v.unit,
             v.capacityPct,
             v.overbooked,
-            v.capacityDelta + " pts " + (v.overbooked
+            v.capacityDelta + " " + v.unit + " " + (v.overbooked
                 ? this._i18n("webexpress.webapp:scrum.over_capacity", "over capacity")
                 : this._i18n("webexpress.webapp:scrum.free_capacity", "free"))));
 
@@ -607,6 +629,12 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
             return isNaN(n) ? 0 : n;
         };
 
+        // the sprint is measured in points, or by its items when none of them carries an
+        // estimate (RestApiScrumEstimate on the server)
+        const byItems = s.unit === "items";
+        const unit = byItems
+            ? this._i18n("webexpress.webapp:scrum.items", "items")
+            : "pts";
         const committed = num(s.committedPoints);
         const completed = num(s.completedPoints);
         const capacity = num(s.capacity);
@@ -631,6 +659,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
             start: s.start || null,
             end: s.end || null,
 
+            unit, byItems,
             committed, completed, capacity,
             totalItems, completedItems,
             daysTotal, daysElapsed, daysLeft,
@@ -824,7 +853,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
      */
     _renderProgress(v) {
         const sec = this._buildSection(this._i18n("webexpress.webapp:scrum.progress", "Progress"));
-        sec.appendChild(this._buildMetric(v.completed, "/ " + v.committed + " pts"));
+        sec.appendChild(this._buildMetric(v.completed, "/ " + v.committed + " " + v.unit));
         sec.appendChild(this._buildBar(v.progressPct));
 
         const caption = this._buildCaption(
@@ -843,14 +872,14 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
      */
     _renderCapacity(v) {
         const sec = this._buildSection(this._i18n("webexpress.webapp:scrum.capacity", "Capacity"));
-        sec.appendChild(this._buildMetric(v.committed, "/ " + v.capacity + " pts"));
+        sec.appendChild(this._buildMetric(v.committed, "/ " + v.capacity + " " + v.unit));
         sec.appendChild(this._buildBar(v.capacityPct, v.overbooked));
 
         const captionKey = v.overbooked
             ? "webexpress.webapp:scrum.over_capacity"
             : "webexpress.webapp:scrum.free_capacity";
         const captionFallback = v.overbooked ? "over capacity" : "free";
-        sec.appendChild(this._buildCaption(v.capacityDelta + " pts " + this._i18n(captionKey, captionFallback)));
+        sec.appendChild(this._buildCaption(v.capacityDelta + " " + v.unit + " " + this._i18n(captionKey, captionFallback)));
 
         return sec;
     }
@@ -921,7 +950,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
                 const dot = this._svgDot(xd(p.day), ys(p.remaining), p.now ? "marker" : "point");
 
                 const tip = this._svg("title");
-                tip.textContent = this._pointLabel(p, startDate);
+                tip.textContent = this._pointLabel(p, startDate, v.unit);
                 dot.appendChild(tip);
 
                 svg.appendChild(dot);
@@ -950,7 +979,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
             const tip = this._svg("title");
             tip.textContent = this._i18n("webexpress.webapp:scrum.day_short", "Day") + " " + i
                 + (dateLabel ? " · " + dateLabel : "")
-                + " · " + this._formatPoints(v.actual[i]) + " pts";
+                + " · " + this._formatPoints(v.actual[i]) + " " + v.unit;
             dot.appendChild(tip);
 
             svg.appendChild(dot);
@@ -997,12 +1026,13 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
 
     /**
      * Returns the hover text of a measured point: the item completed and when, or today,
-     * and the points still open.
+     * and the work still open.
      * @param {Object} p - The point.
      * @param {Date|null} startDate - The start of the sprint.
+     * @param {string} unit - The label of the unit the sprint is measured in.
      * @returns {string}
      */
-    _pointLabel(p, startDate) {
+    _pointLabel(p, startDate, unit) {
         const at = this._parseDate(p.at);
         let when = null;
 
@@ -1020,7 +1050,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
             ? this._i18n("webexpress.webapp:scrum.today", "Today")
             : [p.key, p.title].filter((x) => x).join(" ");
 
-        return [head, when, this._formatPoints(p.remaining) + " pts"]
+        return [head, when, this._formatPoints(p.remaining) + " " + unit]
             .filter((x) => x)
             .join(" · ");
     }

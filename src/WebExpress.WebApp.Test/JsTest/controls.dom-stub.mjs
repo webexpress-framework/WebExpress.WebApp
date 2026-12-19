@@ -153,6 +153,8 @@ class Element {
         this.removeAttribute("open");
         this.dispatchEvent({ type: "close" });
     }
+    // the Web Animations API: the stub runs no animation, so an element has none running
+    getAnimations() { return []; }
     showPopover() {
         if (!this.hasAttribute("popover")) { throw new TypeError("popover attribute required"); }
         if (this._popoverOpen) { return; }

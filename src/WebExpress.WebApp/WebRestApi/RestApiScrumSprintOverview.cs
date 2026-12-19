@@ -43,17 +43,25 @@
         public int DaysElapsed { get; set; }
 
         /// <summary>
-        /// Gets or sets the maximum number of elements that can be contained.
+        /// Gets or sets the unit the capacity, the committed and completed figures and the
+        /// burndown are measured in: <see cref="RestApiScrumEstimate.Points"/>, or
+        /// <see cref="RestApiScrumEstimate.Items"/> when no item of the sprint carries an
+        /// estimate and the sprint is measured by the number of its items.
+        /// </summary>
+        public string Unit { get; set; } = RestApiScrumEstimate.Points;
+
+        /// <summary>
+        /// Gets or sets the capacity of the sprint, in <see cref="Unit"/>.
         /// </summary>
         public int Capacity { get; set; }
 
         /// <summary>
-        /// Gets or sets the total number of points that have been committed.
+        /// Gets or sets the committed work of the sprint, in <see cref="Unit"/>.
         /// </summary>
         public int CommittedPoints { get; set; }
 
         /// <summary>
-        /// Gets or sets the number of points that have been completed.
+        /// Gets or sets the completed work of the sprint, in <see cref="Unit"/>.
         /// </summary>
         public int CompletedPoints { get; set; }
 

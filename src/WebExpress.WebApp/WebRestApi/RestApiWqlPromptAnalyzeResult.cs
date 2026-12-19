@@ -44,6 +44,13 @@ namespace WebExpress.WebApp.WebRestApi
         public string ErrorMessage { get; set; }
 
         /// <summary>
+        /// Gets or sets whether the submitted statement can be executed, semantic checks
+        /// included. It is null unless the client asked for the verdict of a submission, since
+        /// a statement being typed passes through semantic errors.
+        /// </summary>
+        public bool? IsValid { get; set; }
+
+        /// <summary>
         /// Gets or sets the part of the current token before the cursor; the
         /// client uses it to replace the partial input when applying a suggestion.
         /// </summary>
@@ -95,6 +102,7 @@ namespace WebExpress.WebApp.WebRestApi
                 suggestions = Suggestions,
                 calls = Calls,
                 errorMessage = ErrorMessage,
+                isValid = IsValid,
                 prefix = Prefix,
                 attribute = Attribute,
                 quoted = Quoted

@@ -1,11 +1,13 @@
-using System.Linq;
+﻿using System.Linq;
 using WebExpress.WebApp.WebControl;
 using WebExpress.WebApp.WebPage;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebApp.WebTheme;
 using WebExpress.WebCore;
 using WebExpress.WebCore.Internationalization;
+using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebComponent;
+using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebCore.WebPage;
 using WebExpress.WebCore.WebTheme;
@@ -89,6 +91,11 @@ namespace WebExpress.WebApp.WebSettingPage
             html.Body.Add(Breadcrumb.Render(renderContext, this));
             html.Body.Add(Prologue.Render(renderContext, this));
             html.Body.Add(SettingTab.Render(renderContext, this));
+            var notice = CreateElevationNotice(context)?.Render(renderContext, this);
+            if (notice is not null)
+            {
+                html.Body.Add(notice);
+            }
 
             var primary = WebEx.ComponentHub.FragmentManager.GetFragments<IFragmentControl, SectionBodyPrimary>
             (

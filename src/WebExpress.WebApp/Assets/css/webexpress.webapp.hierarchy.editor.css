@@ -1,0 +1,339 @@
+/* The hierarchy editor (ControlDataHierarchyEditor, webexpress.webapp.hierarchy.editor.js): a
+   toolbar with the search, the top-level drop zone shown while a row is dragged, the list as the
+   only scrolling part, and the bar of the ticked rows and the picker of the new parent below it. */
+.wx-hierarchy-editor {
+    --wx-hierarchy-editor-indent: 1.5rem;
+    --wx-hierarchy-editor-height: max(16rem, calc(100vh - 24rem));
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+}
+
+.wx-hierarchy-editor-toolbar {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+
+/* the search takes the width of the toolbar up to the figures beside it */
+.wx-hierarchy-editor-search {
+    position: relative;
+    flex: 1 1 18rem;
+    min-width: 0;
+}
+
+.wx-hierarchy-editor-search > i {
+    position: absolute;
+    left: .65rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--wx-secondary-color, #6c757d);
+    pointer-events: none;
+}
+
+.wx-hierarchy-editor-search > input {
+    padding-left: 2rem;
+}
+
+.wx-hierarchy-editor-status {
+    flex: 0 0 auto;
+    color: var(--wx-secondary-color, #6c757d);
+    font-size: .875rem;
+    white-space: nowrap;
+}
+
+.wx-hierarchy-editor-rootdrop {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    padding: .75rem;
+    border: 2px dashed var(--wx-drop-border-color, rgba(13, 110, 253, .5));
+    border-radius: var(--wx-border-radius, .375rem);
+    color: var(--wx-secondary-color, #6c757d);
+}
+
+.wx-hierarchy-editor-rootdrop.wx-hierarchy-editor-over {
+    background: var(--wx-drop-bg, rgba(13, 110, 253, .06));
+    color: var(--wx-body-color, inherit);
+}
+
+.wx-hierarchy-editor-scroll {
+    max-height: var(--wx-hierarchy-editor-height);
+    overflow: auto;
+    border: 1px solid var(--wx-border-color, #dee2e6);
+    border-radius: var(--wx-border-radius, .375rem);
+}
+
+.wx-hierarchy-editor-scroll ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.wx-hierarchy-editor-row {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    min-height: 2.25rem;
+    padding: .2rem .5rem .2rem calc(.5rem + var(--wx-hierarchy-editor-depth, 0) * var(--wx-hierarchy-editor-indent));
+    border-bottom: 1px solid var(--wx-border-color-translucent, rgba(0, 0, 0, .06));
+    cursor: pointer;
+    user-select: none;
+}
+
+.wx-hierarchy-editor-row[draggable="true"] {
+    cursor: grab;
+}
+
+.wx-hierarchy-editor-row:hover {
+    background: var(--wx-tertiary-bg, rgba(0, 0, 0, .03));
+}
+
+.wx-hierarchy-editor-row.wx-hierarchy-editor-ticked {
+    background: rgba(var(--wx-primary-rgb, 13, 110, 253), .08);
+}
+
+.wx-hierarchy-editor-row.wx-hierarchy-editor-current {
+    box-shadow: inset 3px 0 0 0 var(--wx-primary, #0d6efd);
+}
+
+.wx-hierarchy-editor-row.wx-hierarchy-editor-dragging {
+    opacity: .45;
+}
+
+.wx-hierarchy-editor-row.wx-hierarchy-editor-into {
+    background: var(--wx-drop-bg, rgba(13, 110, 253, .06));
+    outline: 2px dashed var(--wx-drop-border-color, rgba(13, 110, 253, .5));
+    outline-offset: -2px;
+}
+
+.wx-hierarchy-editor-row.wx-hierarchy-editor-above {
+    box-shadow: inset 0 var(--wx-drop-line-width, 3px) 0 0 var(--wx-drop-line-color, #0d6efd);
+}
+
+.wx-hierarchy-editor-row.wx-hierarchy-editor-below {
+    box-shadow: inset 0 calc(-1 * var(--wx-drop-line-width, 3px)) 0 0 var(--wx-drop-line-color, #0d6efd);
+}
+
+.wx-hierarchy-editor-row.wx-hierarchy-editor-blocked {
+    background: var(--wx-drop-blocked-bg, rgba(220, 53, 69, .08));
+    cursor: no-drop;
+}
+
+.wx-hierarchy-editor-toggle {
+    flex: 0 0 1.5rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--wx-border-radius-sm, 4px);
+    background: transparent;
+    color: inherit;
+}
+
+button.wx-hierarchy-editor-toggle:hover {
+    background: var(--wx-secondary-bg, rgba(0, 0, 0, .08));
+}
+
+.wx-hierarchy-editor-tick {
+    flex: 0 0 auto;
+    margin: 0;
+    cursor: pointer;
+}
+
+/* two classes: a content stylesheet's img { height: auto } would draw a picture at its natural size */
+.wx-hierarchy-editor .wx-hierarchy-editor-icon {
+    flex: 0 0 auto;
+    width: 1.2em;
+    height: 1.2em;
+}
+
+/* label, description and path share one line, so a list of matches is as dense as the tree */
+.wx-hierarchy-editor-text {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.wx-hierarchy-editor-label {
+    flex: 0 0 auto;
+    font-weight: 600;
+}
+
+.wx-hierarchy-editor-description {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wx-hierarchy-editor-path {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: .8rem;
+    color: var(--wx-secondary-color, #6c757d);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.wx-hierarchy-editor-path > i {
+    margin-right: .25rem;
+}
+
+.wx-hierarchy-editor-count {
+    flex: 0 0 auto;
+    background: var(--wx-secondary-bg, #e9ecef);
+    color: var(--wx-body-color, #212529);
+    font-weight: 500;
+}
+
+.wx-hierarchy-editor-currentbadge {
+    flex: 0 0 auto;
+    background: rgba(var(--wx-primary-rgb, 13, 110, 253), .12);
+    color: var(--wx-primary-text-emphasis, #052c65);
+    font-weight: 500;
+}
+
+.wx-hierarchy-editor-actions {
+    flex: 0 0 auto;
+    display: inline-flex;
+    gap: .125rem;
+    visibility: hidden;
+}
+
+.wx-hierarchy-editor-row:hover .wx-hierarchy-editor-actions,
+.wx-hierarchy-editor-row:focus-within .wx-hierarchy-editor-actions,
+.wx-hierarchy-editor-row.wx-hierarchy-editor-ticked .wx-hierarchy-editor-actions {
+    visibility: visible;
+}
+
+.wx-hierarchy-editor-action {
+    padding: .1rem .4rem;
+    color: var(--wx-secondary-color, #6c757d);
+}
+
+.wx-hierarchy-editor-action:hover {
+    color: var(--wx-body-color, #212529);
+    background: var(--wx-secondary-bg, rgba(0, 0, 0, .08));
+}
+
+.wx-hierarchy-editor-note,
+.wx-hierarchy-editor-more {
+    padding: .4rem .5rem .4rem calc(2.5rem + var(--wx-hierarchy-editor-depth, 0) * var(--wx-hierarchy-editor-indent));
+    color: var(--wx-secondary-color, #6c757d);
+    border-bottom: 1px solid var(--wx-border-color-translucent, rgba(0, 0, 0, .06));
+}
+
+.wx-hierarchy-editor-more {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.wx-hierarchy-editor-bar {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+    padding: .5rem .75rem;
+    border-radius: var(--wx-border-radius, .375rem);
+    background: rgba(var(--wx-primary-rgb, 13, 110, 253), .08);
+}
+
+.wx-hierarchy-editor-bar-count {
+    font-weight: 600;
+    margin-right: auto;
+}
+
+.wx-hierarchy-editor-bar .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+}
+
+.wx-hierarchy-editor-picker {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    padding: .75rem;
+    border: 1px solid var(--wx-border-color, #dee2e6);
+    border-radius: var(--wx-border-radius, .375rem);
+    background: var(--wx-body-bg, #fff);
+}
+
+.wx-hierarchy-editor-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+}
+
+.wx-hierarchy-editor-picker-title {
+    font-weight: 600;
+}
+
+/* in the column of the picker a flex basis would be the height of the field */
+.wx-hierarchy-editor-picker .wx-hierarchy-editor-search {
+    flex: 0 0 auto;
+}
+
+.wx-hierarchy-editor-picker-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 16rem;
+    overflow: auto;
+}
+
+.wx-hierarchy-editor-option {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    width: 100%;
+    padding: .35rem .5rem;
+    border: 0;
+    border-radius: var(--wx-border-radius-sm, 4px);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+}
+
+.wx-hierarchy-editor-option:hover:not(:disabled),
+.wx-hierarchy-editor-option:focus-visible {
+    background: rgba(var(--wx-primary-rgb, 13, 110, 253), .08);
+}
+
+.wx-hierarchy-editor-option:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.wx-hierarchy-editor-picker-note {
+    padding: .35rem .5rem;
+    font-size: .875rem;
+    color: var(--wx-secondary-color, #6c757d);
+}
+
+.wx-hierarchy-editor-message {
+    margin: 0;
+    padding: .5rem .75rem;
+}
+
+/* the drag image of several rows; it lies off screen for the moment the browser copies it */
+.wx-hierarchy-editor-ghost {
+    position: fixed;
+    top: -100px;
+    left: 0;
+    padding: .25rem .75rem;
+    border-radius: var(--wx-border-radius, .375rem);
+    background: var(--wx-primary, #0d6efd);
+    color: #fff;
+    font-weight: 600;
+}

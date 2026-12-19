@@ -4,9 +4,9 @@
 webexpress.webui.I18N.register("de", "webexpress.webapp", {
 
     "dropdown.search.placeholder": "Suche...",
-    "dropdown.starred": "Gesternt",
-    "dropdown.star": "Sternen",
-    "dropdown.unstar": "Stern entfernen",
+    "dropdown.favorites": "Favoriten",
+    "dropdown.favorite.add": "Zu Favoriten hinzufügen",
+    "dropdown.favorite.remove": "Aus Favoriten entfernen",
     "search.suggestion.empty": "Keine Treffer gefunden.",
 
     "statustask.none": "Unbekannt",
@@ -90,7 +90,6 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     // wql
     "wql.input.label": "WQL-Abfrage",
     "wql.placeholder": "wql",
-    "wql.status.initializing": "Initialisiere...",
     "wql.status.ready": "Bereit.",
     "wql.status.sent": "Gültige Abfrage gesendet.",
     "wql.status.unchecked": "Abfrage ungeprüft gesendet.",
@@ -292,6 +291,10 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "scrum.menu.move_to": "Verschieben nach",
     "scrum.menu.move_n_to": "{n} Elemente verschieben nach",
     "scrum.menu.start_sprint": "Sprint starten",
+    "scrum.menu": "Optionen",
+    "scrum.menu.edit_named": "{name} bearbeiten",
+    "scrum.menu.complete_named": "{name} abschließen",
+    "scrum.menu.start_named": "{name} starten",
     "scrum.menu.complete_sprint": "Sprint abschließen",
     "scrum.menu.edit_sprint": "Sprint bearbeiten",
     "scrum.menu.delete_sprint": "Sprint löschen",
@@ -305,6 +308,9 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "scrum.confirm.remove_from_active.title": "Aus aktivem Sprint entfernen?",
     "scrum.confirm.remove_from_active.prompt": "Möchten Sie dieses Element wirklich aus dem aktiven Sprint „{sprint}\" entfernen?",
     "scrum.confirm.remove_from_active.prompt_n": "Möchten Sie wirklich {n} Elemente aus dem aktiven Sprint „{sprint}\" entfernen?",
+
+    // scrum assign and estimate dialog
+    "scrum.warning.active_sprint": "Dieses Element gehört zum aktiven Sprint „{sprint}\". Eine Änderung von Zuständigkeit oder Schätzung verändert den laufenden Sprint.",
 
     // scrum sprint dialog fields
     "scrum.field.name": "Sprint-Name",
@@ -329,7 +335,6 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "scrum.field.assignee": "Zugewiesen an",
     "scrum.field.points": "Story Points",
     "scrum.assignee.unassigned": "Nicht zugewiesen",
-    "scrum.assignee.search": "Personen suchen…",
 
     // scrum team workload
     "scrum.team.title": "Sprint-Team",
@@ -359,6 +364,37 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "table.selection.toolbar": "Aktionen für die ausgewählten Zeilen",
     "tree.heading": "Baum",
     "tree.move.rejected": "Das Verschieben wurde nicht gespeichert und zurückgenommen.",
+    "hierarchy.editor.heading": "Hierarchie",
+    "hierarchy.editor.search": "Suchen",
+    "hierarchy.editor.matches": "{0} Treffer",
+    "hierarchy.editor.toplevelcount": "{0} auf oberster Ebene",
+    "hierarchy.editor.toplevel": "Oberste Ebene",
+    "hierarchy.editor.rootdrop": "Hier ablegen, um auf die oberste Ebene zu verschieben",
+    "hierarchy.editor.loading": "Wird geladen ...",
+    "hierarchy.editor.failed": "Die Knoten konnten nicht geladen werden.",
+    "hierarchy.editor.empty": "Es gibt noch keine Knoten.",
+    "hierarchy.editor.nomatch": "Kein Knoten passt zur Suche.",
+    "hierarchy.editor.more": "Mehr anzeigen ({0} weitere)",
+    "hierarchy.editor.expand": "Aufklappen",
+    "hierarchy.editor.collapse": "Zuklappen",
+    "hierarchy.editor.tick": "{0} markieren",
+    "hierarchy.editor.current": "Aktuell",
+    "hierarchy.editor.children": "{0} darunter",
+    "hierarchy.editor.count": "{0} Knoten",
+    "hierarchy.editor.ticked": "{0} markiert",
+    "hierarchy.editor.move": "Verschieben nach ...",
+    "hierarchy.editor.moveroot": "Auf oberste Ebene verschieben",
+    "hierarchy.editor.clear": "Aufheben",
+    "hierarchy.editor.cancel": "Abbrechen",
+    "hierarchy.editor.open": "In neuem Tab öffnen",
+    "hierarchy.editor.picker.title": "{0} verschieben unter ...",
+    "hierarchy.editor.picker.search": "Neues übergeordnetes Element suchen",
+    "hierarchy.editor.picker.root": "Oberste Ebene (ohne übergeordnetes Element)",
+    "hierarchy.editor.picker.invalid": "Ein Knoten kann nicht unter sich selbst oder einen seiner Nachfahren verschoben werden.",
+    "hierarchy.editor.picker.narrow": "{0} insgesamt. Tippen Sie, um die Liste einzugrenzen.",
+    "hierarchy.editor.result.moved": "Verschoben unter {1}: {0}",
+    "hierarchy.editor.result.refused": "Nicht verschoben: {0}. {1}",
+    "hierarchy.editor.move.failed": "Das Verschieben wurde nicht gespeichert.",
 
     // paging (the info line the paged data controls render below their content)
     "paging.info": "Seite {0} von {1} / {2} von {3} Einträgen",
@@ -480,6 +516,8 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     // tags
     "tag.title": "Schlagwörter",
     "tag.edit": "Schlagwörter bearbeiten",
+    "tag.hint": "Schlagwort eingeben und mit Enter übernehmen oder ein vorhandenes auswählen.",
+    "tag.placeholder": "Schlagwort hinzufügen…",
 
     // link surface: the relations of one object
     "relation.title": "Verknüpfungen",

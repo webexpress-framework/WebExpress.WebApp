@@ -54,6 +54,49 @@ namespace WebExpress.WebApp.Test.WebRestApi
             JsonDocument.Parse(Encoding.UTF8.GetString((byte[])content));
 
         /// <summary>
+        /// Verifies that a locked row - held by the resource itself, its owner's rights - is
+        /// answered with its mark, and that changing or revoking it is refused (409) without
+        /// touching the store.
+        /// </summary>
+        [Fact]
+        public void LockedRow_IsShownButNeitherChangedNorRevoked()
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var seed = new List<RestApiPermissionItem>
+            {
+                new() { GroupId = "owner", GroupName = "Elaine Marley", PolicyId = "p3", PolicyName = "class_admin_policy", Locked = true, Badge = "Owner" },
+                new() { GroupId = "g1", GroupName = "IT Support", PolicyId = "p1", PolicyName = "class_edit_policy" }
+            };
+            var api = new TestRestApiPermission(seed);
+
+            // act
+            var retrieved = api.Retrieve(UnitTestControlFixture.CreateRequestMock("", "https://example.com/"));
+            var updated = api.Update(UnitTestControlFixture.CreateRequestMock
+            (
+                "PUT /owner HTTP/1.1\r\n" +
+                "Host: localhost\r\n" +
+                "Content-Type: application/json\r\n" +
+                "\r\n" +
+                "{\"policyIds\":[\"p1\"]}",
+                "https://example.com/owner"
+            ));
+            var deleted = api.Delete(UnitTestControlFixture.CreateRequestMock("", "https://example.com/owner"));
+
+            // validation
+            using var doc = Parse(retrieved.Content);
+            var items = doc.RootElement.GetProperty("items").EnumerateArray().ToList();
+            Assert.True(items[0].GetProperty("locked").GetBoolean());
+            Assert.Equal("Owner", items[0].GetProperty("badge").GetString());
+            Assert.Equal(JsonValueKind.Null, items[1].GetProperty("badge").ValueKind);
+            Assert.False(items[1].GetProperty("locked").GetBoolean());
+            Assert.Equal(409, updated.Status);
+            Assert.Equal(409, deleted.Status);
+            Assert.Equal(["owner", "g1"], api.Assignments.Select(x => x.GroupId));
+            Assert.Equal(["p3", "p1"], api.Assignments.Select(x => x.PolicyId));
+        }
+
+        /// <summary>
         /// Verifies that <c>GET</c> projects the seeded pairs onto one entry
         /// per group and reports the total and the assigned groups.
         /// </summary>

@@ -396,6 +396,27 @@ test("permission offers the revoke entry in the options menu of every row", asyn
     assert.equal(options[0].groupId, "g1");
 });
 
+test("permission shows a locked row read-only, with its badge and without the revoke entry", async () => {
+    const rt = load();
+    stubFetch(rt, [
+        { groupId: "owner", groupName: "Elaine Marley", policyIds: ["p3"], locked: true, badge: "Owner" },
+        { groupId: "g1", groupName: "IT Support", policyIds: ["p1"] }
+    ]);
+
+    const ctrl = new rt.wxapp.PermissionCtrl(createHost(rt));
+    await settle();
+
+    assert.equal(ctrl._rows[0].options, null, "a locked row has nothing to revoke");
+    assert.equal(ctrl._rows[0].cells[1].options.editable, false, "its chips are read-only");
+    assert.equal(ctrl._rows[1].options.length, 1, "the other rows keep their menu");
+    assert.equal(ctrl._rows[1].cells[1].options, undefined, "and their column's inline edit");
+    assert.ok(ctrl._body.children[0].textContent.includes("class_admin_policy"), "the locked row is shown");
+    assert.equal(ctrl._rows[0].cells[0].html, true, "the badge travels as markup");
+    assert.match(ctrl._rows[0].cells[0].content, /^Elaine Marley<span class="badge[^"]*">Owner<\/span>$/, "beside the name");
+    assert.equal(ctrl._rows[0].cells[0].text, "Elaine Marley", "the cell's text stays the plain name");
+    assert.equal(ctrl._rows[1].cells[0].content, "IT Support", "a row without a badge is its name");
+});
+
 test("permission readonly drops the toolbar, the options and the inline edit", async () => {
     const rt = load();
     stubFetch(rt, [{ groupId: "g1", groupName: "IT Support", policyIds: ["p1"] }]);

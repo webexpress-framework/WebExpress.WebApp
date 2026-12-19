@@ -34,7 +34,8 @@ test("normalize list completes each member and defaults to empty", () => {
         color: "#888",
         image: null,
         points: 8,
-        completed: 3
+        completed: 3,
+        unit: "points"
     }]);
 
     assert.deepEqual(wxapp.scrumTeamModel.normalizeList(null), []);
@@ -131,4 +132,14 @@ test("model loads the members through a service end to end", async () => {
     assert.deepEqual(members.map(m => m.id), ["grace", "emma"]);
     assert.equal(wxapp.scrumTeamModel.totalPoints(members), 21);
     assert.equal(wxapp.scrumTeamModel.completedPoints(members), 13);
+});
+
+test("the unit is points unless every member counts in items", () => {
+    const { wxapp } = load();
+    const items = wxapp.scrumTeamModel.normalizeList([{ name: "A", points: 2, unit: "items" }, { name: "B", points: 1, unit: "items" }]);
+    assert.equal(items[0].unit, "items");
+    assert.equal(wxapp.scrumTeamModel.unitOf(items), "items");
+    assert.equal(wxapp.scrumTeamModel.unitOf(wxapp.scrumTeamModel.normalizeList([{ name: "A", points: 2 }])), "points");
+    assert.equal(wxapp.scrumTeamModel.normalizeMember({ name: "A", unit: "bogus" }).unit, "points");
+    assert.equal(wxapp.scrumTeamModel.unitOf([]), "points");
 });

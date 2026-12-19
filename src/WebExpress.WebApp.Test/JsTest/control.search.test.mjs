@@ -102,3 +102,15 @@ test("AdvancedSearch reports the WQL text when switching to WQL mode", () => {
     assert.equal(filters[0].searchType, "wql");
     assert.equal(filters[0].value, "priority > 2", "the query is read from the prompt, not from its contenteditable");
 });
+
+test("AdvancedSearch keeps the basic term when the input's native change fires on blur", () => {
+    const rt = runtime();
+    const ctrl = search(rt, "blur", "basic");
+    ctrl._basicCtrl.value = "printer";
+    const filters = [];
+    ctrl._element.addEventListener(rt.wx.Event.CHANGE_FILTER_EVENT, (e) => filters.push(e.detail));
+    const input = ctrl._basicHost.childNodes[0];
+    ctrl._element.dispatchEvent({ type: "change", target: input });
+    assert.equal(filters.length, 1);
+    assert.equal(filters[0].value, "printer", "a change without detail reports the term, not an empty one");
+});

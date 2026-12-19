@@ -16,8 +16,10 @@ webexpress.webapp.ServiceRegistry.register("rest", (descriptor) => {
 // the WebUI controls reach the network through their transport; on a WebApp page that
 // transport is the service layer, so a frame, a dialog, an inline editor or an upload
 // shares its result contract and reports on its error channel like every data control.
-// An upload keeps the built-in progress reporting and only adds the report.
+// An upload keeps the built-in progress reporting and only adds the report. The service
+// layer runs the transport's middlewares itself, around every request it sends.
 webexpress.webui.Transport.use({
+    intercepts: true,
     request: (url, init) => webexpress.webapp.ServiceRegistry.request(url, init),
     upload: (url, body, options) => webexpress.webui.Transport.builtIn.upload(url, body, Object.assign({}, options, { report: false })).then((result) => {
         if (!result.ok && result.error.kind !== "abort") {

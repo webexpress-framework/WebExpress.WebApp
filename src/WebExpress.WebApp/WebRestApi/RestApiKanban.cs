@@ -439,9 +439,10 @@ namespace WebExpress.WebApp.WebRestApi
         /// A query representing the filtered set of items; the unchanged query
         /// when no filter is set.
         /// </returns>
+        /// <exception cref="RestApiRefusal">The filter has an error.</exception>
         protected virtual IQuery<TIndexItem> ApplyWql(string wql, IQuery<TIndexItem> query, IRequest request)
         {
-            var filter = ToQuery(wql);
+            var filter = ToQuery(wql, request);
 
             return filter is not null ? query.And(filter) : query;
         }
@@ -460,8 +461,12 @@ namespace WebExpress.WebApp.WebRestApi
         /// decided in one place.
         /// </summary>
         /// <param name="wql">The WQL text.</param>
-        /// <returns>The query, or null for an empty or unparsable text.</returns>
-        protected IQuery<TIndexItem> ToQuery(string wql)
+        /// <param name="request">The request, whose language a refusal is written in, or null.</param>
+        /// <returns>The query, or null for an empty text.</returns>
+        /// <exception cref="RestApiRefusal">
+        /// The text has an error. Taken for no filter, it would put every card on the board.
+        /// </exception>
+        protected IQuery<TIndexItem> ToQuery(string wql, IRequest request = null)
         {
             if (string.IsNullOrWhiteSpace(wql))
             {
@@ -470,7 +475,12 @@ namespace WebExpress.WebApp.WebRestApi
 
             var statement = CreateWqlParser().Parse(wql);
 
-            return statement is null || statement.HasErrors ? null : statement.ToQuery(QueryMode);
+            if (statement.HasErrors)
+            {
+                throw Refuse(statement, request);
+            }
+
+            return statement.ToQuery(QueryMode);
         }
     }
 }

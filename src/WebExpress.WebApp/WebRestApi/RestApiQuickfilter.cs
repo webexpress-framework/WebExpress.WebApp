@@ -279,8 +279,14 @@ namespace WebExpress.WebApp.WebRestApi
         /// <see cref="QueryMode"/>, for instance to count the matches shown as a badge.
         /// </summary>
         /// <param name="criteria">The WQL criteria.</param>
-        /// <returns>The query, or null for empty or unparsable criteria.</returns>
-        protected IQuery<TIndexItem> ToQuery(string criteria)
+        /// <param name="request">The request, whose language a refusal is written in, or null.</param>
+        /// <returns>The query, or null for empty criteria.</returns>
+        /// <exception cref="RestApiRefusal">
+        /// The criteria have an error. Taken for no criteria, they would count every record; a
+        /// caller that keeps the bar usable despite one broken filter catches the refusal for
+        /// that filter.
+        /// </exception>
+        protected IQuery<TIndexItem> ToQuery(string criteria, IRequest request = null)
         {
             if (string.IsNullOrWhiteSpace(criteria))
             {
@@ -289,7 +295,12 @@ namespace WebExpress.WebApp.WebRestApi
 
             var statement = CreateWqlParser().Parse(criteria);
 
-            return statement is null || statement.HasErrors ? null : statement.ToQuery(QueryMode);
+            if (statement.HasErrors)
+            {
+                throw Refuse(statement, request);
+            }
+
+            return statement.ToQuery(QueryMode);
         }
 
         /// <summary>

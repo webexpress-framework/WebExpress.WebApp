@@ -261,14 +261,43 @@ webexpress.webapp.PermissionCtrl = class extends webexpress.webapp.TableCtrl {
      */
     _buildRow(entry) {
         const policyIds = webexpress.webapp.permissionModel.policyIds(entry);
+        // a locked row is held by the resource itself (its owner's rights): it is shown
+        // like every other row, but its chips are read-only and it has nothing to revoke
+        const locked = this._readonly || entry.locked === true;
 
         return {
             id: entry.groupId,
             cells: [
-                { content: entry.groupName || entry.groupId },
-                { content: policyIds.join(";") }
+                this._buildNameCell(entry),
+                entry.locked === true
+                    ? { content: policyIds.join(";"), options: { editable: false } }
+                    : { content: policyIds.join(";") }
             ],
-            options: this._readonly ? null : [this._buildRevokeOption(entry)]
+            options: locked ? null : [this._buildRevokeOption(entry)]
+        };
+    }
+
+    /**
+     * Builds the name cell: the name, followed by the badge the entry carries (the role of
+     * the row, "Owner" say), if any. The badge travels as markup the table parses, because
+     * the table keeps its rows as data it serializes, which a node would break; the name is
+     * escaped into it and stays the cell's text, which sorting and searching read.
+     * @param {object} entry - The entry record.
+     * @returns {object} The cell descriptor.
+     */
+    _buildNameCell(entry) {
+        const name = entry.groupName || entry.groupId;
+
+        if (!entry.badge) {
+            return { content: name };
+        }
+
+        const html = webexpress.webui.Html;
+
+        return {
+            content: `${html.escape(name)}<span class="badge text-bg-secondary ms-2">${html.escape(entry.badge)}</span>`,
+            html: true,
+            text: name
         };
     }
 

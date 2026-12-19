@@ -1,11 +1,14 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebAttribute;
 using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebRestApi;
 using WebExpress.WebIndex;
 using WebExpress.WebIndex.Wql;
+using WebExpress.WebIndex.Wql.Predicate;
 
 namespace WebExpress.WebApp.WebRestApi
 {
@@ -109,6 +112,21 @@ namespace WebExpress.WebApp.WebRestApi
                     var offset = Math.Max(0, Math.Min(pos - currentToken.Token.Offset, currentToken.Token.Value.Length));
                     prefix = currentToken.Token.Value[..offset];
                 }
+                else if (currentToken is null)
+                {
+                    // the lookahead reads no token from a keyword begun but not yet complete (the
+                    // "a" of "and" after a condition), so a single word between the last token
+                    // and the cursor is the prefix the suggestions are narrowed by and the prompt
+                    // replaces, rather than inserting the keyword after it
+                    var start = lastToken is null ? 0 : lastToken.Token.Offset + lastToken.Token.Length;
+                    var tail = start <= pos && pos <= wql.Length ? wql[start..pos] : "";
+                    var word = Regex.Match(tail, @"^\s*([\p{L}\p{M}\p{N}_]+)$");
+
+                    if (word.Success)
+                    {
+                        prefix = word.Groups[1].Value;
+                    }
+                }
 
                 // find the current attribute (look backwards for the last attribute-type token);
                 // the arguments of a predicate belong to no attribute, so the search ends at its name
@@ -146,6 +164,29 @@ namespace WebExpress.WebApp.WebRestApi
                 var errorMessage = ila.IsValidSoFar || incomplete
                     ? null
                     : "Query is invalid or incomplete.";
+
+                // a submitted statement is judged as it will be executed: the lookahead lets an
+                // unknown attribute or an unconvertible literal pass, since a statement being
+                // typed passes through them, but the endpoint that runs it refuses them
+                bool? isValid = null;
+
+                if (bool.TryParse(request.GetParameter("final")?.Value, out var final) && final)
+                {
+                    try
+                    {
+                        var statement = GetStatement(parser, wql, request);
+
+                        isValid = !statement.HasErrors;
+                        errorMessage = statement.HasErrors
+                            ? I18N.Translate(request, statement.Error.Message)
+                            : null;
+                    }
+                    catch (WqlPredicateException)
+                    {
+                        // a predicate that fails for a reason other than its arguments says
+                        // nothing about the statement, so the verdict stays open
+                    }
+                }
 
                 // the cursor sits inside an open string literal when an odd
                 // number of quotation tokens precedes it
@@ -187,6 +228,21 @@ namespace WebExpress.WebApp.WebRestApi
 
                 suggestions = suggestions.Distinct().ToList();
 
+                // punctuation is offered without a prefix, so a word begun before the cursor rules it out
+                if (prefix.Length > 0)
+                {
+                    suggestions.RemoveAll(x => x is "(" or ")" or ",");
+                }
+
+                // a value can always be written as a string literal, so where one is expected
+                // and none is open the opening quote leads the suggestions, also for an attribute
+                // whose values are not known in advance
+                if (!quoted && prefix.Length == 0 && suggestionTypes.Contains(WqlExpressionType.Parameter))
+                {
+                    suggestions.Remove("\"");
+                    suggestions.Insert(0, "\"");
+                }
+
                 var preceding = referenceToken is null
                     ? []
                     : ila.Items.Take(ila.Items.ToList().IndexOf(referenceToken) + 1).ToList();
@@ -217,6 +273,7 @@ namespace WebExpress.WebApp.WebRestApi
                     CurrentExpressionType = currentExpressionType,
                     NextExpressionTypes = nextExpressionTypes,
                     ErrorMessage = errorMessage,
+                    IsValid = isValid,
                     Suggestions = suggestions,
                     Calls = calls.Distinct().Where(suggestions.Contains).ToList(),
                     Prefix = prefix,
@@ -275,6 +332,23 @@ namespace WebExpress.WebApp.WebRestApi
         }
 
         /// <summary>
+        /// Parses a submitted WQL query as the endpoint that executes it does, so that the
+        /// prompt learns of semantic errors before it applies the query.
+        /// </summary>
+        /// <param name="parser">
+        /// The parser of the request, from <see cref="RestApiWql{TIndexItem}.CreateWqlParser"/>,
+        /// which knows the predicates the executing endpoint knows.
+        /// </param>
+        /// <param name="wql">The submitted WQL query.</param>
+        /// <param name="request">The request context.</param>
+        /// <returns>The parsed statement with its first error, if any.</returns>
+        /// <exception cref="WqlPredicateException">A predicate failed while it bound its arguments.</exception>
+        protected virtual IWqlStatement<TIndexItem> GetStatement(WqlParser<TIndexItem> parser, string wql, IRequest request)
+        {
+            return parser.Parse(wql);
+        }
+
+        /// <summary>
         /// Retrieves a list of suggested values based on the specified type, prefix,
         /// and attribute.
         /// </summary>
@@ -309,7 +383,7 @@ namespace WebExpress.WebApp.WebRestApi
                 case WqlExpressionType.Function:
                     var names = type switch
                     {
-                        WqlExpressionType.Attribute => typeof(TIndexItem).GetProperties().Select(p => p.Name),
+                        WqlExpressionType.Attribute => AttributeNames(parser, prefix),
                         WqlExpressionType.Predicate => parser.PredicateNames,
                         _ => parser.FunctionNames
                     };
@@ -344,6 +418,16 @@ namespace WebExpress.WebApp.WebRestApi
                     );
                     break;
                 case WqlExpressionType.Parameter:
+                    items.AddRange
+                    (
+                        ValuesOf(parser, attribute)
+                            .Where
+                            (
+                                x =>
+                                prefix == null ||
+                                x.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                            )
+                    );
                     items.AddRange
                     (
                         GetSuggestions(prefix, attribute)
@@ -422,6 +506,162 @@ namespace WebExpress.WebApp.WebRestApi
         protected virtual IEnumerable<string> GetSuggestions(string prefix, string attribute)
         {
             return [];
+        }
+
+        /// <summary>
+        /// Returns the names of the attributes a condition may start with: the properties WQL
+        /// admits, then the attributes registered with the parser that no property hides. A
+        /// prefix that is a path (<c>Workspace.</c>, <c>Workspace.N</c>) is answered with the
+        /// properties of the object the path leads to, and the complete name of a reference
+        /// (<c>Workspace</c>) with the paths into it as well, so the prompt continues past the
+        /// reference rather than stopping at a name no condition can compare.
+        /// </summary>
+        /// <param name="parser">The parser of the request.</param>
+        /// <param name="prefix">What has been typed of the attribute so far, or null.</param>
+        /// <returns>The names.</returns>
+        private static IEnumerable<string> AttributeNames(WqlParser<TIndexItem> parser, string prefix)
+        {
+            var dot = prefix?.LastIndexOf('.') ?? -1;
+
+            if (dot >= 0)
+            {
+                return MembersOf(prefix[..dot]);
+            }
+
+            var properties = WqlPropertyMembers.Of(typeof(TIndexItem)).Select(p => p.Name).ToList();
+            var registered = parser.RegisteredAttributes
+                .Select(x => x.Name)
+                .Where(x => !properties.Contains(x, StringComparer.OrdinalIgnoreCase))
+                .OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase);
+            var names = properties.Concat(registered).ToList();
+
+            // a reference typed out in full continues into its properties
+            var reference = names.FirstOrDefault(x => string.Equals(x, prefix, StringComparison.OrdinalIgnoreCase));
+
+            return reference is null ? names : names.Concat(MembersOf(reference));
+        }
+
+        /// <summary>
+        /// Returns the paths to the properties of the object a path of references leads to.
+        /// </summary>
+        /// <param name="path">The path of references from the item, such as <c>Parent.Workspace</c>.</param>
+        /// <returns>The paths, written as the path followed by the property; empty where the
+        /// path names no reference. A collection of objects, which no condition compares, is
+        /// left out.</returns>
+        private static IEnumerable<string> MembersOf(string path)
+        {
+            var type = typeof(TIndexItem);
+
+            foreach (var segment in path.Split('.'))
+            {
+                var property = WqlPropertyMembers.Of(type)
+                    .FirstOrDefault(x => string.Equals(x.Name, segment.Trim(), StringComparison.OrdinalIgnoreCase));
+
+                if (property is null)
+                {
+                    return [];
+                }
+
+                type = property.PropertyType;
+            }
+
+            if (!IsReference(type))
+            {
+                return [];
+            }
+
+            return WqlPropertyMembers.Of(type)
+                .Where(x => !IsCollectionOfReferences(x.PropertyType))
+                .Select(x => path + "." + x.Name);
+        }
+
+        /// <summary>
+        /// Returns whether a type is a collection of objects, such as the classes of a
+        /// workspace, as opposed to a collection of values (a list of tags).
+        /// </summary>
+        /// <param name="type">The type.</param>
+        /// <returns>True for a collection whose elements are references.</returns>
+        private static bool IsCollectionOfReferences(Type type)
+        {
+            if (type == typeof(string) || !typeof(System.Collections.IEnumerable).IsAssignableFrom(type))
+            {
+                return false;
+            }
+
+            var element = type.IsArray
+                ? type.GetElementType()
+                : type.GetInterfaces().Append(type)
+                    .FirstOrDefault(x => x.IsGenericType && x.GetGenericTypeDefinition() == typeof(IEnumerable<>))
+                    ?.GetGenericArguments()[0];
+
+            return element is not null && IsReference(element);
+        }
+
+        /// <summary>
+        /// Returns whether a type is an object whose properties a path reaches: neither a value
+        /// a condition compares (a number, a text, a point in time, an id, an enumeration) nor a
+        /// collection, which a path does not follow.
+        /// </summary>
+        /// <param name="type">The type.</param>
+        /// <returns>True for a reference into an object.</returns>
+        private static bool IsReference(Type type)
+        {
+            type = Nullable.GetUnderlyingType(type) ?? type;
+
+            return !(type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)
+                || type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(DateOnly)
+                || type == typeof(TimeOnly) || type == typeof(TimeSpan) || type == typeof(Guid)
+                || typeof(System.Collections.IEnumerable).IsAssignableFrom(type));
+        }
+
+        /// <summary>
+        /// Returns the values an attribute can take by its type alone: the names of an
+        /// enumeration and the two truth values of a boolean. The attribute may be a path
+        /// (<c>Parent.State</c>), which is followed through the properties WQL admits, or an
+        /// attribute registered with the parser.
+        /// </summary>
+        /// <param name="parser">The parser of the request.</param>
+        /// <param name="attribute">The attribute the value is compared with, or null.</param>
+        /// <returns>The values; empty for any other type or an attribute that names no property.</returns>
+        private static IEnumerable<string> ValuesOf(WqlParser<TIndexItem> parser, string attribute)
+        {
+            if (string.IsNullOrWhiteSpace(attribute))
+            {
+                return [];
+            }
+
+            var type = typeof(TIndexItem);
+
+            foreach (var segment in attribute.Split('.'))
+            {
+                var property = WqlPropertyMembers.Of(type)
+                    .FirstOrDefault(x => string.Equals(x.Name, segment.Trim(), StringComparison.OrdinalIgnoreCase));
+
+                if (property is null)
+                {
+                    // a registered attribute is a single word the properties do not hide
+                    var registered = type == typeof(TIndexItem)
+                        ? parser.RegisteredAttributes.FirstOrDefault(x => string.Equals(x.Name, attribute.Trim(), StringComparison.OrdinalIgnoreCase))
+                        : null;
+
+                    if (registered is null)
+                    {
+                        return [];
+                    }
+
+                    type = registered.Type;
+
+                    break;
+                }
+
+                type = property.PropertyType;
+            }
+
+            type = Nullable.GetUnderlyingType(type) ?? type;
+
+            return type.IsEnum
+                ? Enum.GetNames(type)
+                : type == typeof(bool) ? ["true", "false"] : [];
         }
     }
 }

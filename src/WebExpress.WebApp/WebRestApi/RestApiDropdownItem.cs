@@ -69,14 +69,14 @@ namespace WebExpress.WebApp.WebRestApi
         public string Image { get; set; }
 
         /// <summary>
-        /// Gets or sets whether the user starred the item. A dropdown with a star address
-        /// (<c>ControlDataDropdown.StarUri</c>) lists starred items first, under a heading of
-        /// their own, and gives every item that carries a value a star to toggle; null leaves the
-        /// item without a star, for an item the user cannot star.
+        /// Gets or sets whether the user marked the item as favorite. A dropdown with a favorite
+        /// address (<c>ControlDataDropdown.FavoriteUri</c>) lists the favorites first, under a
+        /// heading of their own, and gives every item that carries a value a favorite toggle; null
+        /// leaves the item without one, for an item the user cannot mark as favorite.
         /// </summary>
-        [JsonPropertyName("starred")]
+        [JsonPropertyName("favorite")]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public bool? Starred { get; set; }
+        public bool? Favorite { get; set; }
 
         /// <summary>
         /// Gets or sets the group the item belongs to, shown as a heading above it. The client

@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -65,6 +66,7 @@ namespace WebExpress.WebApp.WWW.Settings.System
             AddSection(renderContext, panel, "cookies", CreateCookieRows(renderContext, headers));
             AddSection(renderContext, panel, "csrf", CreateCsrfRows(renderContext, guard));
             AddSection(renderContext, panel, "protocols", CreateProtocolRows(renderContext));
+            AddSection(renderContext, panel, "elevation", CreateElevationRows(renderContext));
 
             panel.AddPrimary(new ControlText
             {
@@ -161,6 +163,31 @@ namespace WebExpress.WebApp.WWW.Settings.System
                     $"{(endpoint.Tls ? "https" : "http")}://{endpoint.Endpoint}",
                     CreateCode([FormatProtocols(endpoint.Protocols)])
                 );
+            }
+        }
+
+        /// <summary>
+        /// Creates the rows of the confirmation the setting pages ask for: whether the password
+        /// is asked again before they open, and after how long a pause it is asked anew.
+        /// </summary>
+        /// <param name="renderContext">The context for rendering the page.</param>
+        /// <returns>The table rows.</returns>
+        private IEnumerable<IControlTableRow> CreateElevationRows(IRenderContext renderContext)
+        {
+            var enabled = _server?.Settings?.Security?.ElevateSettings ?? true;
+
+            yield return CreateRow(renderContext, "elevation.settings", enabled
+                ? CreateBadge(renderContext, "active", TypeColorBackgroundBadge.Success)
+                : CreateBadge(renderContext, "off", TypeColorBackgroundBadge.Danger));
+
+            var action = WebEx.ComponentHub?.ElevationManager?.GetAction(renderContext?.PageContext?.ApplicationContext, typeof(ManageSettingsAction));
+
+            if (enabled && action is not null)
+            {
+                yield return CreateRow(renderContext, "elevation.lifetime", CreateCode(
+                [
+                    I18N.Translate(renderContext, "webexpress.webapp:setting.security.minutes", (int)Math.Ceiling(action.Lifetime.TotalMinutes))
+                ]));
             }
         }
 

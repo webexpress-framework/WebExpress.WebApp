@@ -14,14 +14,15 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.5em;
-    height: 1.5em;
+    /* as high as a tag beside it (1.6em of the tags' 0.875em) and round like one */
+    width: 1.4em;
+    height: 1.4em;
     padding: 0;
-    margin-left: 0.2em;
+    margin-left: 0.3em;
     font-size: inherit;
     line-height: 1;
     border: 1px dashed var(--wx-border-color, #ced4da);
-    border-radius: 0.2em;
+    border-radius: 999px;
     background: transparent;
     color: var(--wx-secondary-color, #6c757d);
     cursor: pointer;
@@ -41,6 +42,35 @@
    clip this absolutely positioned overlay. */
 .wx-webapp-tag-editor {
     position: relative;
+    align-items: center;
+    gap: 0.3em;
+    min-height: 2.75rem;
+    padding: 0.4em 0.5em;
+    cursor: text;
+}
+
+/* the tags and the field flow as one line that wraps, so the field sits beside the last tag
+   instead of opening a row of its own beneath them */
+.wx-webapp-tag-editor > ul:not(.wx-tag-suggestions) {
+    display: contents;
+}
+
+.wx-webapp-tag-editor > input {
+    flex: 1 0 8em;
+    min-width: 8em;
+    height: 1.75em;
+    padding: 0 0.25em;
+}
+
+.wx-webapp-tag-editor > input::placeholder {
+    color: var(--wx-secondary-color, #6c757d);
+}
+
+/* the one line under the field that says how it is used */
+.wx-tag-editor-hint {
+    margin: 0.5rem 0 0 0;
+    color: var(--wx-secondary-color, #6c757d);
+    font-size: 0.875em;
 }
 
 .wx-webapp-tag-editor > ul.wx-tag-suggestions {
@@ -62,9 +92,17 @@
 }
 
 .wx-webapp-tag-editor > ul.wx-tag-suggestions > li.wx-tag-suggestion {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     height: auto;
     padding: 0.35rem 0.75rem;
+    /* the suggestions sit in the tag box too, so the pill rules of .wx-tag > ul > li reach
+       them; a suggestion is a menu entry, not a pill */
+    border-radius: 0;
+    font-size: inherit;
+    font-weight: normal;
+    line-height: normal;
     cursor: pointer;
     color: var(--wx-body-color);
     white-space: nowrap;
@@ -72,8 +110,22 @@
     text-overflow: ellipsis;
 }
 
+/* a dot in the color of the tag the suggestion adds: its own, else the control's color class
+   (.wx-tag-info and its siblings), else primary. The primary fallback sits in :where(), so a
+   color class on the dot outranks it whatever order the stylesheets load in */
+.wx-tag-suggestion-swatch {
+    flex: none;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+}
+
+:where(.wx-tag-suggestion-swatch) {
+    background-color: var(--wx-primary);
+}
+
+/* the active suggestion is marked by a quiet surface, so its color dot stays visible */
 .wx-webapp-tag-editor > ul.wx-tag-suggestions > li.wx-tag-suggestion:hover,
 .wx-webapp-tag-editor > ul.wx-tag-suggestions > li.wx-tag-suggestion.active {
-    background-color: var(--wx-primary);
-    color: var(--wx-white);
+    background-color: var(--wx-tertiary-bg, rgba(0, 0, 0, 0.05));
 }

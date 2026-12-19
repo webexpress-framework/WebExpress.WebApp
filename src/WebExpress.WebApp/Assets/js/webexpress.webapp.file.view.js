@@ -67,7 +67,9 @@ webexpress.webapp.FileViewCtrl = class extends webexpress.webapp.Data {
                 files: [],
                 activePane: null,
                 // the names of the files whose card shows the earlier versions
-                expanded: []
+                expanded: [],
+                // the preview addresses that did not load; their cards fall back to the glyph
+                failedImages: []
             }, seed)
         });
 
@@ -367,6 +369,17 @@ webexpress.webapp.FileViewCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
+     * Records a preview that could not be loaded, so its card shows the glyph instead.
+     * @param {string} image - The address of the preview.
+     */
+    _previewFailed(image) {
+        const failed = this.state.failedImages || [];
+        if (!failed.includes(image)) {
+            this.setState({ failedImages: failed.concat([image]) });
+        }
+    }
+
+    /**
      * Describes the card of one file.
      * @param {object} state - The current state.
      * @param {object} file - The file.
@@ -379,8 +392,18 @@ webexpress.webapp.FileViewCtrl = class extends webexpress.webapp.Data {
 
         return h("div", { key: file.name, class: "wx-file-view-card", dataset: { fileName: file.name } },
             h("div", { key: "preview", class: "wx-file-view-card-preview" },
-                file.image
-                    ? h("img", { src: file.image, alt: file.name })
+                file.image && !state.failedImages.includes(file.image)
+                    // a board of photographs loads the ones in view first; the name below
+                    // the picture is the card's label, so the picture itself is decorative.
+                    // A preview that cannot be drawn gives way to the glyph rather than
+                    // leaving the broken-image sign on the card
+                    ? h("img", {
+                        src: file.image,
+                        alt: "",
+                        loading: "lazy",
+                        decoding: "async",
+                        on: { error: () => this._previewFailed(file.image) }
+                    })
                     : h("i", { class: this._iconClass(file.icon || "file") })),
             h("a", {
                 key: "name",

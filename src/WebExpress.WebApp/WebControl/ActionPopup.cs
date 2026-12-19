@@ -40,6 +40,13 @@ namespace WebExpress.WebApp.WebControl
         public string Icon { get; set; }
 
         /// <summary>
+        /// Gets or sets the optional icon drawn in front of the heading, a
+        /// symbolic name of the icon set or a css class string. It marks the
+        /// kind of the notification, apart from the picture of the message.
+        /// </summary>
+        public string HeadingIcon { get; set; }
+
+        /// <summary>
         /// Gets or sets the lifetime of the popup in milliseconds. A
         /// negative value keeps the popup pinned until the user closes it.
         /// </summary>
@@ -102,6 +109,10 @@ namespace WebExpress.WebApp.WebControl
             {
                 htmlNode.AddUserAttribute($"data-wx-{prefix}-icon", Icon);
             }
+            if (!string.IsNullOrEmpty(HeadingIcon))
+            {
+                htmlNode.AddUserAttribute($"data-wx-{prefix}-heading-icon", HeadingIcon);
+            }
             htmlNode.AddUserAttribute
             (
                 $"data-wx-{prefix}-durability",
@@ -138,6 +149,10 @@ namespace WebExpress.WebApp.WebControl
             if (!string.IsNullOrEmpty(Icon))
             {
                 dict["icon"] = Icon;
+            }
+            if (!string.IsNullOrEmpty(HeadingIcon))
+            {
+                dict["headingIcon"] = HeadingIcon;
             }
 
             return dict;

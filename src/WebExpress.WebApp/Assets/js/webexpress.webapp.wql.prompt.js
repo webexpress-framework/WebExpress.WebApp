@@ -74,16 +74,13 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
         this._attachListeners();
         this._attachViewState(element);
 
+        // standalone (no wx-service), the prompt is a syntax-highlighting WQL editor only, with
+        // no server suggestions, history or validation, as inside the kanban filter settings
         if (this._apiUri) {
             // the history is browsed from the focused prompt only, and a page carries a
             // prompt per view - loaded at construction, each asked for the same history
             // although at most one is ever used
             this._listen(this._input, "focus", () => this._ensureHistory());
-        } else {
-            // standalone (no wx-service): the prompt is a syntax-highlighting WQL
-            // editor only, with no server suggestions, history or validation. it
-            // is used this way inside dialogs (e.g. the kanban filter settings).
-            this._setHintHtml(this._i18n("webexpress.webapp:wql.status.ready", "Ready."));
         }
     }
 
@@ -273,8 +270,9 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
         this._hint = document.createElement("small");
         this._hint.className = "form-text text-muted wx-wql-hint mt-1";
 
-        const initMsg = this._i18n("webexpress.webapp:wql.status.initializing");
-        this._setHintHtml(initMsg);
+        // nothing is loaded on construction - the history waits for the first focus - so the
+        // prompt is ready at once; an initializing state would stand until someone clicks in
+        this._setHintHtml(this._i18n("webexpress.webapp:wql.status.ready", "Ready."));
 
         formGroup.appendChild(this._hint);
         this._element.appendChild(formGroup);
@@ -886,12 +884,16 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
      * Builds an analysis request without appending path segments to query values.
      * @param {string} text - The WQL text.
      * @param {number} cursorPos - The normalized cursor position.
+     * @param {boolean} [final=false] - Asks for the verdict of a submission, semantic checks included.
      * @returns {string} The analysis URL.
      */
-    _analyzeUrl(text, cursorPos) {
+    _analyzeUrl(text, cursorPos, final = false) {
         const url = new URL(this._endpointUrl("analyze"));
         url.searchParams.set("wql", text);
         url.searchParams.set("c", String(cursorPos));
+        if (final) {
+            url.searchParams.set("final", "true");
+        }
         return url.href;
     }
 
@@ -1029,7 +1031,12 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
         // punctuation is recognised by its value, as it is offered alongside
         // other types (a closing parenthesis next to a separator, an opening
         // one next to attributes)
-        if (value === "(" || value === ")" || value === ",") {
+        if (value === '"' && !this._currentContext.quoted) {
+            // the opening quote of a value comes with its closing one, and the caret between
+            // them, where the service offers the values of the attribute next
+            this._insertReplacementAt(cursorPos, cursorPos, '""', cursorPos + 1);
+            return;
+        } else if (value === "(" || value === ")" || value === ",") {
             // the blank a chosen value leaves behind is taken back, so a list
             // reads ("a", "b") rather than ("a" , "b" )
             const blank = value === "(" ? "" : text.slice(0, cursorPos).match(/[ \t]*$/)[0];
@@ -1074,10 +1081,12 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
      * @param {number} start - Start index.
      * @param {number} end - End index.
      * @param {string} text - Replacement text.
+     * @param {number} [caret] - Where the caret lands; behind the replacement text by default.
      */
-    _insertReplacementAt(start, end, text) {
+    _insertReplacementAt(start, end, text, caret) {
         // the follow-up analysis runs at once, so the next suggestion is ready for the next Tab
-        this._edit("completion", () => this._model.replace(start, end, text), 0);
+        const selection = caret === undefined ? undefined : { anchor: caret };
+        this._edit("completion", () => this._model.replace(start, end, text, selection), 0);
     }
 
     /**
@@ -1189,8 +1198,10 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
             return { status: "unchecked" };
         }
         try {
-            const response = await this._service.request(this._analyzeUrl(text, text.length), { signal: signal });
-            if (response.ok && response.data?.isValidSoFar === false) {
+            const response = await this._service.request(this._analyzeUrl(text, text.length, true), { signal: signal });
+            // the syntax verdict lets an unknown attribute pass, since a statement being typed
+            // passes through it; a submission is refused on the semantic verdict as well
+            if (response.ok && (response.data?.isValidSoFar === false || response.data?.isValid === false)) {
                 return {
                     status: "invalid",
                     error: response.data.errorMessage || this._i18n("webexpress.webapp:wql.error.label")

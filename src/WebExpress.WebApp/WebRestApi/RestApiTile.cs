@@ -78,7 +78,7 @@ namespace WebExpress.WebApp.WebRestApi
                 var total = RetrieveTotal(query, context, request);
 
                 // paging
-                query = query.WithPaging(pageNumber * pageSize, pageSize);
+                query = query.WithPaging(RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize);
 
                 var items = RetrieveItems(query, context, request);
 
@@ -191,11 +191,17 @@ namespace WebExpress.WebApp.WebRestApi
         /// A query representing the filtered set of items that match the criteria defined by 
         /// the WQL statement.
         /// </returns>
+        /// <exception cref="RestApiRefusal">The statement has an error.</exception>
         protected virtual IQuery<TIndexItem> Filter(IWqlStatement<TIndexItem> wqlStatement, IQuery<TIndexItem> query, IRequest request)
         {
-            if (wqlStatement is null || wqlStatement.HasErrors)
+            if (wqlStatement is null)
             {
                 return query;
+            }
+
+            if (wqlStatement.HasErrors)
+            {
+                throw Refuse(wqlStatement, request);
             }
 
             return wqlStatement.ToQuery(QueryMode);

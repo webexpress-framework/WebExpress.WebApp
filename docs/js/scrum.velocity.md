@@ -40,7 +40,7 @@ The data endpoint is not spelled as an attribute. It is contributed in C# by `.D
 |----------|----------------|------|--------------------------------|-------------------------------------------
 | `GET`    | `{data}`       | —    | `VelocitySprint[]`             | Initial load and refresh.
 
-The endpoint returns the sprints in **chronological order (oldest first)**; the client keeps the trailing `data-max-sprints` entries. `VelocitySprint` objects carry `id`, `name`, `committed` and `completed`; `committed` and `completed` are coerced to non-negative integers.
+The endpoint returns the sprints in **chronological order (oldest first)**; the client keeps the trailing `data-max-sprints` entries. `VelocitySprint` objects carry `id`, `name`, `committed` and `completed`, and optionally `unit` (`points`, the default, or `items` for a sprint without estimates, counted in items); `committed` and `completed` are coerced to non-negative integers. A column's tooltip names its sprint's unit, the average is labelled in items only when every sprint counts in items.
 
 ```json
 [

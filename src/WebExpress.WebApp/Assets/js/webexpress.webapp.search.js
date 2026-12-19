@@ -296,7 +296,12 @@ webexpress.webapp.SearchCtrl = class extends webexpress.webui.Ctrl {
                 return;
             }
             if (this._basicHost.contains(e.target)) {
-                const val = (e.detail && (e.detail.value || e.detail.query)) || "";
+                // the native change of the input, fired when it loses the focus, carries no
+                // detail: its term is the one the input events already reported, never an
+                // empty one that would clear the filter the reader is about to combine
+                const val = e.detail
+                    ? (e.detail.value || e.detail.query || "")
+                    : ((this._basicCtrl && this._basicCtrl.value) || (e.target && e.target.value) || "");
                 this._dispatch(webexpress.webui.Event.CHANGE_FILTER_EVENT, {
                     value: val,
                     source: "basic",

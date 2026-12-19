@@ -24,6 +24,12 @@ namespace WebExpress.WebApp.WebControl
         Func<IRenderControlContext, bool> Readonly { get; }
 
         /// <summary>
+        /// Gets where the backlog "…" menu is placed: slot:&lt;name&gt; or a css selector;
+        /// null keeps the toolbar row.
+        /// </summary>
+        Func<IRenderControlContext, string> MenuTarget { get; }
+
+        /// <summary>
         /// Gets the icon used for active sprints.
         /// </summary>
         Func<IRenderControlContext, string> IconActive { get; }

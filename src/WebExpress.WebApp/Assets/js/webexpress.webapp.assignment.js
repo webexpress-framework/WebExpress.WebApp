@@ -17,6 +17,12 @@
  * ViewState through the data-wx-users binding. Without a binding the control owns its own
  * islands and loads itself (standalone).
  *
+ * Without a data service and without a binding the control keeps the assignee itself (local):
+ * a dialog that stores the assignment together with other values on its own save sets the
+ * assignee through value, the caller through self and a users service through users, and
+ * reads value back. A change is only drawn and announced, never sent; the row offers assign
+ * to me once it knows the caller, the search and, while someone is assigned, the removal.
+ *
  * The markup is a pure function of the state (render), patched into the host by the keyed
  * reconciler of the Data base; handlers only change the state or call a service.
  *
@@ -46,9 +52,13 @@ webexpress.webapp.AssignmentCtrl = class extends webexpress.webapp.Data {
         const services = webexpress.webapp.ServiceRegistry.fromElement(element);
         const seed = webexpress.webapp.Data.readState(element);
         const seeded = Object.prototype.hasOwnProperty.call(seed, "mayChange");
+        // a row without data service and binding has nowhere to store a change, so it keeps
+        // the assignee itself; it may be changed unless it is read-only
+        const local = !services.data && !element.getAttribute("data-wx-resource");
         const initialState = Object.assign(
-            { busy: false, pickerOpen: false, query: "", candidates: null, searchable: !!services.users },
-            webexpress.webapp.assignmentModel.normalize(seed));
+            { busy: false, pickerOpen: false, query: "", candidates: null, searchable: !!services.users, local: local },
+            webexpress.webapp.assignmentModel.normalize(seed),
+            local && !seeded ? { mayChange: element.getAttribute("data-readonly") !== "true" } : {});
 
         super(element, { state: initialState, services: services });
 
@@ -182,6 +192,51 @@ webexpress.webapp.AssignmentCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
+     * Sets the assignee the row shows, without storing or announcing it; a row bound to a
+     * service or a ViewState is redrawn from its next answer.
+     * @param {object|null} assignee - The assignee { id, name, image, initials }, or null.
+     */
+    set value(assignee) {
+        this.setState({ assignee: webexpress.webapp.assignmentModel.normalize({ assignee: assignee }).assignee });
+    }
+
+    /**
+     * Gets the caller the row offers assign to me for.
+     * @returns {object|null} A copy of the caller, or null when the row knows none.
+     */
+    get self() {
+        const self = this.state.self;
+        return self ? Object.assign({}, self) : null;
+    }
+
+    /**
+     * Sets the caller the row offers assign to me for, for a row that is built in a script
+     * and has no endpoint to answer it; null takes assign to me away.
+     * @param {object|null} person - The caller { id, name, image, initials }, or null.
+     */
+    set self(person) {
+        this.setState({ self: webexpress.webapp.assignmentModel.normalize({ self: person }).self });
+    }
+
+    /**
+     * Gets the users service the search asks.
+     * @returns {object|null} The service, or null when the row offers no search.
+     */
+    get users() {
+        return this._users || null;
+    }
+
+    /**
+     * Sets the users service the search asks, for a row that is built in a script and has
+     * no island to name it; null takes the search away.
+     * @param {object|null} service - The users service.
+     */
+    set users(service) {
+        this._users = service || null;
+        this.setState({ searchable: !!this._users });
+    }
+
+    /**
      * Loads the assignment from the endpoint and redraws the row. A failed load keeps what
      * is shown, which is the server rendered state or the last answer. A bound row asks its
      * ViewState to re-query the resource, so every control bound to it follows.
@@ -262,6 +317,7 @@ webexpress.webapp.AssignmentCtrl = class extends webexpress.webapp.Data {
         ];
 
         const primary = this._readonly ? null : model.primaryAction(state);
+        const removable = !this._readonly && model.removable(state);
         const pickable = !this._readonly && state.mayChange && state.searchable;
         if (!primary && !pickable) {
             return nodes;
@@ -274,6 +330,10 @@ webexpress.webapp.AssignmentCtrl = class extends webexpress.webapp.Data {
                     "data-wx-assignment-action": primary,
                     on: { click: this._onPrimaryClick }
                 }),
+            removable && this._renderAction("remove", "user-xmark", this._texts.unassign, state, {
+                "data-wx-assignment-action": "unassign",
+                on: { click: () => this._change("unassign", null) }
+            }),
             pickable && this._renderAction("pick", "user-pen", this._texts.assignTo, state, {
                 "data-wx-assignment-action": "pick",
                 "aria-haspopup": "true",
@@ -412,7 +472,24 @@ webexpress.webapp.AssignmentCtrl = class extends webexpress.webapp.Data {
      */
     _pick(user) {
         this._closePicker(true);
+        if (this.state.local) {
+            this._assignLocally(user);
+            return;
+        }
         this._change("assign", { userId: user.id });
+    }
+
+    /**
+     * Changes the assignee of a local row: draws and announces it, without sending it.
+     * @param {object|null} user - The new assignee, or null to remove the assignee.
+     */
+    _assignLocally(user) {
+        const previous = this.state.assignee;
+        const next = user ? Object.assign({}, user) : null;
+        this.setState({ assignee: next });
+        if (webexpress.webapp.assignmentModel.changed(previous, next)) {
+            this._dispatch(webexpress.webapp.Event.ASSIGNMENT_CHANGED_EVENT, { assignee: next, previous: previous });
+        }
     }
 
     /**
@@ -423,7 +500,20 @@ webexpress.webapp.AssignmentCtrl = class extends webexpress.webapp.Data {
      * @returns {Promise<void>} Settles when the answer is applied.
      */
     async _change(action, payload) {
-        if (this.state.busy || !this._service) {
+        if (this.state.busy) {
+            return;
+        }
+        // a local row draws the change instead of storing it; assign without a person is
+        // the assignment to the caller
+        if (this.state.local) {
+            if (action === "unassign") {
+                this._assignLocally(null);
+            } else if (this.state.self) {
+                this._assignLocally(this.state.self);
+            }
+            return;
+        }
+        if (!this._service) {
             return;
         }
 

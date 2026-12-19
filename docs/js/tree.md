@@ -2,7 +2,7 @@
 
 # TreeCtrl
 
-The `TreeCtrl` component (`wx-webapp-tree`, C#: `ControlDataTree`) renders a tree over a REST endpoint that loads one level per expansion. The static tree of WebUI renders every node into the page, which does not scale beyond a few hundred nodes; a hierarchy of any size, such as the pages of a wiki, the units of an organization or the items of a configuration database, opens here as fast as its first level. The tree keeps its expansion across reloads, selects and reveals a node by id, follows the ARIA tree pattern and, when movable, moves its nodes with the drag-and-drop protocol of WebUI.
+The `TreeCtrl` component (`wx-webapp-tree`, C#: `ControlDataTree`) renders a tree over a REST endpoint that loads one level per expansion. The static tree of WebUI renders every node into the page, which does not scale beyond a few hundred nodes; a hierarchy of any size, such as the pages of a wiki, the units of an organization or the items of a configuration database, opens here as fast as its first level. The tree keeps its expansion across reloads, selects and reveals a node by id, follows the ARIA tree pattern and, when movable, moves its nodes with the drag-and-drop protocol of WebUI. To reorganize a large hierarchy - many nodes at once, or a parent far away - use the [HierarchyEditorCtrl](hierarchy.editor.md).
 
 ```
    ┌──────────────────────────┐

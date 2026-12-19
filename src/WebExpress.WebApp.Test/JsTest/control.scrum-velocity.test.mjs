@@ -197,3 +197,13 @@ test("every render is announced", () => {
     assert.ok(first >= 1, "the first paint is announced");
     assert.equal(announced.length, first + 1, "and so is the next one");
 });
+
+test("sprints without estimates are labelled in items", () => {
+    const rt = loadControl({ deps: DEPS, file: FILE });
+    const host = rt.createElement("div");
+    appendStateIsland(rt.document, host, { sprints: HISTORY.map((sprint) => Object.assign({}, sprint, { unit: "items" })) });
+    rt.document.body.appendChild(host);
+    new rt.wxapp.ScrumVelocityCtrl(host);
+    assert.match(host.querySelector(".wx-scrum-velocity-avg").textContent, / items$/);
+    assert.match(host.querySelectorAll(".wx-scrum-velocity-col")[0].getAttribute("title"), / items$/);
+});

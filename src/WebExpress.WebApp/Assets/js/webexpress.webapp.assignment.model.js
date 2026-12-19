@@ -37,15 +37,30 @@ webexpress.webapp.assignmentModel = {
     /**
      * Returns the action that sits first in the row: unassign for the assignee, assign to
      * me for anyone else. A caller who is unknown or may not change the assignment gets
-     * none, because the endpoint would refuse it.
+     * none, because the endpoint would refuse it. A local row that was told no caller
+     * offers the removal of whoever is assigned.
      * @param {object} state - The normalised state.
      * @returns {"assign"|"unassign"|null} The action.
      */
     primaryAction(state) {
+        if (state && state.local && !state.self) {
+            return state.mayChange && state.assignee ? "unassign" : null;
+        }
         if (!state || !state.mayChange || !state.self) {
             return null;
         }
         return this.isSelf(state) ? "unassign" : "assign";
+    },
+
+    /**
+     * Tells whether a local row offers the removal of someone else beside assign to me. A
+     * stored row leaves that to the search, a local row is edited in a dialog that has to
+     * be able to leave an item unassigned.
+     * @param {object} state - The normalised state.
+     * @returns {boolean} True when the removal sits beside assign to me.
+     */
+    removable(state) {
+        return !!(state && state.local && state.mayChange && state.self && state.assignee && !this.isSelf(state));
     },
 
     /**

@@ -62,7 +62,7 @@ namespace WebExpress.WebApp.WebRestApi
                 }
 
                 // apply paging
-                query = query.WithPaging(pageNumber * pageSize, pageSize);
+                query = query.WithPaging(RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize);
 
                 using var context = CreateContext();
                 var items = RetrieveItems(query, context, request);
@@ -180,11 +180,17 @@ namespace WebExpress.WebApp.WebRestApi
         /// <returns>
         /// A new query representing the result of applying the WQL filter.
         /// </returns>
+        /// <exception cref="RestApiRefusal">The statement has an error.</exception>
         protected virtual IQuery<TIndexItem> Filter(IWqlStatement<TIndexItem> wqlStatement, IQuery<TIndexItem> query, IRequest request)
         {
-            if (wqlStatement is null || wqlStatement.HasErrors)
+            if (wqlStatement is null)
             {
                 return query;
+            }
+
+            if (wqlStatement.HasErrors)
+            {
+                throw Refuse(wqlStatement, request);
             }
 
             return wqlStatement.ToQuery(QueryMode);

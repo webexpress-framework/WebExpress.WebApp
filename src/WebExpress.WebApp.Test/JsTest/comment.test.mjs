@@ -322,3 +322,21 @@ test("the comment list and its composer share one load of the categories", async
     await listCtrl._loadCategories();
     assert.equal(urls.filter((url) => url.endsWith("/categories")).length, 2);
 });
+
+
+test("an author with a picture is drawn with the picture, one without with the initials of first and last name", () => {
+    const { ctrl, element } = seeded([
+        comment("c1", { author: { id: "u1", name: "Isabel Costa", image: "/avatar/isabel.png" } }),
+        comment("c2", { author: "Owen van Dijk" })
+    ]);
+    ctrl.store.flush();
+
+    const avatars = element.querySelectorAll(".wx-comment-avatar-lg");
+    const byTitle = Object.fromEntries(avatars.map((a) => [a.title, a]));
+
+    const picture = byTitle["Isabel Costa"];
+    assert.ok(picture.classList.contains("wx-comment-avatar-image"), "the picture fills the circle");
+    assert.equal(picture.firstChild.tagName, "IMG");
+
+    assert.equal(byTitle["Owen van Dijk"].textContent, "OD", "not the first two letters of the first name");
+});

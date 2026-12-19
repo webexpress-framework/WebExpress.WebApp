@@ -106,6 +106,20 @@ namespace WebExpress.WebApp.WebControl
         }
 
         /// <summary>
+        /// Declares the standard data service of the hierarchy editor, which reads levels, matches
+        /// and paths with GET and sends a move with PUT.
+        /// </summary>
+        /// <typeparam name="TEndpoint">The endpoint type that owns the route.</typeparam>
+        /// <param name="control">The hierarchy editor.</param>
+        /// <param name="configure">An optional adjustment of the preset.</param>
+        /// <returns>The control for chaining.</returns>
+        public static ControlDataHierarchyEditor DataService<TEndpoint>(this ControlDataHierarchyEditor control, Action<DataServiceDescriptor> configure = null)
+            where TEndpoint : IEndpoint
+        {
+            return AddPreset(control, DataServiceDescriptor.Data, Endpoint<TEndpoint>(), Domains<TEndpoint>(), configure);
+        }
+
+        /// <summary>
         /// Declares the standard data service of the kanban board, which loads
         /// its state with GET and persists it with PUT.
         /// </summary>
@@ -408,6 +422,34 @@ namespace WebExpress.WebApp.WebControl
         /// <param name="configure">An optional adjustment of the preset.</param>
         /// <returns>The control for chaining.</returns>
         public static ControlDataModalLogin DataService<TEndpoint>(this ControlDataModalLogin control, Action<DataServiceDescriptor> configure = null)
+            where TEndpoint : IEndpoint
+        {
+            return AddPreset(control, DataServiceDescriptor.SubmitData, Endpoint<TEndpoint>(), Domains<TEndpoint>(), configure);
+        }
+
+        /// <summary>
+        /// Declares the standard data service of the password change control, which
+        /// submits the change with POST.
+        /// </summary>
+        /// <typeparam name="TEndpoint">The endpoint type that owns the route.</typeparam>
+        /// <param name="control">The password change control.</param>
+        /// <param name="configure">An optional adjustment of the preset.</param>
+        /// <returns>The control for chaining.</returns>
+        public static ControlDataPasswordChange DataService<TEndpoint>(this ControlDataPasswordChange control, Action<DataServiceDescriptor> configure = null)
+            where TEndpoint : IEndpoint
+        {
+            return AddPreset(control, DataServiceDescriptor.SubmitData, Endpoint<TEndpoint>(), Domains<TEndpoint>(), configure);
+        }
+
+        /// <summary>
+        /// Declares the standard data service of the password change dialog, which is the
+        /// one of the control it frames: the change is submitted with POST.
+        /// </summary>
+        /// <typeparam name="TEndpoint">The endpoint type that owns the route.</typeparam>
+        /// <param name="control">The password change dialog.</param>
+        /// <param name="configure">An optional adjustment of the preset.</param>
+        /// <returns>The control for chaining.</returns>
+        public static ControlDataModalPasswordChange DataService<TEndpoint>(this ControlDataModalPasswordChange control, Action<DataServiceDescriptor> configure = null)
             where TEndpoint : IEndpoint
         {
             return AddPreset(control, DataServiceDescriptor.SubmitData, Endpoint<TEndpoint>(), Domains<TEndpoint>(), configure);

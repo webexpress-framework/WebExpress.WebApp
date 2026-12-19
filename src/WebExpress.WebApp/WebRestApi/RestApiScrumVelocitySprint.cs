@@ -35,5 +35,13 @@ namespace WebExpress.WebApp.WebRestApi
         /// </summary>
         [JsonPropertyName("completed")]
         public int Completed { get; set; }
+
+        /// <summary>
+        /// Gets or sets the unit the committed and completed figures are counted in:
+        /// <see cref="RestApiScrumEstimate.Points"/>, or <see cref="RestApiScrumEstimate.Items"/>
+        /// when the sprint carries no estimate and every item weighs one.
+        /// </summary>
+        [JsonPropertyName("unit")]
+        public string Unit { get; set; } = RestApiScrumEstimate.Points;
     }
 }

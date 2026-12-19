@@ -519,6 +519,9 @@
     // quickbar bind - applies the quickbar of the reader's scope to the data control
     // that renders the result: the filter selection through filter(), the sort,
     // grouping and hierarchy through their setters, which re-query the server.
+    // filter() receives the ids as the comma-separated list a data control sends to
+    // its endpoint and, second, their definitions, whose field and value a control
+    // holding its rows itself (wx-webui-table) evaluates without a round trip.
     //
     // The filter registry owns the selection and announces it on the document
     // without a sender, which is what tells its event apart from the search
@@ -533,6 +536,12 @@
             }
 
             const scope = scopeOf(element);
+            const definitionsOf = (ids) => {
+                const registry = webexpress.webui.FilterRegistry?.forElement?.(element);
+                return typeof registry?.getFilterConfig === "function"
+                    ? ids.map((id) => registry.getFilterConfig(id)).filter(Boolean)
+                    : [];
+            };
 
             onRemove(element, webexpress.webui.ArrangeRegistry.follow(element,
                 () => readerOf(element, ["setSort", "setGroup", "setHierarchy"])));
@@ -561,7 +570,7 @@
                     return;
                 }
 
-                component.filter(filters.join(","));
+                component.filter(filters.join(","), definitionsOf(filters));
             };
 
             // the definition of an active filter may change while the selection stays: the
@@ -581,7 +590,7 @@
                 const component = readerOf(element, ["filter"]);
 
                 if (typeof component?.filter === "function") {
-                    component.filter(active.join(","));
+                    component.filter(active.join(","), definitionsOf(active));
                 }
             };
 

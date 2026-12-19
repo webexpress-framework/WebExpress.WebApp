@@ -84,12 +84,12 @@ namespace WebExpress.WebApp.WebApiControl
         public Func<IRenderControlContext, string> SearchPlaceholder { get; set; }
 
         /// <summary>
-        /// Gets or sets the address that stars an item. When set, every item whose
-        /// <c>starred</c> carries a value gets a star; the client posts <c>{ id, starred }</c>
-        /// to the address when the user toggles it, and lists the starred items first, under
-        /// their own heading. Null leaves the dropdown without stars.
+        /// Gets or sets the address that stores the favorites. When set, every item whose
+        /// <c>favorite</c> carries a value gets a favorite toggle; the client posts
+        /// <c>{ id, favorite }</c> to the address when the user toggles it, and lists the
+        /// favorites first, under their own heading. Null leaves the dropdown without favorites.
         /// </summary>
-        public Func<IRenderControlContext, string> StarUri { get; set; }
+        public Func<IRenderControlContext, string> FavoriteUri { get; set; }
 
         /// <summary>
         /// Initializes a new instance of the class.
@@ -118,7 +118,7 @@ namespace WebExpress.WebApp.WebApiControl
                 .EmitDataIslands(this, renderContext)
                 .AddUserAttribute("data-maxItems", maxItems > 0 ? maxItems.ToString() : null)
                 .AddUserAttribute("data-searchPlaceholder", I18N.Translate(renderContext, searchPlaceholder))
-                .AddUserAttribute("data-star-uri", StarUri?.Invoke(renderContext));
+                .AddUserAttribute("data-favorite-uri", FavoriteUri?.Invoke(renderContext));
 
             return html;
         }

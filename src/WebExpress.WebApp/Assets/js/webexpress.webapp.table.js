@@ -1009,6 +1009,28 @@ webexpress.webapp.TableCtrl = class extends webexpress.webui.TableReorderableCtr
     }
 
     /**
+     * Gets the local storage key of the rows the reader opened or closed. A data table gets
+     * a new random id with every render, so without a persist key of its own the rows are
+     * remembered by the address of the endpoint that delivers them (path and query of the
+     * service's base address, which names the view), not by the element id.
+     * @returns {string|null} The key, or null when the table has neither.
+     */
+    _treeKey() {
+        if (this._explicitPersistKey) {
+            return `wx-table-tree-${this._explicitPersistKey}`;
+        }
+        if (!this._restUri) {
+            return null;
+        }
+        try {
+            const url = new URL(this._restUri, window.location.href);
+            return `wx-table-tree-${url.pathname}${url.search}`;
+        } catch (_) {
+            return `wx-table-tree-${this._restUri}`;
+        }
+    }
+
+    /**
      * Indicates whether the table still shows the placeholders of its first load, or no
      * columns at all.
      * @returns {boolean} True when there is no layout of real columns.

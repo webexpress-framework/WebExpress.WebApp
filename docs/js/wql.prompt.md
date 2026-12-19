@@ -31,13 +31,13 @@ validation). Submitting (Enter) dispatches `webexpress.webui.Event.CHANGE_FILTER
 
 ## Architecture
 
-| Part | File | Responsibility |
-|------|------|----------------|
-| `WqlPromptModel` | `webexpress.webapp.wql.prompt.model.js` | the text, the selection (`anchor`/`focus`), the schema version and the text revision; range replacement and the operations built on it; frozen snapshots; JSON import/export. No DOM |
-| `WqlPromptUndo` | `webexpress.webapp.wql.prompt.model.js` | the undo and redo stacks of editing transactions (snapshot before and after), with typing groups. No DOM |
-| `WqlPromptView` | `webexpress.webapp.wql.prompt.view.js` | renders a model state with syntax highlighting, maps DOM boundaries, target ranges and drop points to model positions, shows and reads the selection, publishes the suggestions as a listbox. Holds no text |
-| `WqlPromptCtrl` | `webexpress.webapp.wql.prompt.js` | turns browser input into model operations, records them as transactions, derives rendering, form field, analysis and hints from the model, and keeps the public interface |
-| highlighter | `syntax/wql.js` | WQL tokens to escaped markup, one `.wx-code-line` per line |
+| Part            |File                                    |Responsibility
+|-----------------|----------------------------------------|-----------------------------------------------------------------------------
+|`WqlPromptModel` |`webexpress.webapp.wql.prompt.model.js` |the text, the selection (`anchor`/`focus`), the schema version and the text revision; range replacement and the operations built on it; frozen snapshots; JSON import/export. No DOM
+|`WqlPromptUndo`  |`webexpress.webapp.wql.prompt.model.js` |the undo and redo stacks of editing transactions (snapshot before and after), with typing groups. No DOM
+|`WqlPromptView`  |`webexpress.webapp.wql.prompt.view.js`  |renders a model state with syntax highlighting, maps DOM boundaries, target ranges and drop points to model positions, shows and reads the selection, publishes the suggestions as a listbox. Holds no text
+|`WqlPromptCtrl`  |`webexpress.webapp.wql.prompt.js`       |turns browser input into model operations, records them as transactions, derives rendering, form field, analysis and hints from the model, and keeps the public interface
+|highlighter      |`syntax/wql.js`                         |WQL tokens to escaped markup, one `.wx-code-line` per line
 
 The scripts load in this order (model, view, control); `IncludeJavaScript` declares them so.
 
@@ -74,19 +74,19 @@ State, as `model.state` (frozen) or `model.toJSON()`:
 
 ## Browser input
 
-| Source | Handling |
-|--------|----------|
-| `beforeinput` `insertText`, `insertLineBreak` | prevented, applied as a model replacement of the browser's target range (or the selection) |
-| `beforeinput` `delete*` | prevented; the target range when given, otherwise `delete` with the unit of the input type |
-| `beforeinput` `insertParagraph` | prevented, submits (Enter of a virtual keyboard) |
-| `beforeinput` `format*`, `insertFromDrop` | prevented |
-| `beforeinput` `historyUndo`, `historyRedo` | prevented, the prompt's own undo/redo |
-| any other input | left to the browser, then taken over by `input`: the surface is read back and its difference to the model applied as one replacement |
-| `compositionstart` … `compositionend` | the surface leads: no rendering, no completion, no analysis request; at the end the composed text becomes one edit |
-| `paste` | plain text only (`text/plain`), line breaks normalized |
-| `copy`, `cut` | the model text of the selection, free of caret placeholders |
-| `dragstart`, `drop` | plain text inserted at the drop point; a drag inside the prompt moves its text unless Ctrl/Alt is held |
-| `selectionchange` | taken into the model only when it differs, so restoring the selection after a render starts no new analysis |
+|Source                                        |Handling
+|----------------------------------------------|------------------------------------------------------------------------------------------
+|`beforeinput` `insertText`, `insertLineBreak` |prevented, applied as a model replacement of the browser's target range (or the selection)
+|`beforeinput` `delete*`                       |prevented; the target range when given, otherwise `delete` with the unit of the input type
+|`beforeinput` `insertParagraph`               |prevented, submits (Enter of a virtual keyboard)
+|`beforeinput` `format*`, `insertFromDrop`     |prevented
+|`beforeinput` `historyUndo`, `historyRedo`    |prevented, the prompt's own undo/redo
+|any other input                               |left to the browser, then taken over by `input`: the surface is read back and its difference to the model applied as one replacement
+|`compositionstart` … `compositionend`         |the surface leads: no rendering, no completion, no analysis request; at the end the composed text becomes one edit
+|`paste`                                       |plain text only (`text/plain`), line breaks normalized
+|`copy`, `cut`                                 |the model text of the selection, free of caret placeholders
+|`dragstart`, `drop`                           |plain text inserted at the drop point; a drag inside the prompt moves its text unless Ctrl/Alt is held
+|`selectionchange`                             |taken into the model only when it differs, so restoring the selection after a render starts no new analysis
 
 ## Undo and redo
 
@@ -133,19 +133,19 @@ Every item listed here must keep working after the rework.
 
 ### Registration and construction
 
-| Item | Contract |
-|------|----------|
-| Class | `webexpress.webapp.WqlPromptCtrl extends webexpress.webui.Ctrl` |
-| Marker | `webexpress.webui.Controller.registerClass("wx-webapp-wql-prompt", …)` constructs every `.wx-webapp-wql-prompt` host |
-| Manual construction | `new webexpress.webapp.WqlPromptCtrl(host)` on a host without the marker class (`SearchCtrl`, kanban settings dialog) |
-| `destroy()` | idempotent; aborts analysis, validation and history requests, clears the debounce and history timers, removes every listener (including the `selectionchange` listener on `document`), cancels a pending ViewState registration and its subscription, then calls `super.destroy()` |
+|Item                |Contract
+|--------------------|--------------------------------------------------------------------------------------------------------------------
+|Class               |`webexpress.webapp.WqlPromptCtrl extends webexpress.webui.Ctrl`
+|Marker              |`webexpress.webui.Controller.registerClass("wx-webapp-wql-prompt", …)` constructs every `.wx-webapp-wql-prompt` host
+|Manual construction |`new webexpress.webapp.WqlPromptCtrl(host)` on a host without the marker class (`SearchCtrl`, kanban settings dialog)
+|`destroy()`         |idempotent; aborts analysis, validation and history requests, clears the debounce and history timers, removes every listener (including the `selectionchange` listener on `document`), cancels a pending ViewState registration and its subscription, then calls `super.destroy()`
 
 ### Public properties
 
-| Member | Contract |
-|--------|----------|
-| `value` (get) | the WQL text as a string; lines joined with `\n`, no editor placeholders (zero-width spaces), no trailing newline added by highlighting |
-| `value` (set) | `null`/`undefined` become `""`, anything else is coerced with `String()`. Replaces the text, cancels pending analysis and validation, resets the validation status to `unchecked`, re-highlights and mirrors the text into the form field. Dispatches **no** event and does not touch the query history |
+|Member        |Contract
+|--------------|----------------------------------------------------------------------------------------------------------------------------
+|`value` (get) |the WQL text as a string; lines joined with `\n`, no editor placeholders (zero-width spaces), no trailing newline added by highlighting
+|`value` (set) |`null`/`undefined` become `""`, anything else is coerced with `String()`. Replaces the text, cancels pending analysis and validation, resets the validation status to `unchecked`, re-highlights and mirrors the text into the form field. Dispatches **no** event and does not touch the query history
 
 Members with an underscore that are reached from outside the control and therefore stay stable:
 `_input` (the editable element; `SearchCtrl` focuses it), `_onClearInput()` (documented in
@@ -156,13 +156,13 @@ The JavaScript tests additionally drive many internals (`_submitInput`, `_naviga
 
 ### Host attributes and data islands
 
-| Source | Use |
-|--------|-----|
-| `name` | makes the prompt a form field: the attribute moves from the host to a hidden `<input type="hidden" name="…">` appended to the host |
-| `<wx-service name="data">` | the WQL service (`ServiceRegistry.fromElement(host).data`); its `baseUri`, headers and error mappings apply to every request. Without it the prompt runs standalone |
-| `data-wx-model-query` / `data-wx-resource` | ViewState resource the prompt re-queries on submit (`data-wx-model-query` wins) |
-| `data-wx-model` | dotted state path of the query, default `wql` (e.g. `query.wql`) |
-| `data-wx-viewstate` | optional ViewState id |
+|Source                                     |Use
+|-------------------------------------------|-------------------------------------------------------------------------------------------------
+|`name`                                     |makes the prompt a form field: the attribute moves from the host to a hidden `<input type="hidden" name="…">` appended to the host
+|`<wx-service name="data">`                 |the WQL service (`ServiceRegistry.fromElement(host).data`); its `baseUri`, headers and error mappings apply to every request. Without it the prompt runs standalone
+|`data-wx-model-query` / `data-wx-resource` |ViewState resource the prompt re-queries on submit (`data-wx-model-query` wins)
+|`data-wx-model`                            |dotted state path of the query, default `wql` (e.g. `query.wql`)
+|`data-wx-viewstate`                        |optional ViewState id
 
 `data-uri`, still mentioned in `WebExpress.WebUI/docs/js/wql.md`, is not read by the control.
 
@@ -190,25 +190,25 @@ The clear button has `title` and `aria-label` (`wql.clear`).
 
 ### Events
 
-| Direction | Event | Contract |
-|-----------|-------|----------|
-| out | `webexpress.webui.Event.CHANGE_FILTER_EVENT` on the host, `detail.value` = trimmed text | after a submit that is valid or unchecked, including the empty submit and the clear button (filter reset). Never for an invalid submit, never for a programmatic `value`, ViewState or form write |
-| out | — | no `CHANGE_VALUE_EVENT`, no `input`/`change` on the hidden field |
-| in | `click` on the clear button | clear + submit of the empty filter |
-| in | `input`, `keydown`, `click`, `keyup` on the surface; `selectionchange` on `document` | editing, shortcuts, cursor tracking |
+|Direction |Event                                                                                   |Contract
+|----------|----------------------------------------------------------------------------------------|----------------------------------
+|out       |`webexpress.webui.Event.CHANGE_FILTER_EVENT` on the host, `detail.value` = trimmed text |after a submit that is valid or unchecked, including the empty submit and the clear button (filter reset). Never for an invalid submit, never for a programmatic `value`, ViewState or form write
+|out       |—                                                                                       |no `CHANGE_VALUE_EVENT`, no `input`/`change` on the hidden field
+|in        |`click` on the clear button                                                             |clear + submit of the empty filter
+|in        |`input`, `keydown`, `click`, `keyup` on the surface; `selectionchange` on `document`    |editing, shortcuts, cursor tracking
 
 ### Keyboard
 
-| Key | Behavior |
-|-----|----------|
-| `Tab` | accepts the highlighted suggestion when suggestions and a context exist; otherwise default focus navigation |
-| `Shift+Tab` | always default focus navigation |
-| `Enter` | submits (also with Shift) |
-| `Ctrl+Enter` | inserts one `\n`, replacing the selection |
-| `ArrowUp` / `ArrowDown` | cycle suggestions while any are shown, otherwise default caret movement |
-| `PageUp` / `PageDown` | previous / next submitted query; the unsent draft returns past the newest entry |
-| `ArrowLeft/Right`, `Home`, `End` (keyup), click | invalidate suggestions for the old caret position and re-analyse |
-| `Ctrl+Z` / `Ctrl+Y` | not handled: the browser's native history applies (and is disturbed by re-highlighting) |
+|Key                                             |Behavior
+|------------------------------------------------|--------------------------------------------------------------------------------------
+|`Tab`                                           |accepts the highlighted suggestion when suggestions and a context exist; otherwise default focus navigation
+|`Shift+Tab`                                     |always default focus navigation
+|`Enter`                                         |submits (also with Shift)
+|`Ctrl+Enter`                                    |inserts one `\n`, replacing the selection
+|`ArrowUp` / `ArrowDown`                         |cycle suggestions while any are shown, otherwise default caret movement
+|`PageUp` / `PageDown`                           |previous / next submitted query; the unsent draft returns past the newest entry
+|`ArrowLeft/Right`, `Home`, `End` (keyup), click |invalidate suggestions for the old caret position and re-analyse
+|`Ctrl+Z` / `Ctrl+Y`                             |not handled: the browser's native history applies (and is disturbed by re-highlighting)
 
 ### Form integration
 
@@ -231,13 +231,13 @@ The clear button has `title` and `aria-label` (`wql.clear`).
 
 ### WQL service
 
-| Request | Contract |
-|---------|----------|
-| `GET <baseUri>/analyze?wql=<text>&c=<cursor>` | live analysis, debounced 200 ms after input and 100 ms after a cursor move; also used for submit-time validation with the trimmed text and `c` = its length |
-| `GET <baseUri>/history` | 200 ms after construction; up to 10 retries every 500 ms, then `wql.error.history.unavailable` |
+| Request                                       |Contract
+|-----------------------------------------------|-------------------------------------------------------------------
+| `GET <baseUri>/analyze?wql=<text>&c=<cursor>` |live analysis, debounced 200 ms after input and 100 ms after a cursor move; also used for submit-time validation with the trimmed text, `c` = its length and `final=true`, which adds the semantic verdict `isValid` (an unknown attribute or an unconvertible literal passes `isValidSoFar`, because a statement being typed passes through it, but the executing endpoint refuses it)
+| `GET <baseUri>/history`                       |200 ms after construction; up to 10 retries every 500 ms, then `wql.error.history.unavailable`
 
 Endpoint paths are appended to the base path; base query parameters survive, the hash is dropped.
-Response fields consumed: `isValidSoFar`, `errorMessage`, `currentExpressionType`, `prefix`,
+Response fields consumed: `isValidSoFar`, `isValid` (submission only; `false` refuses it like `isValidSoFar: false`), `errorMessage`, `currentExpressionType`, `prefix`,
 `attribute`, `quoted`, `suggestions`; history: `history[]` (non-empty strings, merged with local
 submissions, browsed entry kept).
 
@@ -252,11 +252,31 @@ when it matches the text before the cursor; the end extends over the token suffi
 quoted set, `,` and `)` take back the blank the previous value left, and a trailing blank is added
 unless one follows.
 
+What `analyze` suggests depends on the expression expected at the cursor (`currentExpressionType`),
+narrowed to the entries that start with `prefix`, ignoring case:
+
+|Expected        |Suggestions
+|----------------|---------------------------------------------------------------------------------------
+|`Attribute`     |the properties WQL admits (no `[WqlIgnore]`), then the attributes registered with the parser that no property hides, sorted. A prefix that is a path (`Workspace.`, `Workspace.N`, `Parent.Workspace.K`) is answered with the properties of the object the path leads to, written as the path; the complete name of a reference (`Workspace`) with itself and the paths into it. A collection of objects (`Workspace.Classes`) is not offered as a path, since no condition compares it; a collection of values is
+|`Predicate`     |the registered predicates, such as `within`
+|`Function`      |the scalar functions
+|`Operator`      |`~`, `!~`, `=`, `!=`, `>`, `<`, `>=`, `<=`, `is`, `is not`, `in`, `not in`, `between`, `not between`, `starts with`, `ends with`, `contains`
+|`Parameter`     |outside a literal and before anything is typed, first `"`; then the names of an enum and `true`/`false` of a `bool` attribute (followed through a path, or the type of a registered attribute); then the values of `GetSuggestions(prefix, attribute)`, for example from a database, which the override narrows by the prefix itself
+|`LogicalOperator`, `Order`, `PartitioningOperator` |`and`, `or`; `order by`; `take`, `skip`
+|punctuation     |`(`, `)`, `,`, offered without a prefix
+
+A keyword begun after a complete condition (the `a` of `and`) yields no token of its own; `analyze`
+reports the word between the last token and the cursor as `prefix`, so completion replaces it
+(`a` + Tab gives `and`, not `aand`). Accepting the suggested `"` inserts a pair of quotes with the
+caret between them, so the value suggestions of the literal follow.
+
 ### Standalone mode
 
 Without a service island the prompt is a highlighting editor only: hint `wql.status.ready`, no
-requests, submit dispatches `CHANGE_FILTER_EVENT` with status `unchecked`. Used in the kanban
-settings dialog (`prompt.value` written and read) and in dialogs generally.
+requests, submit dispatches `CHANGE_FILTER_EVENT` with status `unchecked`. Used in dialogs
+generally. The kanban settings dialogs write and read `prompt.value` and pass the board's service
+named `wql` when it has one (see *Settings* in the kanban documentation of WebUI), so their filter
+is completed like any other prompt.
 
 ### Accessibility
 
@@ -266,7 +286,7 @@ the hint line; there is **no** combobox or listbox semantics (`role="combobox"`,
 
 ### i18n keys
 
-`wql.input.label`, `wql.placeholder`, `wql.clear`, `wql.status.initializing`, `wql.status.ready`,
+`wql.input.label`, `wql.placeholder`, `wql.clear`, `wql.status.ready`,
 `wql.status.sent`, `wql.status.unchecked`, `wql.status.cleared`, `wql.error.label`,
 `wql.error.history.unavailable`, `wql.no.suggestions`, `wql.tab.label`, `wql.cursor.label`,
 `wql.type.*`.
@@ -275,21 +295,32 @@ the hint line; there is **no** combobox or listbox semantics (`role="combobox"`,
 
 `ControlDataWqlPrompt` renders `div.wx-webapp-wql-prompt[id]` with the optional `name` and the data
 islands (`wx-service`, `wx-state`, template, ViewState resource/model/viewstate attributes).
-`RestApiWqlPrompt<T>` serves `analyze` and `history` as described above.
+`RestApiWqlPrompt<T>` serves `analyze` and `history` as described above. One parser serves a whole
+request, so the suggested names are those the statement is analysed with. An endpoint shapes the
+answers by overriding:
+
+|Member                                              |Purpose
+|----------------------------------------------------|-----------------------------------------------------
+|`CreateWqlParser()`                                 |the parser of the request; by default the index manager's, with its functions, predicates and attributes. Register or remove predicates and attributes here (for example narrow the attributes to those a view shows)
+|`GetLookahead(parser, wql, request)`                |the lookahead analysis the suggestions are derived from
+|`GetStatement(parser, wql, request)`                |the statement judged on submission (`final=true`); parse with another parser here to judge as the executing endpoint does
+|`GetSuggestions(parser, type, prefix, attribute)`   |all suggestions of an expected expression type (the table above)
+|`GetSuggestions(prefix, attribute)`                 |additional values of a literal; `attribute` is the attribute the value is compared with as written in the statement (a path such as `Workspace.Name`), or null for the argument of a predicate; the override narrows by `prefix` itself
+|`GetHistory(request)`                               |the history entries
 
 ## Deliberate changes against the baseline
 
 Decided during the rework; everything else in the baseline stays as recorded.
 
-| Area | Baseline | Now |
-|------|----------|-----|
-| Accessibility | `role="textbox"`, `aria-multiline="true"`, no suggestion semantics | ARIA 1.2 combobox: `role="combobox"`, `aria-autocomplete="list"`, `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls` pointing to a `ul.visually-hidden.wx-wql-suggestions[role=listbox]` with one `role="option"` per suggestion, `aria-activedescendant` following Tab/arrow selection. `aria-multiline` is dropped because a combobox does not support it. The listbox id is generated per instance, not derived from the host id. New i18n key `wql.suggestions.label`. The visible hint line is unchanged |
-| Form reset | not handled | a `reset` of an enclosing form returns the prompt to its last programmatic value (`value`, ViewState, form load), without an event |
-| Literal escapes | completion skipped a character after `\` | a doubled quote (`'O''Brien'`) is the escape, as in the server tokenizer; a completed value containing the literal's quote is written with that quote doubled |
-| Highlighter (`syntax/wql.js`) | source text was inserted into the markup unescaped (`a <b` became an element; injected history or ViewState values were rendered as HTML) | text is escaped through `webexpress.webui.Syntax.escape`; string literals use the doubled-quote rule |
-| Undo/redo | the browser's native history, disturbed by re-rendering | the prompt's own transactions (see *Undo and redo*); the native history is intercepted |
-| Async versions | separate counters for analysis and submission | the model's text revision plus the cursor, together with the abort controllers |
-| Copy / cut | the browser copied the surface, including caret placeholders | the model text of the selection is copied as plain text |
+|Area                          |Baseline                                                           |Now
+|------------------------------|-------------------------------------------------------------------|------------------------
+|Accessibility                 |`role="textbox"`, `aria-multiline="true"`, no suggestion semantics |ARIA 1.2 combobox: `role="combobox"`, `aria-autocomplete="list"`, `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls` pointing to a `ul.visually-hidden.wx-wql-suggestions[role=listbox]` with one `role="option"` per suggestion, `aria-activedescendant` following Tab/arrow selection. `aria-multiline` is dropped because a combobox does not support it. The listbox id is generated per instance, not derived from the host id. New i18n key `wql.suggestions.label`. The visible hint line is unchanged
+|Form reset                    |not handled                                                        |a `reset` of an enclosing form returns the prompt to its last programmatic value (`value`, ViewState, form load), without an event
+|Literal escapes               |completion skipped a character after `\`                           |a doubled quote (`'O''Brien'`) is the escape, as in the server tokenizer; a completed value containing the literal's quote is written with that quote doubled
+|Highlighter (`syntax/wql.js`) |source text was inserted into the markup unescaped (`a <b` became an element; injected history or ViewState values were rendered as HTML) |text is escaped through `webexpress.webui.Syntax.escape`; string literals use the doubled-quote rule
+|Undo/redo                     |the browser's native history, disturbed by re-rendering            |the prompt's own transactions (see *Undo and redo*); the native history is intercepted
+|Async versions                |separate counters for analysis and submission                      |the model's text revision plus the cursor, together with the abort controllers
+|Copy / cut                    |the browser copied the surface, including caret placeholders       |the model text of the selection is copied as plain text
 
 ## Server offsets and line breaks
 
@@ -310,28 +341,3 @@ Checked against `RestApiWqlPrompt<T>`, `WqlParser<T>.Tokenize` and the WebCore p
 
 The server-side WQL API (`RestApiWqlPrompt<T>`, `ControlDataWqlPrompt`) is unchanged: it still
 receives WQL text and a cursor position.
-
-## Changed components
-
-| Component | Change |
-|-----------|--------|
-| `Assets/js/webexpress.webapp.wql.prompt.model.js` | new: `WqlPromptModel`, `WqlPromptUndo` |
-| `Assets/js/webexpress.webapp.wql.prompt.view.js` | new: `WqlPromptView` |
-| `Assets/js/webexpress.webapp.wql.prompt.js` | text and selection through the model; `beforeinput`/`input`/composition/clipboard/drag handling; undo and redo; revision-based async checks; combobox semantics; form reset; doubled-quote escapes. The DOM-based text reading (`_getInputText`, `_setInputText`, `_highlightSyntax`, `_restoreCursor`, `_getCursorOffset`, `_lastSelection`) and the `click`/`keyup` cursor listeners are gone |
-| `Assets/js/syntax/wql.js` | escapes the source text; doubled-quote string literals |
-| `Assets/js/i18n/de.js`, `en.js` | `wql.suggestions.label` |
-| `WebInclude/IncludeJavaScript.cs` | declares model and view before the control |
-
-## Tests
-
-| File | Covers |
-|------|--------|
-| `JsTest/wql.prompt.model.test.mjs` | the model and the undo stacks in a context without any DOM: positions, surrogate pairs, normalization, operations, revisions, snapshots, import/export, `diff`, grouping rules |
-| `JsTest/wql.prompt.view.test.mjs` | the view alone: rendering, selection ownership and direction, position mapping, target ranges, drop points, listbox |
-| `JsTest/wql.prompt.test.mjs` | the control: input paths, IME, clipboard, drag and drop, selection feedback, multiline and incomplete input, Unicode offsets, completion and escapes, undo/redo, form, ViewState, stale and late server responses, destroy |
-| `JsTest/syntax.wql.test.mjs` | highlighting reads back as the source |
-| `JsTest/control.wql-prompt.test.mjs`, `control.search.test.mjs` | registration and the embedding in `SearchCtrl` |
-
-IME, clipboard, selection stability and undo were additionally checked in headless Chrome over the
-DevTools protocol (real key events, `Input.imeSetComposition`, copy command) against the
-`DataWqlPrompt` tutorial page.

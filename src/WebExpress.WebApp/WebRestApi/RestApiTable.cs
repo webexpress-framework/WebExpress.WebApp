@@ -92,7 +92,7 @@ namespace WebExpress.WebApp.WebRestApi
 
                 using var context = CreateContext();
 
-                var arranged = Arrange(request, query, context, pageNumber * pageSize, pageSize, out var fault);
+                var arranged = Arrange(request, query, context, RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize, out var fault);
 
                 if (fault is not null)
                 {
@@ -114,7 +114,7 @@ namespace WebExpress.WebApp.WebRestApi
                     total = RetrieveTotal(query, context, request);
 
                     // paging
-                    query = query.WithPaging(pageNumber * pageSize, pageSize);
+                    query = Page(query, RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize);
 
                     rows = RetrieveRows(query, context, columns, request) ?? [];
                 }
@@ -491,11 +491,17 @@ namespace WebExpress.WebApp.WebRestApi
         /// A query representing the filtered set of items that match the criteria defined by 
         /// the WQL statement.
         /// </returns>
+        /// <exception cref="RestApiRefusal">The statement has an error.</exception>
         protected virtual IQuery<TIndexItem> Filter(IWqlStatement<TIndexItem> wqlStatement, IQuery<TIndexItem> query, IRequest request)
         {
-            if (wqlStatement is null || wqlStatement.HasErrors)
+            if (wqlStatement is null)
             {
                 return query;
+            }
+
+            if (wqlStatement.HasErrors)
+            {
+                throw Refuse(wqlStatement, request);
             }
 
             return wqlStatement.ToQuery(QueryMode);

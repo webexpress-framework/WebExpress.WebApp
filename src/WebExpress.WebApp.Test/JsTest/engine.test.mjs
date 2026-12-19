@@ -71,6 +71,24 @@ test("rest service returns an empty body for a 204 delete", async () => {
     assert.equal(result.status, 204);
 });
 
+test("rest service puts a path ahead of the query its base carries", async () => {
+    const { wxapp, setFetch } = loadEngine();
+    const urls = [];
+    setFetch(async (url) => {
+        urls.push(url);
+        return { ok: true, status: 200, json: async () => ({}) };
+    });
+
+    const service = new wxapp.RestService({ baseUri: "/api/backlog?v=7", updateMethod: "PUT" });
+    await service.update({ points: 3 }, { path: "/items/42" });
+    await service.query({ search: "x" });
+    await service.remove({ path: "/sprints/9", params: { force: "1" } });
+
+    assert.equal(urls[0], "/api/backlog/items/42?v=7", "the item path belongs to the path, the view to the query");
+    assert.match(urls[1], /^\/api\/backlog\?v=7&/, "a query without path keeps the base as it is");
+    assert.equal(urls[2], "/api/backlog/sprints/9?v=7&force=1");
+});
+
 test("rest service takes a 200 without a body as a confirmed write", async () => {
     const { wxapp, setFetch } = loadEngine();
     setFetch(async () => ({
