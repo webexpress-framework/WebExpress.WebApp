@@ -220,7 +220,7 @@ namespace WebExpress.WebApp.WebRestApi
 
                     suggestions.AddRange(names);
 
-                    if (type is WqlExpressionType.Predicate or WqlExpressionType.Function)
+                    if (type is WqlExpressionType.Predicate or WqlExpressionType.Function or WqlExpressionType.SetFunction)
                     {
                         calls.AddRange(names);
                     }
@@ -381,10 +381,12 @@ namespace WebExpress.WebApp.WebRestApi
                 case WqlExpressionType.Attribute:
                 case WqlExpressionType.Predicate:
                 case WqlExpressionType.Function:
+                case WqlExpressionType.SetFunction:
                     var names = type switch
                     {
                         WqlExpressionType.Attribute => AttributeNames(parser, prefix),
                         WqlExpressionType.Predicate => parser.PredicateNames,
+                        WqlExpressionType.SetFunction => parser.SetFunctionNames,
                         _ => parser.FunctionNames
                     };
 

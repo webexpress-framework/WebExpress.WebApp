@@ -3,6 +3,7 @@ using System.Text.Json;
 using WebExpress.WebApp.Test.Fixture;
 using WebExpress.WebApp.Test.Model;
 using WebExpress.WebIndex.Wql;
+using WebExpress.WebIndex.Wql.Function;
 
 namespace WebExpress.WebApp.Test.WebRestApi
 {
@@ -177,6 +178,67 @@ namespace WebExpress.WebApp.Test.WebRestApi
                 .Select(x => x.GetString())
                 .ToList();
             Assert.Equal(values, suggestions);
+        }
+
+        /// <summary>
+        /// A prompt whose parser knows the set function <c>teams()</c>.
+        /// </summary>
+        private sealed class PromptWithSetFunction : TestRestApiWqlPrompt<TestIndexItemTyped>
+        {
+            /// <summary>
+            /// Creates the parser of a request, with the set function.
+            /// </summary>
+            /// <returns>The parser.</returns>
+            protected override WqlParser<TestIndexItemTyped> CreateWqlParser()
+            {
+                var parser = base.CreateWqlParser();
+                parser.RegisterFunction<TeamsFunction>();
+
+                return parser;
+            }
+        }
+
+        /// <summary>
+        /// A set function of two names, for the prompt tests.
+        /// </summary>
+        public sealed class TeamsFunction() : WqlExpressionNodeFilterFunctionSet<TestIndexItemTyped>("teams", 0, 0)
+        {
+            /// <summary>
+            /// Returns the names.
+            /// </summary>
+            /// <param name="arguments">No arguments.</param>
+            /// <returns>The names.</returns>
+            protected override IEnumerable<object> EvaluateSet(IReadOnlyList<object> arguments)
+            {
+                return ["Ops", "Dev"];
+            }
+        }
+
+        /// <summary>
+        /// Verifies that the prompt offers a set function after in and not in, besides the
+        /// opening parenthesis, and no scalar function there.
+        /// </summary>
+        [Theory]
+        [InlineData("Name in ", 8, "(", "teams")]
+        [InlineData("Name not in ", 12, "(", "teams")]
+        [InlineData("Name in t", 9, "teams")]
+        public void SuggestionsOfSetFunctions(string wql, int cursor, params string[] values)
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var wqlApi = new PromptWithSetFunction();
+            var request = UnitTestControlFixture.CreateRequestMock(uri: $"/api/analyze?wql={Uri.EscapeDataString(wql)}&c={cursor}");
+
+            // act
+            var result = wqlApi.Get(request);
+
+            // validation
+            using var doc = JsonDocument.Parse(Encoding.UTF8.GetString((byte[])result.Content));
+            var suggestions = doc.RootElement.GetProperty("suggestions")
+                .EnumerateArray()
+                .Select(x => x.GetString())
+                .ToList();
+            Assert.Equal(values.Order(), suggestions.Order());
         }
 
         /// <summary>
