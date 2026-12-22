@@ -3,6 +3,7 @@ using System.Text.Json;
 using WebExpress.WebApp.Test.Fixture;
 using WebExpress.WebApp.Test.Model;
 using WebExpress.WebIndex.Wql;
+using WebExpress.WebIndex.Wql.Function;
 using WebExpress.WebIndex.Wql.Predicate;
 
 namespace WebExpress.WebApp.Test.WebRestApi
@@ -28,6 +29,7 @@ namespace WebExpress.WebApp.Test.WebRestApi
             {
                 var parser = base.CreateWqlParser();
                 parser.RegisterPredicate(new WqlPredicate<TestIndexItem>("within", _ => x => true));
+                parser.RegisterFunction<TeamsFunction>();
 
                 return parser;
             }
@@ -41,6 +43,22 @@ namespace WebExpress.WebApp.Test.WebRestApi
             protected override IEnumerable<string> GetSuggestions(string prefix, string attribute)
             {
                 return [$"value of {attribute ?? "nothing"}"];
+            }
+        }
+
+        /// <summary>
+        /// A set function, valid after in and not in only.
+        /// </summary>
+        public sealed class TeamsFunction() : WqlExpressionNodeFilterFunctionSet<TestIndexItem>("teams", 0, 0)
+        {
+            /// <summary>
+            /// Returns the members of the set.
+            /// </summary>
+            /// <param name="arguments">The arguments, none.</param>
+            /// <returns>The members.</returns>
+            protected override IEnumerable<object> EvaluateSet(IReadOnlyList<object> arguments)
+            {
+                return ["A item"];
             }
         }
 
@@ -79,6 +97,9 @@ namespace WebExpress.WebApp.Test.WebRestApi
         [InlineData("within(\"A\", ", "value of nothing", "now")]
         [InlineData("Description ~ concat(Description, ", "now", "within")]
         [InlineData("Description ~ concat(Description, ", "value of Description", "within")]
+        [InlineData("Description ~ concat(Description, ", "now", "teams")]
+        [InlineData("Description = ", null, "teams")]
+        [InlineData("Description in ", "teams", "now")]
         [InlineData("Description ~ no", null, "within")]
         public void SuggestionsByPosition(string wql, string offered, string withheld)
         {

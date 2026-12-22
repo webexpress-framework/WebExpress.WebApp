@@ -82,3 +82,18 @@ test("a replay with the same id updates the heading icon in place", () => {
 
     ctrl.destroy();
 });
+
+test("markup in a message is text, when it is shown and when it is updated", () => {
+    const { host, ctrl, show } = arrange();
+    const typed = "<img src=x onerror=alert(1)>";
+
+    show({ id: "n1", heading: "Saved", message: typed, durability: -1 });
+    assert.ok(host.textContent.includes(typed));
+    assert.equal(host.querySelector("img"), null);
+
+    show({ id: "n1", heading: "Saved", message: "<b>again</b>", durability: -1 });
+    assert.ok(host.textContent.includes("<b>again</b>"));
+    assert.equal(host.querySelector("b"), null);
+
+    ctrl.destroy();
+});

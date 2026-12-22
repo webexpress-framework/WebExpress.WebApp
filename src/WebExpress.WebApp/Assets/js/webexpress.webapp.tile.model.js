@@ -98,7 +98,7 @@ webexpress.webapp.tileModel = {
             return {
                 id: item.id || null,
                 label: item.label || item.title || item.name || "",
-                html: item.text || item.description || item.content || null,
+                text: item.text || item.description || item.content || null,
                 class: item.class || null,
                 icon: item.icon || null,
                 image: item.image || null,

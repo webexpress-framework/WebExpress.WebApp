@@ -387,7 +387,9 @@ namespace WebExpress.WebApp.WebRestApi
                         WqlExpressionType.Attribute => AttributeNames(parser, prefix),
                         WqlExpressionType.Predicate => parser.PredicateNames,
                         WqlExpressionType.SetFunction => parser.SetFunctionNames,
-                        _ => parser.FunctionNames
+                        // where a value stands only a scalar function is valid: a set function
+                        // belongs after in and not in, and the parser refuses it anywhere else
+                        _ => parser.FunctionNames.Except(parser.SetFunctionNames, StringComparer.OrdinalIgnoreCase)
                     };
 
                     items.AddRange

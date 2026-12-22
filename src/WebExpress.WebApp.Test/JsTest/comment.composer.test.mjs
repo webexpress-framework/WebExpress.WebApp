@@ -19,6 +19,7 @@ function load(options) {
         {
             extraFiles: [
                 // the composer shares the category load of the comment list
+                webappAsset("webexpress.webapp.comment.body.js"),
                 webappAsset("webexpress.webapp.comment.model.js"),
                 webappAsset("webexpress.webapp.comment.composer.model.js"),
                 webappAsset("webexpress.webapp.comment.composer.js")
@@ -94,7 +95,7 @@ const EDITOR_STUB = `
             host.appendChild(document.createElement("div"));
             webexpress.webui.EditorCtrl.instances.push(this);
         }
-        exportHtml() { return this.html; }
+        get value() { return this.html; }
         set value(v) { this.html = v; }
         focus() { this.focused = true; }
     };

@@ -92,9 +92,9 @@ link links the selected text, or inserts the target's title if nothing was selec
 |`GET`    |`{users}?ids=u1,u2,u3`  |—                            |`User[]`         |Batch-resolve author IDs for rendering.
 |`GET`    |`{users}?q={search}`    |—                            |`User[]`         |Search candidates for the `@`-mention picker inside the composer.
 
-`Comment` objects are expected to carry `id`, `author`, `when`, `category`, `labels`, `body` (HTML), `pinned`, `likes` (array of user IDs), `reactions` (`{ "👍": ["u1","u2"], … }`), `edited` (`{ by, when }` or `null`), `collapsed`, and `replies` (`Reply[]`). `Reply` objects need `id`, `author`, `when`, and `body`. `User` objects need at least `id`, `name`, `initials`, `team`, and `color`.
+`Comment` objects are expected to carry `id`, `author`, `when`, `category`, `labels`, `body` (editor document or plain text), `pinned`, `likes` (array of user IDs), `reactions` (`{ "👍": ["u1","u2"], … }`), `edited` (`{ by, when }` or `null`), `collapsed`, and `replies` (`Reply[]`). `Reply` objects need `id`, `author`, `when`, and `body`. `User` objects need at least `id`, `name`, `initials`, `team`, and `color`.
 
-The bodies of comments and replies are shown to other users as HTML. `RestApiComment` reduces every body to what `HtmlSanitizer` (WebExpress.WebCore) keeps - in the payloads it receives and in the items and replies it returns, so a body stored before the sanitizing existed is covered as well: no script, no event handler, no `javascript:` link, no data attribute the client controls act on. A reply body is HTML too; plain text in it is encoded.
+The body of a comment or reply is an editor document (the JSON `EditorCtrl.value` answers) or plain text. Nobody interprets it as markup: the composer and the inline editor send the document, a reply sends its text, and a tag in a text is shown as text. An application that stored HTML before converts it once with `EditorState.FromHtml` (WebExpress.WebUI); `EditorState.FromText` writes a text as a document.
 
 ### Categories
 

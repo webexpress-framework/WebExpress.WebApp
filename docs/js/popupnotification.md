@@ -36,7 +36,7 @@ A notification arrives as a `webexpress.webapp.popup.show` message whose `notifi
 |`heading`     |string |Optional. The heading, as text. A notification without heading and heading icon shows no heading line.
 |`headingIcon` |string |Optional. An icon drawn in front of the heading: a symbolic name of the icon set (`triangle-exclamation`), a resolved css class string or a legacy FontAwesome class, resolved by `webexpress.webui.IconSet`. It marks the kind of the notification at a glance and is hidden from assistive technology, since the alert type and the heading already say it.
 |`icon`        |string |Optional. The address of a picture shown beside the message, usually of who or what caused the notification (an avatar, an application icon).
-|`message`     |string |The body, as markup. It is sanitized (`webexpress.webui.Html.sanitize`), because a notification may quote what a user wrote.
+|`message`     |string |The body, as plain text. Markup in it is shown as text, because a notification may quote what a user wrote.
 |`link`        |string |Optional. The address the notification is about; picture and message then become a link to it.
 |`type`        |string |The alert class, for example `alert-warning` (`TypeNotification` on the server). Defaults to `alert-primary`.
 |`durability`  |number |The lifetime in milliseconds; a value of 0 or less keeps the alert until it is closed. A positive one shows a bar of the remaining time.
