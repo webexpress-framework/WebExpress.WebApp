@@ -42,15 +42,12 @@ webexpress.webui.DialogPanels.register(webexpress.webapp.relationViewModel.PANEL
         if (system.types.length > 1) {
             pane.appendChild(this._label(this._text(modal, "relation.dialog.type", "Link type")));
 
-            state.typeSelect = document.createElement("select");
-            state.typeSelect.className = "form-select wx-relation-view-dialog-type";
-            for (const type of system.types) {
-                const option = document.createElement("option");
-                option.value = type.id;
-                option.textContent = type.label || type.id;
-                state.typeSelect.appendChild(option);
-            }
-            state.typeSelect.value = state.type;
+            state.typeSelect = webexpress.webui.InputSelectionCtrl.create({
+                className: "wx-relation-view-dialog-type",
+                label: this._text(modal, "relation.dialog.type", "Link type"),
+                choices: system.types.map((type) => ({ value: type.id, text: type.label || type.id })),
+                value: state.type
+            });
             state.typeSelect.addEventListener("change", () => {
                 state.type = state.typeSelect.value;
             });

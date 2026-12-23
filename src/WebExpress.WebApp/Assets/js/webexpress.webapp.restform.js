@@ -131,6 +131,7 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
         this._pristineKey = null;
 
         this._onSubmitBound = this._onSubmit.bind(this);
+        this._onFieldChangeBound = this._onFieldChange.bind(this);
 
         if (this._init() !== false) {
             this.mount();
@@ -192,6 +193,8 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
      */
     _init() {
         this._element.addEventListener("submit", this._onSubmitBound, true);
+        this._element.addEventListener("change", this._onFieldChangeBound);
+        this._element.addEventListener(webexpress.webui.Event.CHANGE_VALUE_EVENT, this._onFieldChangeBound);
         this._initConfirm();
 
         const elementChildren = (node) => Array.from(node.childNodes || []).filter((child) => child.nodeType === 1);
@@ -424,7 +427,10 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
 
     /**
      * Marks the invalid fields and unmarks the ones that became valid. A mark wraps
-     * the field beside a bar, so it is placed into the markup rather than rendered.
+     * a native field beside a bar, so it is placed into the markup rather than rendered.
+     * A control that submits through a hidden input is marked on its host instead: a wrapper
+     * around the hidden input would take part in the layout of the control, and moving the
+     * host would tear the control down.
      * @param {object} state The rendered state.
      */
     _syncFieldMarks(state) {
@@ -442,10 +448,18 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
                 continue;
             }
             field.removeAttribute("aria-invalid");
-            if (info.wrapper && info.wrapper.parentNode) {
+            if (info.host) {
+                info.host.removeAttribute("aria-invalid");
+                info.host.classList.remove("wx-restform-field-invalid");
+            } else if (info.wrapper && info.wrapper.parentNode) {
+                // moving a focused element takes the focus from it
+                const focused = document.activeElement === field;
                 const parent = info.wrapper.parentNode;
                 parent.insertBefore(field, info.wrapper);
                 parent.removeChild(info.wrapper);
+                if (focused) {
+                    field.focus();
+                }
             } else if (!info.wrapper) {
                 field.style.borderLeft = "";
             }
@@ -459,7 +473,12 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
 
             field.setAttribute("aria-invalid", "true");
 
-            if (field.parentNode) {
+            const host = field.type === "hidden" ? this._hostOf(field) : null;
+            if (host) {
+                host.setAttribute("aria-invalid", "true");
+                host.classList.add("wx-restform-field-invalid");
+                this._markers.set(field, { marker: null, wrapper: null, host: host, message: message });
+            } else if (field.parentNode) {
                 const marker = document.createElement("div");
                 marker.className = "wx-restform-field-marker";
                 const wrapper = document.createElement("div");
@@ -697,9 +716,16 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
      */
     _focusFirstInvalid() {
         const firstInvalid = this._element.querySelector("[aria-invalid='true']");
-        if (firstInvalid) {
-            firstInvalid.focus();
+        if (!firstInvalid) {
+            return;
         }
+
+        // the host of a control takes no focus itself, the first part of it that does stands in
+        const marked = firstInvalid.classList.contains("wx-restform-field-invalid");
+        const target = marked && !firstInvalid.hasAttribute("tabindex")
+            ? firstInvalid.querySelector("button, input:not([type='hidden']), select, textarea, [tabindex]")
+            : firstInvalid;
+        (target || firstInvalid).focus();
     }
 
     /**
@@ -800,6 +826,89 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
+     * Gets the host of the control an element of the form carries the value of.
+     * @param {HTMLElement} el The element of the form.
+     * @returns {HTMLElement|null} The host, or null for a native field.
+     */
+    _hostOf(el) {
+        return this._fieldOwner(el)?._element || null;
+    }
+
+    /**
+     * Gets the caption of a field as the user reads it, without the mark of a required field
+     * and the colon behind it.
+     * @param {HTMLElement} el The field.
+     * @returns {string} The caption, or an empty string for a field without one.
+     */
+    _captionOf(el) {
+        const id = el.id || el.getAttribute("id");
+        const escaped = id ? CSS.escape(id) : null;
+        const label = escaped
+            ? this._element.querySelector(`label[for="${escaped}"]`) || this._element.querySelector(`[id="${escaped}_label"]`)
+            : null;
+        const text = label ? label.textContent : el.getAttribute("aria-label");
+        return String(text || "").trim().replace(/[\s:*]+$/, "");
+    }
+
+    /**
+     * Builds the line of the error list for an invalid field: its caption and what is wrong,
+     * so a list of several errors tells which field each one is about.
+     * @param {HTMLElement} el The field.
+     * @param {string} message The error message.
+     * @returns {string} The line.
+     */
+    _errorLine(el, message) {
+        const caption = this._captionOf(el);
+        return caption ? `${caption}: ${message}` : message;
+    }
+
+    /**
+     * Checks an invalid field again once its value changed, so its mark and its line in the
+     * error list last until the user acted on them and not until the next submit. A refusal
+     * of the server falls the same way: it was about the former value.
+     * @param {Event} ev The change of a native field or of a control.
+     */
+    _onFieldChange(ev) {
+        const state = this.state;
+        if (state.fieldErrors.length === 0) {
+            return;
+        }
+
+        const target = ev.target;
+        const errors = state.errors.slice();
+        const fieldErrors = [];
+        let changed = false;
+
+        for (const error of state.fieldErrors) {
+            const field = typeof error.field === "string" ? this._findFieldByName(error.field) : error.field;
+            const host = field ? this._hostOf(field) : null;
+            const concerned = field && (field === target
+                || (host && (host === target || host.contains(target)))
+                || (field.type === "radio" && target.type === "radio" && field.name === target.name));
+
+            if (!concerned) {
+                fieldErrors.push(error);
+                continue;
+            }
+
+            changed = true;
+            const message = this._validateField(field);
+            const line = message ? this._errorLine(field, message) : null;
+            const index = errors.indexOf(error.line || error.message);
+            if (index !== -1) {
+                errors.splice(index, 1, ...(line ? [line] : []));
+            }
+            if (message) {
+                fieldErrors.push({ field: field, message: message, line: line });
+            }
+        }
+
+        if (changed) {
+            this.setState({ fieldErrors: fieldErrors, errors: errors });
+        }
+    }
+
+    /**
      * Gets the field controls of the form, each once.
      * @returns {Set<webexpress.webui.Ctrl>} The field controls.
      */
@@ -835,14 +944,14 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
             }
             const msg = this._validateField(el);
             if (msg) {
-                fieldErrors.push({ field: el, message: msg });
+                fieldErrors.push({ field: el, message: msg, line: this._errorLine(el, msg) });
                 if (owner) {
                     reported.add(owner);
                 }
             }
         }
 
-        this.setState({ fieldErrors: fieldErrors, errors: fieldErrors.map((error) => error.message) });
+        this.setState({ fieldErrors: fieldErrors, errors: fieldErrors.map((error) => error.line) });
         this._store.flush();
 
         return fieldErrors.length === 0;
@@ -1338,6 +1447,8 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
      */
     destroy() {
         this._element.removeEventListener("submit", this._onSubmitBound, true);
+        this._element.removeEventListener("change", this._onFieldChangeBound);
+        this._element.removeEventListener(webexpress.webui.Event.CHANGE_VALUE_EVENT, this._onFieldChangeBound);
         super.destroy();
     }
 

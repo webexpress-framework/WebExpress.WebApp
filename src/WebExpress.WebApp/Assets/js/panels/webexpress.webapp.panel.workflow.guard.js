@@ -5,7 +5,7 @@ webexpress.webui.DialogPanels.register("workflow-guard-management", {
         container.innerHTML = `
             <div class="border rounded p-2 mb-3 bg-light" id="list-container" style="min-height:150px; max-height:300px; overflow-y:auto;"></div>
             <div class="d-flex gap-2">
-                <select class="form-select form-select-sm" id="item-select" disabled><option>${this._t("picker.loading")}</option></select>
+                <div class="flex-grow-1" id="item-select"></div>
                 <button class="btn btn-sm btn-outline-secondary" id="add-btn" disabled type="button">${this._t("transition.guards.add")}</button>
             </div>
         `;
@@ -16,7 +16,13 @@ webexpress.webui.DialogPanels.register("workflow-guard-management", {
         modal.availableTemplates = [];
 
         const listContainer = modal._element.querySelector("#list-container");
-        const select = modal._element.querySelector("#item-select");
+        const select = webexpress.webui.InputSelectionCtrl.create({
+            className: "wx-selection-sm",
+            label: this._t("transition.guards.add"),
+            choices: [{ value: "", text: this._t("picker.loading") }],
+            disabled: true
+        });
+        modal._element.querySelector("#item-select").replaceChildren(select);
         const addBtn = modal._element.querySelector("#add-btn");
 
         const renderList = () => {
@@ -92,25 +98,18 @@ webexpress.webui.DialogPanels.register("workflow-guard-management", {
                 })
                 .then((data) => {
                     modal.availableTemplates = Array.isArray(data.items) ? data.items : data;
-                    select.innerHTML = "";
                     select.disabled = false;
                     newAddBtn.disabled = false;
                     
                     if (modal.availableTemplates.length === 0) {
-                        select.innerHTML = `<option>${this._t("picker.empty")}</option>`;
+                        select.choices = [{ value: "", text: this._t("picker.empty") }];
                         newAddBtn.disabled = true;
                     } else {
-                        for (let i = 0; i < modal.availableTemplates.length; i++) {
-                            const tpl = modal.availableTemplates[i];
-                            const opt = document.createElement("option");
-                            opt.value = tpl.id;
-                            opt.textContent = tpl.label;
-                            select.appendChild(opt);
-                        }
+                        select.choices = modal.availableTemplates.map((tpl) => ({ value: tpl.id, text: tpl.label }));
                     }
                 }).catch((err) => {
                     console.error("failed to load guards:", err);
-                    select.innerHTML = `<option>${this._t("picker.error")}</option>`;
+                    select.choices = [{ value: "", text: this._t("picker.error") }];
                 });
         }
 

@@ -40,19 +40,15 @@ webexpress.webui.TableTemplates.register("inline-edit", (value, table, row, cell
         event.stopPropagation();
         if (host.querySelector("input,textarea,select")) return;
         const kind = options.editor || "text";
-        const input = document.createElement(kind === "select" ? "select" : kind === "textarea" ? "textarea" : "input");
-        input.className = "form-control";
-        input.name = field;
-        input.setAttribute("aria-label", field);
-        if (input.tagName === "INPUT") input.type = ["text", "number", "date", "email", "url"].includes(kind) ? kind : "text";
-        if (kind === "select") {
-            for (const item of Array.isArray(options.items) ? options.items : []) {
-                const option = document.createElement("option");
-                option.value = String(item.value);
-                option.textContent = item.text;
-                input.appendChild(option);
-            }
+        const input = kind === "select"
+            ? ui.InputSelectionCtrl.create({ label: field, choices: Array.isArray(options.items) ? options.items : [] })
+            : document.createElement(kind === "textarea" ? "textarea" : "input");
+        if (kind !== "select") {
+            input.className = "form-control";
+            input.name = field;
+            input.setAttribute("aria-label", field);
         }
+        if (input.tagName === "INPUT") input.type = ["text", "number", "date", "email", "url"].includes(kind) ? kind : "text";
         input.value = String(value ?? "");
         for (const key of ["placeholder", "min", "max", "step", "maxLength"]) {
             if (options[key] != null) input[key] = options[key];

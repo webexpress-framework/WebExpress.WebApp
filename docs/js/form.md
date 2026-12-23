@@ -69,7 +69,8 @@ The form controller manages the complete lifecycle of user interactions, from in
   - A form authored without a `data` service posts to its `action` through the shared route of the service layer (`webexpress.webapp.ServiceRegistry.request`).
 
 - **Error Handling**
-  - **Client-side:** Inline error messages are displayed directly at the field (`aria-invalid="true"`).
+  - **Client-side:** Inline error messages are displayed directly at the field (`aria-invalid="true"`). A native field is wrapped beside a red bar; a control that submits through a hidden input is marked on its host (`wx-restform-field-invalid`), which carries the bar as its left border, inside its own box, so a scrolling dialog never cuts it off. The error list names each field by its label.
+  - **Until acted on:** A marked field is checked again when its value changes. Once it is valid, its mark and its line in the error list go; a refusal of the server goes with the value it was about.
   - **Server-side:** If the server responds with status `400` and a JSON object `{ errors: { fieldName: "Message" } }`, these errors are assigned to the corresponding fields.
   - **Global:** Other errors (network, Server 500) are displayed in a global alert box above the form.
 

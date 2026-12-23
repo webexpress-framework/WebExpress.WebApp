@@ -8,6 +8,11 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "dropdown.favorite.add": "Zu Favoriten hinzufügen",
     "dropdown.favorite.remove": "Aus Favoriten entfernen",
     "search.suggestion.empty": "Keine Treffer gefunden.",
+    "search.mode.toggle": "Suchmodus wechseln",
+    "search.mode.advanced": "Erweitert",
+    "search.mode.advanced.label": "Zur erweiterten Suche wechseln",
+    "search.mode.basic": "Einfach",
+    "search.mode.basic.label": "Zur einfachen Suche wechseln",
 
     "statustask.none": "Unbekannt",
     "statustask.pending": "Wartend",

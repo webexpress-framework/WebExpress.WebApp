@@ -24,6 +24,7 @@ class TextNode {
         this.parentNode = null;
         this._text = String(text);
     }
+    cloneNode() { return new TextNode(this._text); }
     get nodeName() { return "#text"; }
     get textContent() { return this._text; }
     set textContent(value) { this._text = String(value); }

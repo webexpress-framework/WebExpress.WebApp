@@ -12,7 +12,8 @@
 webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelectionCtrl {
     _apiEndpoint = "";
     _httpMethod = "GET";
-    _queryParam = "g";
+    _queryParam = "q";
+    _selectedParam = "ids";
     _pageParam = "p";
     _page = 0;
     _debounceMs = 250;
@@ -20,7 +21,7 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
     _spinner = null;
     _abortCtrl = null;
     _debounceTimer = null;
-    _maxItems = 25;
+    _asked = null;
 
     /**
      * Initializes a new instance of the REST-backed selection control.
@@ -83,22 +84,22 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
         this._spinner.className = "wx-selection-loading";
         this._spinner.appendChild(spinner);
 
-        // fetch when dropdown menu is shown (base control dispatches a 'show' dom event on the menu)
-        this._dropdownmenu.addEventListener("show", () => {
-            const term = (this._filter && "value" in this._filter) ? this._filter.value : "";
-            this.receiveData(term);
-        });
-
-        // optionally fetch when filter changes (uses base control custom event), debounced
+        // the service holds more entries than one answer carries, so every search asks it again
         this._element.addEventListener(webexpress.webui.Event.CHANGE_FILTER_EVENT, (e) => {
-            const term = (e && e.detail && typeof e.detail.filter === "string") ? e.detail.filter : "";
-            if (this._dropdownmenu && this._dropdownmenu.style && this._dropdownmenu.style.display === "flex") {
-                this._debouncedReceive(term);
+            if (e.target === this._element) {
+                this._debouncedReceive(typeof e.detail?.filter === "string" ? e.detail.filter : "");
             }
         });
 
-        const term = (this._filter && "value" in this._filter) ? this._filter.value : "";
-        this.receiveData(term);
+        // a form fills its fields after they were built: a value the first answer does not name
+        // is asked for by itself, so it is shown and not merely kept
+        this._element.addEventListener(webexpress.webui.Event.CHANGE_VALUE_EVENT, (e) => {
+            if (e.target === this._element) {
+                this._resolveSelected();
+            }
+        });
+
+        this.receiveData(this._filterInput.value);
     }
 
     /**
@@ -114,7 +115,7 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
             "data-page-param",
             "data-page",
             "data-debounce",
-            "data-max-items"
+            "data-maxitems"
         ];
         for (const name of attrs) {
             if (element.hasAttribute(name)) {
@@ -198,9 +199,13 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
             .then((response) => {
                 const rawData = response.items;
                 this._allItems = rawData;
-                const limitedItems = this._allItems.slice(0, this._maxItems);
-                // entries naming a group are listed under a heading per group
-                this.options = webexpress.webapp.inputSelectionModel.mapApiItems(limitedItems, (x) => this._mapApiItem(x));
+                // a full page means that the service may hold more than it answered
+                this._moreAvailable = webexpress.webapp.inputSelectionModel.hasMore(response);
+                // entries naming a group are listed under a heading per group; the menu shows
+                // the first of them, the filter searches all that were answered
+                this.options = this._withSelected(
+                    webexpress.webapp.inputSelectionModel.mapApiItems(rawData, (x) => this._mapApiItem(x)));
+                this._resolveSelected();
 
                 // dispatch "data arrived" event (success)
                 const finishedAt = performance.now();
@@ -209,7 +214,7 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
                     method: this._httpMethod,
                     queryParam: this._queryParam,
                     term: term || "",
-                    count: limitedItems.length,
+                    count: (rawData || []).length,
                     durationMs: finishedAt - startedAt,
                     error: null
                 });
@@ -223,7 +228,8 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
 
                     // clear items on failure
                     this._allItems = [];
-                    this.options = this._allItems;
+                    this._moreAvailable = false;
+                    this.options = this._withSelected([]);
 
                     // dispatch "data arrived" event (failure)
                     const finishedAt = performance.now();
@@ -247,6 +253,58 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
                     this._spinner.parentNode.removeChild(this._spinner);
                 }
             });
+    }
+
+    /**
+     * Adds the chosen entries an answer leaves out, so a search never takes the chosen value
+     * out of the field. The menu does not list them, as it lists no chosen entry.
+     * @param {Array<object>} items - The entries of the answer.
+     * @returns {Array<object>} The entries including the chosen ones.
+     */
+    _withSelected(items) {
+        const offered = new Set(items.map((item) => item.id));
+        const kept = this._items.filter((item) => item.type !== "header" && item.type !== "divider" && this._values.includes(item.id) && !offered.has(item.id));
+
+        return items.concat(kept);
+    }
+
+    /**
+     * Asks the service for the chosen entries no answer named yet. Each value is asked for
+     * once: one the service does not know stays unknown.
+     */
+    _resolveSelected() {
+        if (this._httpMethod !== "GET" || !this._apiEndpoint || this._allItems.length === 0) {
+            return;
+        }
+
+        const missing = this._values.filter((id) => !this._items.some((item) => item.id === id) && !this._asked?.has(id));
+        if (missing.length === 0) {
+            return;
+        }
+        this._asked = new Set([...(this._asked || []), ...missing]);
+
+        const separator = this._apiEndpoint.includes("?") ? "&" : "?";
+        const url = this._apiEndpoint + separator + encodeURIComponent(this._selectedParam) + "=" + encodeURIComponent(missing.join(";"));
+
+        webexpress.webapp.ServiceRegistry.request(url, { method: "GET", headers: { "Accept": "application/json" } })
+            .then((res) => {
+                const found = (res.ok && Array.isArray(res.data?.items) ? res.data.items : [])
+                    .map((item) => this._mapApiItem(item))
+                    .filter((item) => missing.includes(item.id) && !this._items.some((known) => known.id === item.id));
+                if (found.length > 0) {
+                    this.options = this._items.concat(found);
+                    this._dispatch(webexpress.webui.Event.DATA_ARRIVED_EVENT, {
+                        endpoint: this._apiEndpoint,
+                        method: this._httpMethod,
+                        queryParam: this._selectedParam,
+                        term: "",
+                        count: found.length,
+                        durationMs: 0,
+                        error: null
+                    });
+                }
+            })
+            .catch((err) => console.error("the chosen entries could not be loaded:", err));
     }
 
     /**

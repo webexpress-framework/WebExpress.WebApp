@@ -44,6 +44,13 @@ namespace WebExpress.WebApp.WebRestApi
         public uint? Width { get; set; }
 
         /// <summary>
+        /// Gets or sets the least width of the table column in pixels, null for the table's own
+        /// minimum. A table whose columns need more than the page offers scrolls sideways.
+        /// </summary>
+        [JsonPropertyName("minWidth")]
+        public uint? MinWidth { get; set; }
+
+        /// <summary>
         /// Gets or sets the path to the template file for rendering the column.
         /// </summary>
         [JsonPropertyName("template")]

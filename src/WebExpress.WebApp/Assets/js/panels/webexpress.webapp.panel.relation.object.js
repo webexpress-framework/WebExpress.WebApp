@@ -52,9 +52,11 @@ webexpress.webapp.RelationTargetSelectionCtrl = class extends webexpress.webapp.
         const candidates = Array.isArray(result.data) ? result.data : ((result.data && result.data.items) || []);
 
         scope.state.candidates = new Map(candidates.map((candidate) => [scope.panel.keyOf(candidate), candidate]));
-        this.options = candidates.length > 0
+        this._moreAvailable = webexpress.webapp.inputSelectionModel.hasMore(result.data);
+        // the picked candidate stays in the field when the next search does not find it
+        this.options = this._withSelected(candidates.length > 0
             ? candidates.map((candidate) => scope.panel.candidateOption(candidate))
-            : [scope.panel.emptyOption(scope.empty)];
+            : [scope.panel.emptyOption(scope.empty)]);
     }
 
     /**

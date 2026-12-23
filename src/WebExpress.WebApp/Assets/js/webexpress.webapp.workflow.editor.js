@@ -1303,14 +1303,13 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
         const label = document.createElement("label");
         label.className = "form-label d-block";
         label.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.choose");
-        const select = document.createElement("select");
-        select.className = "form-select mt-2";
-        select.disabled = true;
-        label.append(select);
+        const pickerId = "wx-workflow-state-picker";
+        label.htmlFor = pickerId;
+        const select = webexpress.webui.InputSelectionCtrl.create({ id: pickerId, className: "mt-2", disabled: true });
 
         const status = document.createElement("div");
         status.setAttribute("role", "status");
-        content.append(label, status);
+        content.append(label, select, status);
 
         const footer = document.createElement("div");
         footer.className = "wx-modal-footer";
@@ -1348,13 +1347,14 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
             for (const item of response.data.items) {
                 if (typeof item?.id === "string" && item.id && !used.has(item.id) && !choices.has(item.id)) {
                     choices.set(item.id, item);
-                    select.add(new Option(item.label || item.id, item.id));
                 }
             }
             if (!choices.size) {
                 status.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.empty");
                 return;
             }
+
+            select.choices = [...choices.values()].map((item) => ({ value: item.id, text: item.label || item.id }));
 
             add.addEventListener("click", () => {
                 const item = choices.get(select.value);
@@ -1808,7 +1808,7 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
     }
 
     /**
-     * Renders a label / select row with auto-save on change.
+     * Renders a label / searchable selection row with auto-save on change.
      * @param {string} label
      * @param {{value:string,label:string,disabled?:boolean}[]} options
      * @param {string} value
@@ -1824,20 +1824,12 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
         lbl.textContent = label;
         row.appendChild(lbl);
 
-        const sel = document.createElement("select");
-        sel.className = "wx-workflow-editor-prop-row__input";
-        for (const o of options) {
-            const opt = document.createElement("option");
-            opt.value = o.value;
-            opt.textContent = o.label;
-            if (o.disabled) {
-                opt.disabled = true;
-            }
-            if (o.value === value) {
-                opt.selected = true;
-            }
-            sel.appendChild(opt);
-        }
+        const sel = webexpress.webui.InputSelectionCtrl.create({
+            className: "wx-selection-sm wx-workflow-editor-prop-row__choice",
+            label: label,
+            choices: options,
+            value: value
+        });
         sel.addEventListener("change", () => {
             this._saveStateToHistory();
             onChange(sel.value);
