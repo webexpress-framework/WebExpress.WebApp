@@ -412,7 +412,7 @@ namespace WebExpress.WebApp.WebCollaboration
                 case "table": allowed.Add("widths"); break;
                 case "ol": required.Add("start"); break;
                 case "image": required.AddRange(["src", "alt"]); allowed.UnionWith(["width", "height", "link"]); break;
-                case "atom": required.AddRange(["kind", "text", "value", "format"]); break;
+                case "atom": required.AddRange(["kind", "text", "value", "format"]); allowed.Add("href"); break;
                 case "addon": required.AddRange(["name", "inline", "container", "data"]); break;
             }
 
@@ -477,6 +477,9 @@ namespace WebExpress.WebApp.WebCollaboration
                     return text is not null && _dimension.IsMatch(text) && ParseFloat(text) > 0 && (text.EndsWith("px", StringComparison.Ordinal) || text.EndsWith('%'));
                 case "link":
                     return IsCanonicalLink(value);
+                case "href":
+                    // only a mention leads somewhere; the client drops the address of any other atom
+                    return text is { Length: > 0 } && Url(text, false) == text && attributes["kind"]?.ToString() == "mention";
                 case "kind":
                     return text is "instruction" or "mention" or "date";
                 case "name":

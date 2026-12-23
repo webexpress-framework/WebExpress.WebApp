@@ -84,6 +84,16 @@ export function buildFixture() {
         }
     }
 
+    // the address of a mention, which no other atom may carry
+    for (const [kind, href] of [["mention", "/profile/1"], ["mention", "https://example.com/u"], ["mention", ""], ["mention", "javascript:alert(1)"], ["mention", " /x"], ["mention", 5], ["date", "/x"], ["instruction", "/x"]]) {
+        const tokens = [
+            ...["row", "region", "p"].map((n, i) => ({ t: "o", n, id: "n" + (i + 1), a: n === "region" ? { weight: 1 } : {} })),
+            { t: "l", n: "atom", id: "n5", a: { kind, text: "@Ada", value: "1", format: "", href } },
+            ...["p", "region", "row"].map((n, i) => ({ t: "e", n, id: "n" + (3 - i) }))
+        ];
+        fixture.verdicts.push({ kind: "richtext", state: Ot.compact(tokens), valid: valid(tokens) });
+    }
+
     // plain text and graphs, judged by the schemas without a model of their own
     const { OtSchema } = rt;
     const texts = [
