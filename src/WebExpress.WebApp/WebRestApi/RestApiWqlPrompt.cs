@@ -128,23 +128,23 @@ namespace WebExpress.WebApp.WebRestApi
                     }
                 }
 
-                // find the current attribute (look backwards for the last attribute-type token);
-                // the arguments of a predicate belong to no attribute, so the search ends at its name
+                // find the attribute the value at the cursor is compared with, or the argument of
+                // a predicate it is; an argument begins a context of its own, and a value compared
+                // within the condition of an argument is not the argument
                 string currentAttribute = null;
+                var argument = default(RestApiWqlPromptArgument);
                 if (referenceToken is not null)
                 {
                     var items = ila.Items.ToList();
                     var idx = items.IndexOf(referenceToken);
+                    var end = followMode ? idx + 1 : idx;
+                    var (call, start) = FindArgument(items, end);
 
-                    var previousAttribute = items
-                        .Take(idx)
-                        .Reverse()
-                        .FirstOrDefault(x => x.ExpressionType is WqlExpressionType.Attribute or WqlExpressionType.Predicate);
-
-                    if (previousAttribute?.ExpressionType == WqlExpressionType.Attribute)
-                    {
-                        currentAttribute = previousAttribute.Token.Value;
-                    }
+                    currentAttribute = FindAttribute(items, start, idx);
+                    argument = items.Skip(start).Take(end - start)
+                        .Any(x => x.ExpressionType is WqlExpressionType.Attribute or WqlExpressionType.Operator or WqlExpressionType.LogicalOperator)
+                            ? null
+                            : call;
                 }
 
                 var nextExpressionTypes = referenceToken?.ExpectedNextTokens ?? [];
@@ -178,7 +178,7 @@ namespace WebExpress.WebApp.WebRestApi
 
                         isValid = !statement.HasErrors;
                         errorMessage = statement.HasErrors
-                            ? I18N.Translate(request, statement.Error.Message)
+                            ? I18N.Translate(request, statement.Error.Message, [.. statement.Error.Arguments])
                             : null;
                     }
                     catch (WqlPredicateException)
@@ -214,9 +214,18 @@ namespace WebExpress.WebApp.WebRestApi
                 var suggestions = new List<string>();
                 var calls = new List<string>();
 
-                foreach (var type in suggestionTypes)
+                // where an argument may be a condition or a value, the names of the condition are
+                // inserted as they are; the values follow once the offered quote is opened
+                var conditional = suggestionTypes.Contains(WqlExpressionType.Attribute);
+
+                foreach (var type in suggestionTypes.Where(x => !conditional || x != WqlExpressionType.Parameter))
                 {
                     var names = GetSuggestions(parser, type, prefix, currentAttribute).ToList();
+
+                    if (type == WqlExpressionType.Parameter && argument is not null)
+                    {
+                        names.AddRange(GetArgumentSuggestions(argument, prefix, request) ?? []);
+                    }
 
                     suggestions.AddRange(names);
 
@@ -510,6 +519,112 @@ namespace WebExpress.WebApp.WebRestApi
         protected virtual IEnumerable<string> GetSuggestions(string prefix, string attribute)
         {
             return [];
+        }
+
+        /// <summary>
+        /// Retrieves the values offered for an argument of a predicate, such as the keys of
+        /// within("SD-12"). They are offered in addition to those of
+        /// <see cref="GetSuggestions(string, string)"/>.
+        /// </summary>
+        /// <param name="argument">The call, the position of the argument and the values before it.</param>
+        /// <param name="prefix">The part of the value typed so far, which the override narrows by.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The values; none by default.</returns>
+        protected virtual IEnumerable<string> GetArgumentSuggestions(RestApiWqlPromptArgument argument, string prefix, IRequest request)
+        {
+            return [];
+        }
+
+        /// <summary>
+        /// Finds the attribute on the left side of the condition a position lies in.
+        /// </summary>
+        /// <param name="items">The tokens of the statement.</param>
+        /// <param name="start">The index of the token the context begins with.</param>
+        /// <param name="end">The number of tokens before the position.</param>
+        /// <returns>The attribute, or null where the condition compares a function or is a predicate.</returns>
+        private static string FindAttribute(IReadOnlyList<IWqlLookaheadToken> items, int start, int end)
+        {
+            var attribute = default(string);
+            var begun = false;
+            var range = false;
+
+            for (var i = start; i < end; i++)
+            {
+                switch (items[i].ExpressionType)
+                {
+                    case WqlExpressionType.Attribute:
+                        attribute = items[i].Token.Value;
+                        begun = true;
+                        break;
+                    // a function on the right side belongs to the condition already begun
+                    case WqlExpressionType.Function or WqlExpressionType.SetFunction or WqlExpressionType.Predicate when !begun:
+                        attribute = null;
+                        begun = true;
+                        break;
+                    case WqlExpressionType.Operator:
+                        range = items[i].Token.Value.Replace(" ", "").ToLowerInvariant() is "between" or "notbetween";
+                        break;
+                    // the "and" between the bounds of a range ends no condition
+                    case WqlExpressionType.LogicalOperator when range:
+                        range = false;
+                        break;
+                    case WqlExpressionType.LogicalOperator:
+                        attribute = null;
+                        begun = false;
+                        break;
+                }
+            }
+
+            return attribute;
+        }
+
+        /// <summary>
+        /// Finds the argument of a predicate a position lies in.
+        /// </summary>
+        /// <param name="items">The tokens of the statement.</param>
+        /// <param name="end">The number of tokens before the position.</param>
+        /// <returns>
+        /// The argument, or null where the position is in none or in a parenthesis of its own
+        /// within one, and the index of the token the innermost argument begins with.
+        /// </returns>
+        private static (RestApiWqlPromptArgument Argument, int Start) FindArgument(IReadOnlyList<IWqlLookaheadToken> items, int end)
+        {
+            // a frame per open parenthesis: the predicate it belongs to, or null for any other
+            var frames = new Stack<(string Predicate, List<string> Values, int Start)>();
+
+            for (var i = 0; i < end; i++)
+            {
+                switch (items[i].ExpressionType)
+                {
+                    case WqlExpressionType.OpenParenthesis:
+                        var predicate = i > 0 && items[i - 1].ExpressionType == WqlExpressionType.Predicate
+                            ? items[i - 1].Token.Value
+                            : null;
+
+                        frames.Push((predicate, [], i + 1));
+                        break;
+                    case WqlExpressionType.CloseParenthesis:
+                        frames.TryPop(out _);
+                        break;
+                    // only the arguments of a predicate are told, not the values of a list
+                    case WqlExpressionType.Separator when frames.TryPeek(out var frame) && frame.Predicate is not null:
+                        var tokens = items.Skip(frame.Start).Take(i - frame.Start).ToList();
+                        var value = tokens.All(x => x.ExpressionType is WqlExpressionType.Parameter or WqlExpressionType.Quotation)
+                            ? tokens.FirstOrDefault(x => x.ExpressionType == WqlExpressionType.Parameter)?.Token.Value
+                            : null;
+
+                        frame.Values.Add(value);
+                        frames.Pop();
+                        frames.Push((frame.Predicate, frame.Values, i + 1));
+                        break;
+                }
+            }
+
+            var start = frames.FirstOrDefault(x => x.Predicate is not null).Start;
+
+            return frames.TryPeek(out var top) && top.Predicate is not null
+                ? (new RestApiWqlPromptArgument(top.Predicate, top.Values.Count, top.Values), start)
+                : (null, start);
         }
 
         /// <summary>
