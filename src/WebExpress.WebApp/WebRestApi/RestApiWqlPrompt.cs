@@ -214,13 +214,28 @@ namespace WebExpress.WebApp.WebRestApi
                 var suggestions = new List<string>();
                 var calls = new List<string>();
 
+                // behind a condition on former values stand qualifiers whose values are none of
+                // the attribute: an author after by, a point in time after the others
+                var qualifiers = referenceToken is null
+                    ? []
+                    : FindHistoryQualifiers([.. ila.Items], ila.Items.ToList().IndexOf(referenceToken) + (followMode ? 1 : 0));
+                var operand = referenceToken?.ExpressionType == WqlExpressionType.Attribute
+                    ? referenceToken.Token.Value
+                    : currentAttribute;
+
                 // where an argument may be a condition or a value, the names of the condition are
                 // inserted as they are; the values follow once the offered quote is opened
                 var conditional = suggestionTypes.Contains(WqlExpressionType.Attribute);
 
                 foreach (var type in suggestionTypes.Where(x => !conditional || x != WqlExpressionType.Parameter))
                 {
-                    var names = GetSuggestions(parser, type, prefix, currentAttribute).ToList();
+                    var names = (type switch
+                    {
+                        WqlExpressionType.HistoryQualifier => HistoryQualifiers(qualifiers, prefix),
+                        WqlExpressionType.Parameter when qualifiers.Count > 0 => qualifiers[^1] == "by" ? GetHistoryAuthorSuggestions(prefix, request) ?? [] : [],
+                        WqlExpressionType.Operator => GetSuggestions(parser, type, prefix, operand),
+                        _ => GetSuggestions(parser, type, prefix, currentAttribute)
+                    }).ToList();
 
                     if (type == WqlExpressionType.Parameter && argument is not null)
                     {
@@ -420,6 +435,12 @@ namespace WebExpress.WebApp.WebRestApi
                         "between", "not between", "starts with", "ends with", "contains"
                     };
 
+                    // former values can be asked for where their history is recorded
+                    if (attribute is not null && parser.HistoryProvider?.Supports(attribute) == true)
+                    {
+                        operators.AddRange(["was", "was not", "was in", "was not in", "changed"]);
+                    }
+
                     items.AddRange
                     (
                         operators.Where
@@ -533,6 +554,62 @@ namespace WebExpress.WebApp.WebRestApi
         protected virtual IEnumerable<string> GetArgumentSuggestions(RestApiWqlPromptArgument argument, string prefix, IRequest request)
         {
             return [];
+        }
+
+        /// <summary>
+        /// Retrieves the names offered after <c>by</c>, the author of a change, as in
+        /// <c>State was "Open" by "Max"</c>.
+        /// </summary>
+        /// <param name="prefix">The part of the name typed so far, which the override narrows by.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The names; none by default.</returns>
+        protected virtual IEnumerable<string> GetHistoryAuthorSuggestions(string prefix, IRequest request)
+        {
+            return [];
+        }
+
+        /// <summary>
+        /// Returns the qualifiers a condition on former values may still receive: each stands at
+        /// most once, and <c>during</c> not beside <c>after</c> or <c>before</c>.
+        /// </summary>
+        /// <param name="given">The qualifiers the condition has already.</param>
+        /// <param name="prefix">What has been typed of the qualifier so far.</param>
+        /// <returns>The qualifiers.</returns>
+        private static IEnumerable<string> HistoryQualifiers(IReadOnlyList<string> given, string prefix)
+        {
+            var during = given.Contains("during");
+            var bounded = given.Contains("after") || given.Contains("before");
+
+            return new[] { "after", "before", "during", "by" }
+                .Where(x => !given.Contains(x))
+                .Where(x => x == "by" || (x == "during" ? !bounded : !during))
+                .Where(x => prefix is null || x.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Finds the qualifiers the condition a position lies in has before that position.
+        /// </summary>
+        /// <param name="items">The tokens of the statement.</param>
+        /// <param name="end">The number of tokens before the position.</param>
+        /// <returns>The qualifiers in lower case, in the order they are written.</returns>
+        private static IReadOnlyList<string> FindHistoryQualifiers(IReadOnlyList<IWqlLookaheadToken> items, int end)
+        {
+            var result = new List<string>();
+
+            foreach (var item in items.Take(end))
+            {
+                switch (item.ExpressionType)
+                {
+                    case WqlExpressionType.HistoryQualifier:
+                        result.Add(item.Token.Value.ToLowerInvariant());
+                        break;
+                    case WqlExpressionType.Operator or WqlExpressionType.LogicalOperator or WqlExpressionType.Order:
+                        result.Clear();
+                        break;
+                }
+            }
+
+            return result;
         }
 
         /// <summary>

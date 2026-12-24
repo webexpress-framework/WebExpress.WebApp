@@ -1126,7 +1126,8 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
             closeparenthesis: "webexpress.webapp:wql.type.after.parameter",
             logicaloperator: "webexpress.webapp:wql.type.logical.operator",
             partitioning: "webexpress.webapp:wql.type.number",
-            partitioningoperator: "webexpress.webapp:wql.type.logical.operator"
+            partitioningoperator: "webexpress.webapp:wql.type.logical.operator",
+            historyqualifier: "webexpress.webapp:wql.type.history.qualifier"
         };
 
         const type = this._currentContext?.type;

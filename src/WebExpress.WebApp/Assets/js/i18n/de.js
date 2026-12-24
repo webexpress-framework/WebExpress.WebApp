@@ -115,6 +115,7 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "wql.type.after.parameter": "Option/Logik",
     "wql.type.logical.operator": "Logik",
     "wql.type.number": "Zahl",
+    "wql.type.history.qualifier": "Zeitraum/Autor",
     "wql.tab.label": "<span class=\"wx-wql-key\">Tab</span> für <b>{0}</b>",
     "wql.cursor.label": "<span class=\"wx-wql-key ms-5\">↑/↓</span> für (<span class=\"text-muted\">{0}</span>)",
 

@@ -115,6 +115,7 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "wql.type.after.parameter": "Option/Logic",
     "wql.type.logical.operator": "Logic",
     "wql.type.number": "Number",
+    "wql.type.history.qualifier": "Period/Author",
     "wql.tab.label": "Press <span class=\"wx-wql-key\">Tab</span> for <b>{0}</b>",
     "wql.cursor.label": "Use <span class=\"wx-wql-key ms-5\">↑/↓</span> to navigate (<span class=\"text-muted\">{0}</span>)",
 
