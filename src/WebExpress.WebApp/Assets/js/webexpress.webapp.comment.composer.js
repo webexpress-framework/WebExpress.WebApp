@@ -244,12 +244,12 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
                         class: "wx-comment-composer-submit btn btn-primary btn-sm",
                         disabled: state.submitting,
                         on: { click: this._onSubmit }
-                    }, this._i18n("webexpress.webapp:comment.compose.submit", "Send")),
+                    }, h("i", { class: webexpress.webui.IconSet.resolve("paper-plane") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webapp:comment.compose.submit", "Send")),
                     h("button", {
                         type: "button",
                         class: "wx-comment-composer-cancel btn btn-secondary btn-sm",
                         on: { click: this._onCancel }
-                    }, this._i18n("webexpress.webui:cancel", "Cancel"))))
+                    }, h("i", { class: webexpress.webui.IconSet.resolve("xmark") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webui:cancel", "Cancel"))))
         ];
     }
 

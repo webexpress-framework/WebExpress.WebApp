@@ -6,7 +6,7 @@ webexpress.webui.DialogPanels.register("workflow-guard-management", {
             <div class="border rounded p-2 mb-3 bg-light" id="list-container" style="min-height:150px; max-height:300px; overflow-y:auto;"></div>
             <div class="d-flex gap-2">
                 <div class="flex-grow-1" id="item-select"></div>
-                <button class="btn btn-sm btn-outline-secondary" id="add-btn" disabled type="button">${this._t("transition.guards.add")}</button>
+                <button class="btn btn-sm btn-outline-secondary" id="add-btn" disabled type="button"><i class="${webexpress.webui.IconSet.resolve("plus")} me-2"></i>${this._t("transition.guards.add")}</button>
             </div>
         `;
     },

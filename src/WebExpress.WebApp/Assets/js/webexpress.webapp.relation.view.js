@@ -652,7 +652,7 @@ webexpress.webapp.RelationViewCtrl = class extends webexpress.webapp.Data {
         submit.id = `${id}-submit`;
         submit.type = "button";
         submit.className = "btn btn-primary";
-        submit.textContent = this._i18n("webexpress.webapp:relation.dialog.submit", "Link");
+        webexpress.webui.Icon.label(submit, "link", this._i18n("webexpress.webapp:relation.dialog.submit", "Link"));
         footer.appendChild(submit);
 
         host.appendChild(header);

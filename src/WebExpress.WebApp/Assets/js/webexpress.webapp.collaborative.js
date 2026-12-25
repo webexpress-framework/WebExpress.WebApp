@@ -1395,7 +1395,7 @@ webexpress.webapp.CollaborativeCtrl = class extends webexpress.webui.Ctrl {
         const restore = document.createElement("button");
         restore.type = "button";
         restore.className = "btn btn-sm btn-primary";
-        restore.textContent = webexpress.webui.I18N.translate("webexpress.webapp:collaborative.conflict.restore");
+        webexpress.webui.Icon.label(restore, "rotate-left", webexpress.webui.I18N.translate("webexpress.webapp:collaborative.conflict.restore"));
         restore.addEventListener("click", () => {
             shared.session.adopt(conflict.local);
             notice.remove();
@@ -1405,7 +1405,7 @@ webexpress.webapp.CollaborativeCtrl = class extends webexpress.webui.Ctrl {
         const dismiss = document.createElement("button");
         dismiss.type = "button";
         dismiss.className = "btn btn-sm btn-outline-secondary";
-        dismiss.textContent = webexpress.webui.I18N.translate("webexpress.webapp:collaborative.conflict.dismiss");
+        webexpress.webui.Icon.label(dismiss, "xmark", webexpress.webui.I18N.translate("webexpress.webapp:collaborative.conflict.dismiss"));
         dismiss.addEventListener("click", () => notice.remove());
         notice.appendChild(dismiss);
 

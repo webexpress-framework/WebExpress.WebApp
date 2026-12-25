@@ -147,9 +147,9 @@ webexpress.webapp.KanbanStatusDialog = class extends webexpress.webui.ModalCtrl 
         const save = document.createElement("button");
         save.type = "button";
         save.className = "btn btn-primary";
-        save.textContent = multiple
+        webexpress.webui.Icon.label(save, "floppy-disk", multiple
             ? this._i18n("webexpress.webui:save", "Save")
-            : this._i18n("webexpress.webapp:kanban.status.move", "Move card");
+            : this._i18n("webexpress.webapp:kanban.status.move", "Move card"));
         save.disabled = !multiple;
         group.addEventListener("change", () => {
             save.disabled = !multiple && !inputs.some((input) => input.checked);
@@ -164,7 +164,7 @@ webexpress.webapp.KanbanStatusDialog = class extends webexpress.webui.ModalCtrl 
             this.hide();
             onSave(values);
         });
-        this._cancelButton.textContent = this._i18n("webexpress.webapp:kanban.status.cancel", "Cancel");
+        webexpress.webui.Icon.label(this._cancelButton, "xmark", this._i18n("webexpress.webapp:kanban.status.cancel", "Cancel"));
         this._footerDiv.append(save, this._cancelButton);
         this.show();
     }

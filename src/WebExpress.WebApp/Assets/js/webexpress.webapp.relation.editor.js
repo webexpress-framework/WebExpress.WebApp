@@ -493,7 +493,7 @@ webexpress.webapp.RelationEditorCtrl = class extends webexpress.webapp.Data {
         submit.id = `${id}-submit`;
         submit.type = "button";
         submit.className = "btn btn-primary";
-        submit.textContent = this._i18n("webexpress.webapp:relation.type.dialog.submit", "Apply changes");
+        webexpress.webui.Icon.label(submit, "floppy-disk", this._i18n("webexpress.webapp:relation.type.dialog.submit", "Apply changes"));
         footer.appendChild(submit);
 
         host.appendChild(header);

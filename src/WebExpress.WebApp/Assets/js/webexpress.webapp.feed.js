@@ -65,7 +65,7 @@ webexpress.webapp.FeedCtrl = class extends webexpress.webui.Ctrl {
         this._more = document.createElement("button");
         this._more.type = "button";
         this._more.className = "btn btn-outline-secondary wx-feed-more";
-        this._more.textContent = this._moreLabel;
+        webexpress.webui.Icon.label(this._more, "chevron-down", this._moreLabel);
         this._more.hidden = true;
         this._more.addEventListener("click", () => this._load());
 

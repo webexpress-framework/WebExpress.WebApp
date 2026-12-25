@@ -1988,7 +1988,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         const confirmBtn = document.createElement("button");
         confirmBtn.type = "button";
         confirmBtn.className = movingOutOfActive ? "btn btn-warning" : "btn btn-primary";
-        confirmBtn.textContent = this._i18n("webexpress.webapp:scrum.confirm.yes", "Yes");
+        webexpress.webui.Icon.label(confirmBtn, "check", this._i18n("webexpress.webapp:scrum.confirm.yes", "Yes"));
         footer.appendChild(confirmBtn);
 
         host.appendChild(footer);
@@ -2589,7 +2589,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         const submitBtn = document.createElement("button");
         submitBtn.type = "button";
         submitBtn.className = "btn btn-primary";
-        submitBtn.textContent = cfg.actionLabel;
+        webexpress.webui.Icon.label(submitBtn, "check", cfg.actionLabel);
         footer.appendChild(submitBtn);
 
         host.appendChild(footer);
@@ -2677,7 +2677,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         const submitBtn = document.createElement("button");
         submitBtn.type = "button";
         submitBtn.className = "btn btn-primary";
-        submitBtn.textContent = this._i18n("webexpress.webapp:save", "Save");
+        webexpress.webui.Icon.label(submitBtn, "floppy-disk", this._i18n("webexpress.webapp:save", "Save"));
         footer.appendChild(submitBtn);
         host.appendChild(footer);
 

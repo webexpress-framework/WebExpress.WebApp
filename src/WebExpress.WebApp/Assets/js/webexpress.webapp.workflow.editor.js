@@ -1316,7 +1316,7 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
         const add = document.createElement("button");
         add.type = "button";
         add.className = "btn btn-primary";
-        add.textContent = title.textContent;
+        webexpress.webui.Icon.label(add, "plus", title.textContent);
         add.disabled = true;
         footer.append(add);
 

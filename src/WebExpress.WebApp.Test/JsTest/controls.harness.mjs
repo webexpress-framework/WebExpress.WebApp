@@ -70,6 +70,9 @@ const WEBUI_BASE_CONTROLS = [
     // the graph and workflow editors render their colour fields with the
     // framework colour control rather than a bare native input
     "webexpress.webui.input.color.js",
+    // the media page of the editor sizes pictures and uploads them with the framework controls
+    "webexpress.webui.upload.js",
+    "webexpress.webui.editor.image.size.js",
     "webexpress.webui.dashboard.js",
     "webexpress.webui.avatar.dropdown.js",
     "webexpress.webui.login.js",

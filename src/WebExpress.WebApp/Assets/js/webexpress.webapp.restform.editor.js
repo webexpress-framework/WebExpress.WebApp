@@ -362,6 +362,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             () => this.removeTab(tab.id),
             {
                 confirmLabel: this._t("formeditor.tab.remove.confirm"),
+                icon: "trash",
                 errorMessage: this._t("formeditor.tab.remove.error"),
                 fallbackFocus: () => this._element.querySelector(".wx-form-editor-tab.active")
             }
@@ -1922,7 +1923,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "wx-form-editor-publish";
-        btn.textContent = this._t("formeditor.publish");
+        webexpress.webui.Icon.label(btn, "paper-plane", this._t("formeditor.publish"));
         btn.addEventListener("click", () => { void this.publish(); });
         return btn;
     }
@@ -2253,7 +2254,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             this._discardButton = document.createElement("button");
             this._discardButton.type = "button";
             this._discardButton.className = "wx-form-editor-discard";
-            this._discardButton.textContent = this._t("formeditor.discard");
+            webexpress.webui.Icon.label(this._discardButton, "trash", this._t("formeditor.discard"));
             this._discardButton.addEventListener("click", () => this._confirmDiscard());
             this._footerHost.appendChild(this._discardButton);
         }
@@ -2278,6 +2279,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             async () => (await this.discard()) || this._p.phase === "stale",
             {
                 confirmLabel: this._t("formeditor.discard.confirm"),
+                icon: "trash",
                 errorMessage: this._t("formeditor.discard.error"),
                 fallbackFocus: () => this._publishButton
             }
@@ -2477,12 +2479,21 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             "recover": "formeditor.action.recover",
             "dismiss-recovery": "formeditor.action.dismiss"
         };
+        const icons = {
+            "retry": "rotate-right",
+            "reload": "rotate-right",
+            "discard-local": "rotate-right",
+            "overwrite": "floppy-disk",
+            "restore": "rotate-left",
+            "recover": "rotate-left",
+            "dismiss-recovery": "trash"
+        };
         for (const action of notice.actions) {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "wx-form-editor-notice-action";
             btn.setAttribute("data-wx-action", action);
-            btn.textContent = this._t(labels[action]);
+            webexpress.webui.Icon.label(btn, icons[action], this._t(labels[action]));
             btn.addEventListener("click", () => { void this._runNoticeAction(action); });
             actions.appendChild(btn);
         }

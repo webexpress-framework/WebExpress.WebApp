@@ -853,12 +853,12 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
                     type: "button",
                     class: "btn btn-primary btn-sm",
                     on: { click: () => this._saveEdit(comment, this._editPatch(comment)) }
-                }, this._i18n("webexpress.webui:save", "Save")),
+                }, h("i", { class: webexpress.webui.IconSet.resolve("floppy-disk") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webui:save", "Save")),
                 h("button", {
                     type: "button",
                     class: "btn btn-secondary btn-sm",
                     on: { click: () => this._endEdit() }
-                }, this._i18n("webexpress.webui:cancel", "Cancel"))));
+                }, h("i", { class: webexpress.webui.IconSet.resolve("xmark") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webui:cancel", "Cancel"))));
     }
 
     /**
@@ -931,12 +931,12 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
                     type: "button",
                     class: "btn btn-primary btn-sm",
                     on: { click: () => this._sendReply(comment) }
-                }, this._i18n("webexpress.webapp:comment.reply.send", "Reply")),
+                }, h("i", { class: webexpress.webui.IconSet.resolve("reply") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webapp:comment.reply.send", "Reply")),
                 h("button", {
                     type: "button",
                     class: "btn btn-secondary btn-sm",
                     on: { click: () => this._setFlag("replyDrafts", comment.id, undefined) }
-                }, this._i18n("webexpress.webui:cancel", "Cancel"))));
+                }, h("i", { class: webexpress.webui.IconSet.resolve("xmark") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webui:cancel", "Cancel"))));
     }
 
     /**
@@ -956,12 +956,12 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
                 type: "button",
                 class: "btn btn-danger btn-sm",
                 on: { click: () => this._delete(comment) }
-            }, this._i18n("webexpress.webapp:comment.delete", "Delete")),
+            }, h("i", { class: webexpress.webui.IconSet.resolve("trash") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webapp:comment.delete", "Delete")),
             h("button", {
                 type: "button",
                 class: "btn btn-secondary btn-sm",
                 on: { click: () => this._setFlag("confirmDelete", comment.id, undefined) }
-            }, this._i18n("webexpress.webui:cancel", "Cancel")));
+            }, h("i", { class: webexpress.webui.IconSet.resolve("xmark") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webui:cancel", "Cancel")));
     }
 
     /**

@@ -793,7 +793,7 @@ webexpress.webapp.ScrumSprintCtrl = class extends webexpress.webapp.Data {
             const retry = document.createElement("button");
             retry.type = "button";
             retry.className = "btn btn-sm btn-light wx-scrum-sprint-retry";
-            retry.textContent = this._i18n("webexpress.webapp:scrum.retry", "Retry");
+            webexpress.webui.Icon.label(retry, "rotate-right", this._i18n("webexpress.webapp:scrum.retry", "Retry"));
             retry.addEventListener("click", () => this.refresh());
             wrap.appendChild(retry);
         }

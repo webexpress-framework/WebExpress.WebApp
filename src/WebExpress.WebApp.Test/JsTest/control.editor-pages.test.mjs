@@ -102,7 +102,7 @@ test("an image chosen from the library is inserted with its name as alternative 
     entries(pane)[0].dispatchEvent({ type: "click" });
     assert.equal(page.validate(modal), true);
     page.onSubmit(modal);
-    assert.deepEqual(plain(modal.applied), [{ src: "/files/logo.png", alt: "logo" }]);
+    assert.deepEqual(plain(modal.applied), [{ src: "/files/logo.png", alt: "logo", width: "", height: "" }]);
 });
 
 test("the library search asks the service and drops an answer that arrives too late", async () => {
@@ -138,23 +138,22 @@ test("an uploaded image is chosen at the address the server stored it under", as
     const modal = dialog({ imageUploadUri: "/api/upload" });
     const { page, pane } = open(rt, "editor-image", modal);
 
-    page._upload(modal, { name: "notes.txt", type: "text/plain" });
-    assert.equal(uploads.length, 0, "a file that is no image is not sent");
-
-    const done = page._upload(modal, { name: "photo.png", type: "image/png" });
+    const upload = modal._webappImage.upload;
+    upload._handleFiles([{ name: "photo.png", type: "image/png" }]);
     assert.equal(uploads[0].url, "/api/upload");
     assert.equal(uploads[0].body.entries[0][0], "file");
+    assert.equal(uploads[0].body.entries.length, 1, "a control without a name sends the file only");
     assert.equal(page.validate(modal).valid, false, "a running upload blocks the submit");
     finish({ ok: true, data: { name: "photo.png", uri: "/files/2026/photo.png" } });
-    await done;
+    await settle();
     assert.equal(entries(pane).length, 1);
     assert.equal(page.validate(modal), true);
     page.onSubmit(modal);
-    assert.deepEqual(plain(modal.applied), [{ src: "/files/2026/photo.png", alt: "photo" }]);
+    assert.deepEqual(plain(modal.applied), [{ src: "/files/2026/photo.png", alt: "photo", width: "", height: "" }]);
 
-    const again = page._upload(modal, { name: "x.png", type: "image/png" });
+    upload._handleFiles([{ name: "x.png", type: "image/png" }]);
     finish({ ok: true, data: { name: "x.png" } });
-    await again;
+    await settle();
     assert.equal(entries(pane).length, 1, "an answer without an address adds nothing");
     assert.notEqual(modal._webappImage.status.textContent, "");
 });
@@ -166,7 +165,17 @@ test("an edited image is chosen again once the library lists it", async () => {
     await settle();
     assert.equal(modal._webappImage.library.selected.uri, "/b.png");
     page.onSubmit(modal);
-    assert.deepEqual(plain(modal.applied), [{ src: "/b.png", alt: "kept" }]);
+    assert.deepEqual(plain(modal.applied), [{ src: "/b.png", alt: "kept", width: "", height: "" }]);
+});
+
+test("an edited image keeps a size the slider cannot express and is listed without the library", async () => {
+    const rt = load();
+    const modal = dialog({ imageLibraryUri: "/api/images" }, { mode: "edit", prefill: { url: "/elsewhere.png", alt: "kept", width: "320px" } });
+    const { page, pane } = open(rt, "editor-image", modal);
+    await settle();
+    assert.equal(entries(pane).length, 1);
+    page.onSubmit(modal);
+    assert.deepEqual(plain(modal.applied), [{ src: "/elsewhere.png", alt: "kept" }]);
 });
 
 test("a link target from the service links the selection or inserts its title", async () => {
