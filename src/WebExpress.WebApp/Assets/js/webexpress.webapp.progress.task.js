@@ -139,10 +139,10 @@ webexpress.webapp.ProgressTaskCtrl = class extends webexpress.webui.Ctrl {
 
         this._progressInner.style.width = progress + "%";
         this._progressInner.setAttribute("aria-valuenow", String(progress));
-        // the message comes from the task, which may quote user input
-        this._message.innerHTML = webexpress.webui.Html.sanitize(message);
+        // the message comes from the task, which may quote user input, so it is a text
+        this._message.textContent = message;
         // an empty message would name the bar with nothing; the generic name takes over then
-        if (message.replace(/<[^>]*>/g, "").trim()) {
+        if (message.trim()) {
             this._progressInner.setAttribute("aria-labelledby", this._message.id);
         } else {
             this._progressInner.removeAttribute("aria-labelledby");

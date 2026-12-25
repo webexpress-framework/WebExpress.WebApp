@@ -17,6 +17,16 @@ namespace WebExpress.WebApp.WebRestApi
         public override string Type => "check";
 
         /// <summary>
+        /// Gets or sets the name of the icon that marks a true value, for example "star", or null for the check mark.
+        /// </summary>
+        public string Icon { get; set; }
+
+        /// <summary>
+        /// Gets or sets what the mark says to a screen reader and in the tooltip, or null for "Yes".
+        /// </summary>
+        public string Label { get; set; }
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         public RestApiTableColumnTemplateCheck()
@@ -31,7 +41,9 @@ namespace WebExpress.WebApp.WebRestApi
         /// <returns>The options of the template.</returns>
         protected override IDictionary<string, object> CreateOptions() => new Dictionary<string, object>
         {
-            ["editable"] = Editable
+            ["editable"] = Editable,
+            ["icon"] = Icon,
+            ["label"] = Label
         };
     }
 }

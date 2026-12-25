@@ -18,7 +18,7 @@ import { loadControl } from "./controls.harness.mjs";
 function load(options) {
     return loadControl(Object.assign(
         {
-            deps: ["webexpress.webapp.comment.model.js"],
+            deps: ["webexpress.webapp.comment.body.js", "webexpress.webapp.comment.model.js"],
             file: "webexpress.webapp.comment.js"
         },
         options
@@ -247,7 +247,7 @@ test("sending a reply appends it and closes the field", async () => {
     assert.equal(JSON.parse(requests.at(-1).init.body).body, "thanks");
     assert.equal(element.querySelector(".wx-comment-reply-compose"), null);
     assert.equal(element.querySelectorAll(".wx-comment-reply").length, 1);
-    assert.equal(element.querySelector(".wx-comment-reply-body").innerHTML, "thanks");
+    assert.equal(element.querySelector(".wx-comment-reply-body").textContent, "thanks");
 });
 
 test("the reaction picker uses one document listener however often the list renders", () => {
@@ -275,7 +275,7 @@ test("edit mode keeps the editor host and posts the drafted fields", async () =>
     ctrl._toggleEdit(ctrl.value[0]);
     ctrl.store.flush();
     const host = element.querySelector(".wx-comment-edit-editor");
-    assert.equal(host.innerHTML, "<p>c1</p>", "the editor starts with the body");
+    assert.equal(JSON.parse(host.getAttribute("data-wx-state")).doc.children[0].children[0].text, "<p>c1</p>", "the editor starts with the body, markup in it being text");
     const labels = element.querySelector(".wx-comment-edit-labels");
     labels.value = "a, b";
     labels.dispatchEvent({ type: "input", target: labels });
@@ -291,6 +291,7 @@ test("edit mode keeps the editor host and posts the drafted fields", async () =>
 test("the comment list and its composer share one load of the categories", async () => {
     const rt = load({
         deps: [
+            "webexpress.webapp.comment.body.js",
             "webexpress.webapp.comment.model.js",
             "webexpress.webapp.comment.composer.model.js",
             "webexpress.webapp.comment.composer.js"
@@ -339,4 +340,23 @@ test("an author with a picture is drawn with the picture, one without with the i
     assert.equal(picture.firstChild.tagName, "IMG");
 
     assert.equal(byTitle["Owen van Dijk"].textContent, "OD", "not the first two letters of the first name");
+});
+
+test("a body is a document or a text and never markup", () => {
+    const rt = load();
+    const body = rt.wxapp.commentBody;
+    const element = rt.createElement("div");
+
+    body.show(element, "<img src=x onerror=alert(1)>");
+    assert.equal(element.textContent, "<img src=x onerror=alert(1)>");
+    assert.equal(element.querySelector("img"), null);
+    assert.ok(element.classList.contains("wx-comment-text"));
+
+    const document = body.toDocument("one\n<b>two</b>");
+    assert.equal(body.toDocument(document), document);
+    assert.equal(body.toText(document), "one\n<b>two</b>");
+    assert.equal(body.parse("{ no json"), null);
+    assert.equal(body.isEmpty(body.toDocument("")), true);
+    assert.equal(body.isEmpty(document), false);
+    assert.equal(body.isEmpty(JSON.stringify({ version: 1, doc: { type: "doc", children: [{ type: "p", children: [{ type: "image", attrs: { src: "/a.png" } }] }] } })), false);
 });

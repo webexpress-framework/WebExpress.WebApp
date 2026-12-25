@@ -81,7 +81,7 @@ test("map tiles projects field aliases and defaults the visibility", () => {
 
     assert.equal(tiles[1].id, null);
     assert.equal(tiles[1].label, "N");
-    assert.equal(tiles[1].html, "<b/>");
+    assert.equal(tiles[1].text, "<b/>");
     assert.equal(tiles[1].visible, true);
     assert.equal(tiles[1].options, null);
 

@@ -14,6 +14,15 @@
     align-self: stretch;
 }
 
+/* the same bar inside a control that submits through a hidden input. It is a border of the
+   control: anything drawn outside of it is cut off by a dialog that scrolls. The class is
+   doubled so that the paddings of the controls themselves do not win */
+.wx-restform-field-invalid.wx-restform-field-invalid {
+    box-sizing: border-box;
+    border-left: 4px solid var(--wx-danger);
+    padding-left: 0.2em;
+}
+
 /* the theme's recessed surface (the light value of --wx-light in the light theme), so the
    prolog stays legible in the dark one */
 .wx-restform-prolog-container {

@@ -9,13 +9,13 @@ webexpress.webui.Syntax.register("wql", "wql", function(code) {
         "and", "or", "&", "\\|\\|"
     ];
     const setOperators = [
-        "in", "not in"
+        "was not in", "was in", "in", "not in"
     ];
     const wqlKeywords = [
-        "order", "by", "asc", "desc", "take", "skip"
+        "order", "by", "asc", "desc", "take", "skip", "after", "before", "during"
     ];
     const binaryOperatorsWord = [
-        "is not", "is"
+        "is not", "is", "was not", "was", "changed"
     ];
     const binaryOperatorsSymbol = [
         "==", "!=", ">=", "<=", ">", "<", "=", "~"

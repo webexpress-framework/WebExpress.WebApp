@@ -150,7 +150,7 @@ namespace WebExpress.WebApp.WebRestApi
         /// <returns>The refusal, which carries the reason to the client.</returns>
         protected static RestApiRefusal Refuse(IWqlStatement<TIndexItem> statement, IRequest request)
         {
-            return new RestApiRefusal(I18N.Translate(request, statement?.Error?.Message ?? "webexpress.webindex:wql.parse_failed"));
+            return new RestApiRefusal(I18N.Translate(request, statement?.Error?.Message ?? "webexpress.webindex:wql.parse_failed", [.. statement?.Error?.Arguments ?? []]));
         }
 
         /// <summary>

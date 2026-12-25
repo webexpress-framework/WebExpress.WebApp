@@ -295,6 +295,29 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// Verifies the wire contract of the chip template and of a cell with chips behind its text.
+        /// </summary>
+        [Fact]
+        public void Chip()
+        {
+            var root = Parse(new RestApiTableColumnTemplateChip("info", solid: true)
+            {
+                Items = [new() { Id = "done", Text = "Done", Color = "success" }]
+            });
+            var options = root.GetProperty("options");
+            var items = System.Text.Json.JsonDocument.Parse(options.GetProperty("items").GetString()).RootElement;
+            var cell = new RestApiTableCellChips { Text = "KEY", Chips = ["done"] };
+
+            Assert.Equal("chip", root.GetProperty("type").GetString());
+            Assert.Equal("info", options.GetProperty("color").GetString());
+            Assert.True(options.GetProperty("solid").GetBoolean());
+            Assert.Equal("Done", items[0].GetProperty("label").GetString());
+            Assert.Equal("success", items[0].GetProperty("color").GetString());
+            Assert.Equal("KEY", cell.ToString());
+            Assert.Equal("""{"text":"KEY","chips":["done"]}""", System.Text.Json.JsonSerializer.Serialize(cell));
+        }
+
+        /// <summary>
         /// Verifies the wire contract of the rest combo template.
         /// </summary>
         [Fact]
@@ -439,6 +462,30 @@ namespace WebExpress.WebApp.Test.WebRestApi
 
             Assert.Equal(JsonValueKind.Object, template.ValueKind);
             Assert.Equal("markdown", template.GetProperty("type").GetString());
+        }
+
+        /// <summary>
+        /// Verifies the read-only templates for moments, codes, links, people and marks.
+        /// </summary>
+        [Fact]
+        public void Values()
+        {
+            var moment = Parse(new RestApiTableColumnTemplateDateTime { TimeZone = "UTC", Format = "yyyy-MM-dd", Relative = true });
+
+            Assert.Equal("datetime", moment.GetProperty("type").GetString());
+            Assert.Equal("UTC", moment.GetProperty("options").GetProperty("timeZone").GetString());
+            Assert.Equal("yyyy-MM-dd", moment.GetProperty("options").GetProperty("format").GetString());
+            Assert.Equal("datetime", moment.GetProperty("options").GetProperty("show").GetString());
+            Assert.True(moment.GetProperty("options").GetProperty("relative").GetBoolean());
+            Assert.Equal("code", Parse(new RestApiTableColumnTemplateCode()).GetProperty("type").GetString());
+            Assert.Equal("link", Parse(new RestApiTableColumnTemplateLink()).GetProperty("type").GetString());
+            Assert.Equal("avatar", Parse(new RestApiTableColumnTemplateAvatar()).GetProperty("type").GetString());
+            Assert.Equal("star", Parse(new RestApiTableColumnTemplateCheck { Icon = "star" }).GetProperty("options").GetProperty("icon").GetString());
+
+            var person = new RestApiTableCellPerson { Text = "Ada", Image = "/ada.png" };
+
+            Assert.Equal("Ada", person.ToString());
+            Assert.Equal("""{"text":"Ada","image":"/ada.png"}""", System.Text.Json.JsonSerializer.Serialize(person));
         }
     }
 }

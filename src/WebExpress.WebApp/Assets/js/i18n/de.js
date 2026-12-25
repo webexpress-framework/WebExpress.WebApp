@@ -8,6 +8,11 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "dropdown.favorite.add": "Zu Favoriten hinzufügen",
     "dropdown.favorite.remove": "Aus Favoriten entfernen",
     "search.suggestion.empty": "Keine Treffer gefunden.",
+    "search.mode.toggle": "Suchmodus wechseln",
+    "search.mode.advanced": "Erweitert",
+    "search.mode.advanced.label": "Zur erweiterten Suche wechseln",
+    "search.mode.basic": "Einfach",
+    "search.mode.basic.label": "Zur einfachen Suche wechseln",
 
     "statustask.none": "Unbekannt",
     "statustask.pending": "Wartend",
@@ -110,6 +115,7 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "wql.type.after.parameter": "Option/Logik",
     "wql.type.logical.operator": "Logik",
     "wql.type.number": "Zahl",
+    "wql.type.history.qualifier": "Zeitraum/Autor",
     "wql.tab.label": "<span class=\"wx-wql-key\">Tab</span> für <b>{0}</b>",
     "wql.cursor.label": "<span class=\"wx-wql-key ms-5\">↑/↓</span> für (<span class=\"text-muted\">{0}</span>)",
 

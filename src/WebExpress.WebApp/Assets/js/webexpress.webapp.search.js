@@ -166,7 +166,7 @@ webexpress.webapp.SearchCtrl = class extends webexpress.webui.Ctrl {
         this._toggleModeLink.href = "#";
         this._toggleModeLink.className = "wx-link";
         this._toggleModeLink.setAttribute("role", "button");
-        this._toggleModeLink.setAttribute("aria-label", "toggle search mode");
+        this._toggleModeLink.setAttribute("aria-label", this._i18n("webexpress.webapp:search.mode.toggle", "Switch the search mode"));
 
         // assemble into host: input area, extended content, toggle link
         this._element.innerHTML = "";
@@ -325,9 +325,9 @@ webexpress.webapp.SearchCtrl = class extends webexpress.webui.Ctrl {
         if (mode === "basic") {
             this._basicHost.style.display = "block";
             this._wqlHost.style.display = "none";
-            // show link labeled "extended" to switch to advanced
-            this._toggleModeLink.textContent = "advanced";
-            this._toggleModeLink.setAttribute("aria-label", "switch to wql");
+            // the link names the mode it switches to
+            this._toggleModeLink.textContent = this._i18n("webexpress.webapp:search.mode.advanced", "Advanced");
+            this._toggleModeLink.setAttribute("aria-label", this._i18n("webexpress.webapp:search.mode.advanced.label", "Switch to the advanced search"));
             if (!this._isInitializing && this._basicCtrl && typeof this._basicCtrl.value !== "undefined") {
                 const val = this._basicCtrl.value;
                 this._dispatch(webexpress.webui.Event.CHANGE_FILTER_EVENT, {
@@ -338,9 +338,8 @@ webexpress.webapp.SearchCtrl = class extends webexpress.webui.Ctrl {
         } else {
             this._basicHost.style.display = "none";
             this._wqlHost.style.display = "block";
-            // show link labeled "Basic" to switch to simple
-            this._toggleModeLink.textContent = "basic";
-            this._toggleModeLink.setAttribute("aria-label", "switch to basic");
+            this._toggleModeLink.textContent = this._i18n("webexpress.webapp:search.mode.basic", "Basic");
+            this._toggleModeLink.setAttribute("aria-label", this._i18n("webexpress.webapp:search.mode.basic.label", "Switch to the basic search"));
             if (!this._isInitializing && this._wqlCtrl) {
                 // the prompt's input is a contenteditable, which has no value of its own
                 const val = this._wqlCtrl.value || "";

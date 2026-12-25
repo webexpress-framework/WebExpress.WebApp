@@ -306,7 +306,17 @@ answers by overriding:
 |`GetStatement(parser, wql, request)`                |the statement judged on submission (`final=true`); parse with another parser here to judge as the executing endpoint does
 |`GetSuggestions(parser, type, prefix, attribute)`   |all suggestions of an expected expression type (the table above)
 |`GetSuggestions(prefix, attribute)`                 |additional values of a literal; `attribute` is the attribute the value is compared with as written in the statement (a path such as `Workspace.Name`), or null for the argument of a predicate; the override narrows by `prefix` itself
+|`GetArgumentSuggestions(argument, prefix, request)` |values for an argument of a predicate, in addition to those of `GetSuggestions(prefix, null)`; `argument` names the `Predicate` as written, the `Index` of the argument and the values `Preceding` it (null for a condition); the override narrows by `prefix` itself
+|`GetHistoryAuthorSuggestions(prefix, request)`      |the authors offered after `by` of a condition on former values (`Assignee was "Max" by …`)
 |`GetHistory(request)`                               |the history entries
+
+Where a predicate accepts a condition as argument (`linkedWith(State = "open")`), the prompt offers the
+attributes, the predicates, `(`, `not` and the opening `"` there; the values of the argument follow within
+the quotes. The analysis binds no predicate, so arguments a predicate refuses are reported on submission.
+
+The operators on former values (`was`, `was not`, `was in`, `was not in`, `changed`) and their qualifiers
+(`after`, `before`, `during`, `by`) are offered only for attributes whose history the parser's
+`HistoryProvider` supports.
 
 ## Deliberate changes against the baseline
 

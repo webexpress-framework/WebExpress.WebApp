@@ -139,6 +139,39 @@ test("a validation marks the invalid field and lists the error; clearing puts th
     assert.equal(host.querySelector(".wx-restform-error"), null);
 });
 
+test("the error list names the field by its label, without the required mark and the colon", () => {
+    const { rt, host, main, title, ctrl } = form();
+    title.setAttribute("id", "form-title");
+    const label = rt.createElement("label");
+    label.setAttribute("for", "form-title");
+    label.textContent = "Title*:";
+    main.insertBefore(label, title);
+
+    ctrl.validate();
+
+    assert.equal(host.querySelector(".wx-restform-error").querySelectorAll("li").map((li) => li.textContent).join(), "Title: required");
+});
+
+test("a changed field is checked again: a valid value takes its mark and its line away, other errors stay", () => {
+    const { host, main, title, ctrl } = form();
+    const change = () => ctrl._onFieldChange({ target: title });
+
+    ctrl.validate();
+    ctrl.setState({ errors: ctrl.state.errors.concat(["the server is busy"]) });
+    ctrl.store.flush();
+
+    change();
+    ctrl.store.flush();
+    assert.equal(title.getAttribute("aria-invalid"), "true", "a change to another invalid value keeps the mark");
+
+    title.value = "Zurich";
+    change();
+    ctrl.store.flush();
+    assert.equal(title.hasAttribute("aria-invalid"), false);
+    assert.equal(title.parentNode, main);
+    assert.equal(host.querySelector(".wx-restform-error").querySelectorAll("li").map((li) => li.textContent).join(), "the server is busy");
+});
+
 test("a field the server reports by name is marked, and a submit focuses the first marked field", () => {
     const { title, ctrl } = form();
     let focused = null;

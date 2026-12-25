@@ -399,7 +399,10 @@ webexpress.webapp.RestWizardCtrl = class extends webexpress.webapp.RestFormCtrl 
                 (result.error && result.error.message) || "Failed to load the step (HTTP {status})"),
                 { status: result.status });
             this._patchPage(index, { hasError: true });
-            element.innerHTML = `<div class="alert alert-danger wx-restwizard-page-error my-3">${message}</div>`;
+            const alert = document.createElement("div");
+            alert.className = "alert alert-danger wx-restwizard-page-error my-3";
+            alert.textContent = message;
+            element.replaceChildren(alert);
             this._setWizardLoading(false);
             return 500;
         }

@@ -2263,8 +2263,6 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
 
         // duration
         const durField = this._buildField(this._i18n("webexpress.webapp:scrum.field.duration", "Duration"));
-        const durSelect = document.createElement("select");
-        durSelect.className = "form-select";
         const opts = [
             { v: "custom", l: "Custom" },
             { v: "1", l: "1 Week" },
@@ -2272,12 +2270,10 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
             { v: "3", l: "3 Weeks" },
             { v: "4", l: "4 Weeks" }
         ];
-        for (const o of opts) {
-            const opt = document.createElement("option");
-            opt.value = o.v;
-            opt.textContent = this._i18n("webexpress.webapp:scrum.duration." + o.v, o.l);
-            durSelect.appendChild(opt);
-        }
+        const durSelect = webexpress.webui.InputSelectionCtrl.create({
+            label: this._i18n("webexpress.webapp:scrum.field.duration", "Duration"),
+            choices: opts.map((o) => ({ value: o.v, text: this._i18n("webexpress.webapp:scrum.duration." + o.v, o.l) }))
+        });
         // default duration is 1 week unless the existing sprint dates indicate otherwise
         durSelect.value = sprint.start && sprint.end
             ? this._calculateInitialDuration(sprint.start, sprint.end)

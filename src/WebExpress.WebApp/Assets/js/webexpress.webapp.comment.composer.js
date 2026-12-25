@@ -313,8 +313,6 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
     _collapse() {
         if (this._editorRef) {
             this._editorRef.value = "";
-        } else if (this._editorHost) {
-            this._editorHost.innerHTML = "";
         }
         this.setState({ expanded: false, labels: "", category: this._defaultCategory });
     }
@@ -338,9 +336,7 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
      * @returns {boolean}
      */
     _hasContent() {
-        const html = this._editorRef ? this._editorRef.exportHtml({ layout: false }) : this._editorHost?.innerHTML;
-        const trimmed = (html || "").trim();
-        return trimmed.length > 0 && trimmed !== "<p><br></p>";
+        return !!this._editorRef && !webexpress.webapp.commentBody.isEmpty(this._editorRef.value);
     }
 
     /**
@@ -354,7 +350,7 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
         if (!this._hasContent()) {
             return;
         }
-        const body = this._editorRef ? this._editorRef.exportHtml({ layout: false }) : this._editorHost.innerHTML;
+        const body = this._editorRef.value;
         const category = this._selectedCategory(this.state);
         const labels = webexpress.webapp.commentComposerModel.parseLabels(this.state.labels);
 

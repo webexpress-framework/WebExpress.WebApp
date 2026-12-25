@@ -114,3 +114,15 @@ test("AdvancedSearch keeps the basic term when the input's native change fires o
     assert.equal(filters.length, 1);
     assert.equal(filters[0].value, "printer", "a change without detail reports the term, not an empty one");
 });
+
+test("the mode switch names the mode it leads to in the reader's language", () => {
+    const rt = runtime();
+    const ctrl = search(rt, "words", "basic");
+    const asked = [];
+    ctrl._i18n = (key, fallback) => { asked.push(key); return fallback; };
+    ctrl._applyMode("basic");
+    assert.equal(ctrl._toggleModeLink.textContent, "Advanced");
+    ctrl._applyMode("wql");
+    assert.equal(ctrl._toggleModeLink.textContent, "Basic");
+    assert.deepEqual(asked.filter((x) => !x.endsWith(".label")), ["webexpress.webapp:search.mode.advanced", "webexpress.webapp:search.mode.basic"]);
+});

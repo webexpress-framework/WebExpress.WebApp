@@ -374,27 +374,19 @@ webexpress.webui.DialogPanels.register(webexpress.webapp.relationEditorModel.PAN
     },
 
     /**
-     * Builds a labelled select.
+     * Builds a labelled searchable selection.
      * @param {HTMLElement} host - The container.
      * @param {string} label - The caption.
      * @param {Array<object>} options - The options as { value, label }.
      * @param {object} modal - The dialog the page belongs to.
-     * @returns {HTMLElement} The select.
+     * @returns {HTMLElement} The selection.
      */
     _select: function (host, label, options, modal) {
         const field = document.createElement("div");
         field.className = "wx-relation-editor-dialog-field";
         field.appendChild(this._label(label));
 
-        const select = document.createElement("select");
-        select.className = "form-select";
-
-        for (const option of options) {
-            const entry = document.createElement("option");
-            entry.value = option.value;
-            entry.textContent = option.label;
-            select.appendChild(entry);
-        }
+        const select = webexpress.webui.InputSelectionCtrl.create({ label: label, choices: options });
 
         select.addEventListener("change", () => this._read(modal));
         field.appendChild(select);

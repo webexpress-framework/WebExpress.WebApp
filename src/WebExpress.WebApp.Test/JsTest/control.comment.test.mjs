@@ -9,5 +9,5 @@ contract({
     file: "webexpress.webapp.comment.js",
     selector: "wx-webapp-comment",
     ctrl: "CommentCtrl",
-    deps: ["webexpress.webapp.comment.model.js"]
+    deps: ["webexpress.webapp.comment.body.js", "webexpress.webapp.comment.model.js"]
 });

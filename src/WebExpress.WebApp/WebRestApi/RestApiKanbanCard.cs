@@ -55,6 +55,19 @@ namespace WebExpress.WebApp.WebRestApi
         public string Html { get; set; }
 
         /// <summary>
+        /// Gets or sets the key shown in bold above the text, for example a ticket number. A
+        /// card with a key or a text shows them instead of <see cref="Html"/>.
+        /// </summary>
+        [JsonPropertyName("key")]
+        public string Key { get; set; }
+
+        /// <summary>
+        /// Gets or sets the plain text of the card, shown as it is written.
+        /// </summary>
+        [JsonPropertyName("text")]
+        public string Text { get; set; }
+
+        /// <summary>
         /// Gets or sets the unique identifier of the column.
         /// </summary>
         [JsonPropertyName("columnId")]

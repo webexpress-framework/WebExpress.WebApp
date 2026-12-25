@@ -128,23 +128,23 @@ namespace WebExpress.WebApp.WebRestApi
                     }
                 }
 
-                // find the current attribute (look backwards for the last attribute-type token);
-                // the arguments of a predicate belong to no attribute, so the search ends at its name
+                // find the attribute the value at the cursor is compared with, or the argument of
+                // a predicate it is; an argument begins a context of its own, and a value compared
+                // within the condition of an argument is not the argument
                 string currentAttribute = null;
+                var argument = default(RestApiWqlPromptArgument);
                 if (referenceToken is not null)
                 {
                     var items = ila.Items.ToList();
                     var idx = items.IndexOf(referenceToken);
+                    var end = followMode ? idx + 1 : idx;
+                    var (call, start) = FindArgument(items, end);
 
-                    var previousAttribute = items
-                        .Take(idx)
-                        .Reverse()
-                        .FirstOrDefault(x => x.ExpressionType is WqlExpressionType.Attribute or WqlExpressionType.Predicate);
-
-                    if (previousAttribute?.ExpressionType == WqlExpressionType.Attribute)
-                    {
-                        currentAttribute = previousAttribute.Token.Value;
-                    }
+                    currentAttribute = FindAttribute(items, start, idx);
+                    argument = items.Skip(start).Take(end - start)
+                        .Any(x => x.ExpressionType is WqlExpressionType.Attribute or WqlExpressionType.Operator or WqlExpressionType.LogicalOperator)
+                            ? null
+                            : call;
                 }
 
                 var nextExpressionTypes = referenceToken?.ExpectedNextTokens ?? [];
@@ -178,7 +178,7 @@ namespace WebExpress.WebApp.WebRestApi
 
                         isValid = !statement.HasErrors;
                         errorMessage = statement.HasErrors
-                            ? I18N.Translate(request, statement.Error.Message)
+                            ? I18N.Translate(request, statement.Error.Message, [.. statement.Error.Arguments])
                             : null;
                     }
                     catch (WqlPredicateException)
@@ -214,13 +214,37 @@ namespace WebExpress.WebApp.WebRestApi
                 var suggestions = new List<string>();
                 var calls = new List<string>();
 
-                foreach (var type in suggestionTypes)
+                // behind a condition on former values stand qualifiers whose values are none of
+                // the attribute: an author after by, a point in time after the others
+                var qualifiers = referenceToken is null
+                    ? []
+                    : FindHistoryQualifiers([.. ila.Items], ila.Items.ToList().IndexOf(referenceToken) + (followMode ? 1 : 0));
+                var operand = referenceToken?.ExpressionType == WqlExpressionType.Attribute
+                    ? referenceToken.Token.Value
+                    : currentAttribute;
+
+                // where an argument may be a condition or a value, the names of the condition are
+                // inserted as they are; the values follow once the offered quote is opened
+                var conditional = suggestionTypes.Contains(WqlExpressionType.Attribute);
+
+                foreach (var type in suggestionTypes.Where(x => !conditional || x != WqlExpressionType.Parameter))
                 {
-                    var names = GetSuggestions(parser, type, prefix, currentAttribute).ToList();
+                    var names = (type switch
+                    {
+                        WqlExpressionType.HistoryQualifier => HistoryQualifiers(qualifiers, prefix),
+                        WqlExpressionType.Parameter when qualifiers.Count > 0 => qualifiers[^1] == "by" ? GetHistoryAuthorSuggestions(prefix, request) ?? [] : [],
+                        WqlExpressionType.Operator => GetSuggestions(parser, type, prefix, operand),
+                        _ => GetSuggestions(parser, type, prefix, currentAttribute)
+                    }).ToList();
+
+                    if (type == WqlExpressionType.Parameter && argument is not null)
+                    {
+                        names.AddRange(GetArgumentSuggestions(argument, prefix, request) ?? []);
+                    }
 
                     suggestions.AddRange(names);
 
-                    if (type is WqlExpressionType.Predicate or WqlExpressionType.Function)
+                    if (type is WqlExpressionType.Predicate or WqlExpressionType.Function or WqlExpressionType.SetFunction)
                     {
                         calls.AddRange(names);
                     }
@@ -381,11 +405,15 @@ namespace WebExpress.WebApp.WebRestApi
                 case WqlExpressionType.Attribute:
                 case WqlExpressionType.Predicate:
                 case WqlExpressionType.Function:
+                case WqlExpressionType.SetFunction:
                     var names = type switch
                     {
                         WqlExpressionType.Attribute => AttributeNames(parser, prefix),
                         WqlExpressionType.Predicate => parser.PredicateNames,
-                        _ => parser.FunctionNames
+                        WqlExpressionType.SetFunction => parser.SetFunctionNames,
+                        // where a value stands only a scalar function is valid: a set function
+                        // belongs after in and not in, and the parser refuses it anywhere else
+                        _ => parser.FunctionNames.Except(parser.SetFunctionNames, StringComparer.OrdinalIgnoreCase)
                     };
 
                     items.AddRange
@@ -406,6 +434,12 @@ namespace WebExpress.WebApp.WebRestApi
                         "~", "!~", "=", "!=", ">", "<", ">=", "<=", "is", "is not", "in", "not in",
                         "between", "not between", "starts with", "ends with", "contains"
                     };
+
+                    // former values can be asked for where their history is recorded
+                    if (attribute is not null && parser.HistoryProvider?.Supports(attribute) == true)
+                    {
+                        operators.AddRange(["was", "was not", "was in", "was not in", "changed"]);
+                    }
 
                     items.AddRange
                     (
@@ -509,12 +543,177 @@ namespace WebExpress.WebApp.WebRestApi
         }
 
         /// <summary>
+        /// Retrieves the values offered for an argument of a predicate, such as the keys of
+        /// within("SD-12"). They are offered in addition to those of
+        /// <see cref="GetSuggestions(string, string)"/>.
+        /// </summary>
+        /// <param name="argument">The call, the position of the argument and the values before it.</param>
+        /// <param name="prefix">The part of the value typed so far, which the override narrows by.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The values; none by default.</returns>
+        protected virtual IEnumerable<string> GetArgumentSuggestions(RestApiWqlPromptArgument argument, string prefix, IRequest request)
+        {
+            return [];
+        }
+
+        /// <summary>
+        /// Retrieves the names offered after <c>by</c>, the author of a change, as in
+        /// <c>State was "Open" by "Max"</c>.
+        /// </summary>
+        /// <param name="prefix">The part of the name typed so far, which the override narrows by.</param>
+        /// <param name="request">The request.</param>
+        /// <returns>The names; none by default.</returns>
+        protected virtual IEnumerable<string> GetHistoryAuthorSuggestions(string prefix, IRequest request)
+        {
+            return [];
+        }
+
+        /// <summary>
+        /// Returns the qualifiers a condition on former values may still receive: each stands at
+        /// most once, and <c>during</c> not beside <c>after</c> or <c>before</c>.
+        /// </summary>
+        /// <param name="given">The qualifiers the condition has already.</param>
+        /// <param name="prefix">What has been typed of the qualifier so far.</param>
+        /// <returns>The qualifiers.</returns>
+        private static IEnumerable<string> HistoryQualifiers(IReadOnlyList<string> given, string prefix)
+        {
+            var during = given.Contains("during");
+            var bounded = given.Contains("after") || given.Contains("before");
+
+            return new[] { "after", "before", "during", "by" }
+                .Where(x => !given.Contains(x))
+                .Where(x => x == "by" || (x == "during" ? !bounded : !during))
+                .Where(x => prefix is null || x.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Finds the qualifiers the condition a position lies in has before that position.
+        /// </summary>
+        /// <param name="items">The tokens of the statement.</param>
+        /// <param name="end">The number of tokens before the position.</param>
+        /// <returns>The qualifiers in lower case, in the order they are written.</returns>
+        private static IReadOnlyList<string> FindHistoryQualifiers(IReadOnlyList<IWqlLookaheadToken> items, int end)
+        {
+            var result = new List<string>();
+
+            foreach (var item in items.Take(end))
+            {
+                switch (item.ExpressionType)
+                {
+                    case WqlExpressionType.HistoryQualifier:
+                        result.Add(item.Token.Value.ToLowerInvariant());
+                        break;
+                    case WqlExpressionType.Operator or WqlExpressionType.LogicalOperator or WqlExpressionType.Order:
+                        result.Clear();
+                        break;
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Finds the attribute on the left side of the condition a position lies in.
+        /// </summary>
+        /// <param name="items">The tokens of the statement.</param>
+        /// <param name="start">The index of the token the context begins with.</param>
+        /// <param name="end">The number of tokens before the position.</param>
+        /// <returns>The attribute, or null where the condition compares a function or is a predicate.</returns>
+        private static string FindAttribute(IReadOnlyList<IWqlLookaheadToken> items, int start, int end)
+        {
+            var attribute = default(string);
+            var begun = false;
+            var range = false;
+
+            for (var i = start; i < end; i++)
+            {
+                switch (items[i].ExpressionType)
+                {
+                    case WqlExpressionType.Attribute:
+                        attribute = items[i].Token.Value;
+                        begun = true;
+                        break;
+                    // a function on the right side belongs to the condition already begun
+                    case WqlExpressionType.Function or WqlExpressionType.SetFunction or WqlExpressionType.Predicate when !begun:
+                        attribute = null;
+                        begun = true;
+                        break;
+                    case WqlExpressionType.Operator:
+                        range = items[i].Token.Value.Replace(" ", "").ToLowerInvariant() is "between" or "notbetween";
+                        break;
+                    // the "and" between the bounds of a range ends no condition
+                    case WqlExpressionType.LogicalOperator when range:
+                        range = false;
+                        break;
+                    case WqlExpressionType.LogicalOperator:
+                        attribute = null;
+                        begun = false;
+                        break;
+                }
+            }
+
+            return attribute;
+        }
+
+        /// <summary>
+        /// Finds the argument of a predicate a position lies in.
+        /// </summary>
+        /// <param name="items">The tokens of the statement.</param>
+        /// <param name="end">The number of tokens before the position.</param>
+        /// <returns>
+        /// The argument, or null where the position is in none or in a parenthesis of its own
+        /// within one, and the index of the token the innermost argument begins with.
+        /// </returns>
+        private static (RestApiWqlPromptArgument Argument, int Start) FindArgument(IReadOnlyList<IWqlLookaheadToken> items, int end)
+        {
+            // a frame per open parenthesis: the predicate it belongs to, or null for any other
+            var frames = new Stack<(string Predicate, List<string> Values, int Start)>();
+
+            for (var i = 0; i < end; i++)
+            {
+                switch (items[i].ExpressionType)
+                {
+                    case WqlExpressionType.OpenParenthesis:
+                        var predicate = i > 0 && items[i - 1].ExpressionType == WqlExpressionType.Predicate
+                            ? items[i - 1].Token.Value
+                            : null;
+
+                        frames.Push((predicate, [], i + 1));
+                        break;
+                    case WqlExpressionType.CloseParenthesis:
+                        frames.TryPop(out _);
+                        break;
+                    // only the arguments of a predicate are told, not the values of a list
+                    case WqlExpressionType.Separator when frames.TryPeek(out var frame) && frame.Predicate is not null:
+                        var tokens = items.Skip(frame.Start).Take(i - frame.Start).ToList();
+                        var value = tokens.All(x => x.ExpressionType is WqlExpressionType.Parameter or WqlExpressionType.Quotation)
+                            ? tokens.FirstOrDefault(x => x.ExpressionType == WqlExpressionType.Parameter)?.Token.Value
+                            : null;
+
+                        frame.Values.Add(value);
+                        frames.Pop();
+                        frames.Push((frame.Predicate, frame.Values, i + 1));
+                        break;
+                }
+            }
+
+            var start = frames.FirstOrDefault(x => x.Predicate is not null).Start;
+
+            return frames.TryPeek(out var top) && top.Predicate is not null
+                ? (new RestApiWqlPromptArgument(top.Predicate, top.Values.Count, top.Values), start)
+                : (null, start);
+        }
+
+        /// <summary>
         /// Returns the names of the attributes a condition may start with: the properties WQL
         /// admits, then the attributes registered with the parser that no property hides. A
         /// prefix that is a path (<c>Workspace.</c>, <c>Workspace.N</c>) is answered with the
         /// properties of the object the path leads to, and the complete name of a reference
         /// (<c>Workspace</c>) with the paths into it as well, so the prompt continues past the
-        /// reference rather than stopping at a name no condition can compare.
+        /// reference rather than stopping at a name no condition can compare. A registered
+        /// attribute that is a path into an object (<see cref="IWqlPathAttribute{TIndexItem}"/>)
+        /// continues into the members it names, at any depth (<c>Manufacturer.</c>,
+        /// <c>Manufacturer.Supplier.</c>).
         /// </summary>
         /// <param name="parser">The parser of the request.</param>
         /// <param name="prefix">What has been typed of the attribute so far, or null.</param>
@@ -525,7 +724,12 @@ namespace WebExpress.WebApp.WebRestApi
 
             if (dot >= 0)
             {
-                return MembersOf(prefix[..dot]);
+                var head = prefix[..dot];
+
+                return MembersOf(head)
+                    .Concat(RegisteredMembersOf(parser, head))
+                    .Concat(RegisteredMembersOf(parser, prefix))
+                    .Distinct(StringComparer.OrdinalIgnoreCase);
             }
 
             var properties = WqlPropertyMembers.Of(typeof(TIndexItem)).Select(p => p.Name).ToList();
@@ -538,7 +742,22 @@ namespace WebExpress.WebApp.WebRestApi
             // a reference typed out in full continues into its properties
             var reference = names.FirstOrDefault(x => string.Equals(x, prefix, StringComparison.OrdinalIgnoreCase));
 
-            return reference is null ? names : names.Concat(MembersOf(reference));
+            return reference is null ? names : names.Concat(MembersOf(reference)).Concat(RegisteredMembersOf(parser, reference));
+        }
+
+        /// <summary>
+        /// Returns the paths to the members of a registered attribute that is a path into an
+        /// object.
+        /// </summary>
+        /// <param name="parser">The parser of the request.</param>
+        /// <param name="path">The name of the attribute, or a path into one, such as <c>Manufacturer.Supplier</c>.</param>
+        /// <returns>The paths, written as the path followed by the member; empty where the
+        /// path names no registered path attribute.</returns>
+        private static IEnumerable<string> RegisteredMembersOf(WqlParser<TIndexItem> parser, string path)
+        {
+            return parser.FindAttribute(path?.Trim()) is IWqlPathAttribute<TIndexItem> attribute
+                ? (attribute.Members ?? []).Select(x => path.Trim() + "." + x)
+                : [];
         }
 
         /// <summary>
@@ -639,9 +858,9 @@ namespace WebExpress.WebApp.WebRestApi
 
                 if (property is null)
                 {
-                    // a registered attribute is a single word the properties do not hide
+                    // a registered attribute, or a path into one, that the properties do not hide
                     var registered = type == typeof(TIndexItem)
-                        ? parser.RegisteredAttributes.FirstOrDefault(x => string.Equals(x.Name, attribute.Trim(), StringComparison.OrdinalIgnoreCase))
+                        ? parser.FindAttribute(attribute.Trim())
                         : null;
 
                     if (registered is null)

@@ -407,6 +407,11 @@
     box-sizing: border-box;
 }
 
+.wx-workflow-editor-prop-row__choice {
+    width: 100%;
+    min-width: 0;
+}
+
 .wx-workflow-editor-prop-row__input:focus {
     outline: none;
     border-color: var(--wx-we-primary);
