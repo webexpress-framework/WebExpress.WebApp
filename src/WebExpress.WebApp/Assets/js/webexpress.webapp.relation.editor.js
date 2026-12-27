@@ -462,6 +462,11 @@ webexpress.webapp.RelationEditorCtrl = class extends webexpress.webapp.Data {
         // second opening never carries the values of the first
         this._dialog._linkTypeClasses = this.state.classes;
         this._dialog._linkTypeDraft = item || webexpress.webapp.relationEditorModel.emptyItem();
+
+        // the dialog serves both openings, so its title icon is set per opening
+        const icon = document.createElement("i");
+        icon.className = this._iconClass(item ? "pen" : "plus");
+        this._dialog.openerIcon = icon;
         this._dialog.show();
     }
 

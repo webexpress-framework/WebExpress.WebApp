@@ -1297,6 +1297,13 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
         const title = document.createElement("span");
         title.className = "wx-modal-header";
         title.textContent = this._i18n("webexpress.webui:workflow.editor.catalog.add");
+        const titleIcon = document.createElement("span");
+        titleIcon.className = "wx-modal-icon";
+        titleIcon.setAttribute("aria-hidden", "true");
+        const glyph = document.createElement("i");
+        glyph.className = this._iconClass("circle-plus");
+        titleIcon.append(glyph);
+        title.prepend(titleIcon);
 
         const content = document.createElement("div");
         content.className = "wx-modal-content";

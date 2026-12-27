@@ -446,7 +446,7 @@ test("the editor stores the definition the page collected", async () => {
     assert.equal(body.inverse, "is related to");
 });
 
-test("ticking all classes clears the individual picks", async () => {
+test("choosing no target class accepts every class", async () => {
     const { rt, host } = surface();
 
     const ctrl = new rt.wxapp.RelationEditorCtrl(host);
@@ -455,14 +455,17 @@ test("ticking all classes clears the individual picks", async () => {
     const state = editorState(rt, dialog);
 
     // the shipped relation accepts two of the offered classes
-    assert.deepEqual(state.classChecks.filter((x) => x.checked).map((x) => x.value), ["Bug", "Change"]);
+    assert.deepEqual([...state.classSelection.value].sort(), ["Bug", "Change"]);
 
-    state.allClassesInput.checked = true;
-    state.classesHost.dispatchEvent({ type: "change", target: state.allClassesInput });
+    state.classSelection.value = [];
 
     assert.equal(state.draft.allClasses, true);
     assert.deepEqual(state.draft.targetClasses, []);
-    assert.deepEqual(state.classChecks.filter((x) => x.checked), [], "the two statements cannot both hold");
+
+    state.classSelection.value = ["Bug"];
+
+    assert.equal(state.draft.allClasses, false);
+    assert.deepEqual(state.draft.targetClasses, ["Bug"]);
 });
 
 test("a click on the type pair opens the editor on that relation", async () => {

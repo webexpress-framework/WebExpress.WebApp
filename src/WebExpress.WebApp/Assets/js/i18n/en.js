@@ -603,7 +603,6 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "relation.type.dialog.submit": "Apply changes",
     "relation.type.label.required": "Please name the relation.",
     "relation.type.inverse.required": "Please name the counterpart, or mark the relation as symmetric.",
-    "relation.type.classes.required": "Please pick at least one target type.",
 
     // reasons the server rejected a link or a link type
     "relation.unknown.source": "The source of the link does not exist.",

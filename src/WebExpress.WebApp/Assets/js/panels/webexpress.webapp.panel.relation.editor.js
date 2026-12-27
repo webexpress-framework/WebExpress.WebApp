@@ -53,7 +53,6 @@ webexpress.webui.DialogPanels.register(webexpress.webapp.relationEditorModel.PAN
 
         state.classesHost = document.createElement("div");
         state.classesHost.className = "wx-relation-editor-dialog-classes";
-        state.classesHost.addEventListener("change", () => this._readClasses(modal));
         pane.appendChild(state.classesHost);
 
         const options = document.createElement("div");
@@ -138,20 +137,43 @@ webexpress.webui.DialogPanels.register(webexpress.webapp.relationEditorModel.PAN
     },
 
     /**
-     * Renders the target class picker: the "all classes" option in front of one
-     * checkbox per class the surface offers.
+     * Renders the target class picker: one multiple selection over the classes the
+     * surface offers. Nothing chosen stands for every class, which the placeholder says.
      * @param {object} modal - The dialog the page belongs to.
      */
     _renderClasses: function (modal) {
         const state = webexpress.webapp.relationEditorModel.panelState(modal);
+        const Event = webexpress.webui.Event;
 
-        state.classesHost.replaceChildren();
-        state.classChecks = [];
-        state.allClassesInput = this._classCheck(state.classesHost, "", this._caption(modal, "relation.type.all.classes", "all classes"));
+        const host = document.createElement("div");
+        host.dataset.multiselection = "true";
+        host.setAttribute("placeholder", this._caption(modal, "relation.type.all.classes", "all classes"));
+        state.classesHost.replaceChildren(host);
 
-        for (const entry of modal._linkTypeClasses || []) {
-            state.classChecks.push(this._classCheck(state.classesHost, entry.id, entry.label || entry.id));
+        const selection = new webexpress.webui.InputSelectionCtrl(host);
+        selection._trigger.setAttribute("aria-label",
+            this._caption(modal, "relation.type.dialog.classes", "Accepted target classes"));
+
+        const options = (modal._linkTypeClasses || []).map((entry) => ({ id: entry.id, label: entry.label || entry.id }));
+
+        // a stored class the surface no longer offers stays visible, so saving does not drop it unseen
+        for (const name of state.draft.targetClasses) {
+            if (!options.some((option) => option.id === name)) {
+                options.push({ id: name, label: name });
+            }
         }
+
+        selection.options = options;
+        state.classSelection = selection;
+
+        // what the selection and its menu report concerns this field alone
+        for (const type of ["input", "change", Event.CHANGE_FILTER_EVENT, Event.DROPDOWN_SHOW_EVENT, Event.DROPDOWN_HIDDEN_EVENT]) {
+            host.addEventListener(type, (event) => event.stopPropagation());
+        }
+        host.addEventListener(Event.CHANGE_VALUE_EVENT, (event) => {
+            event.stopPropagation();
+            this._readClasses(modal);
+        });
     },
 
     /**
@@ -169,12 +191,7 @@ webexpress.webui.DialogPanels.register(webexpress.webapp.relationEditorModel.PAN
         state.cardinalitySelect.value = draft.cardinality;
         state.effectSelect.value = draft.effect;
         state.descriptionInput.value = draft.description;
-        state.allClassesInput.checked = draft.allClasses;
-
-        for (const check of state.classChecks) {
-            check.checked = !draft.allClasses && draft.targetClasses.indexOf(check.value) >= 0;
-            check.disabled = draft.allClasses;
-        }
+        state.classSelection.value = draft.allClasses ? [] : draft.targetClasses.slice();
 
         this._renderPreview(modal);
         this._renderImpact(modal);
@@ -210,8 +227,8 @@ webexpress.webui.DialogPanels.register(webexpress.webapp.relationEditorModel.PAN
     },
 
     /**
-     * Reads the target class picker back into the draft. Ticking "all classes"
-     * clears the individual picks, because the two statements cannot both hold.
+     * Reads the target class picker back into the draft. An empty selection means
+     * that every class is accepted.
      * @param {object} modal - The dialog the page belongs to.
      */
     _readClasses: function (modal) {
@@ -222,18 +239,8 @@ webexpress.webui.DialogPanels.register(webexpress.webapp.relationEditorModel.PAN
             return;
         }
 
-        draft.allClasses = state.allClassesInput.checked;
-        draft.targetClasses = draft.allClasses
-            ? []
-            : state.classChecks.filter((check) => check.checked).map((check) => check.value);
-
-        for (const check of state.classChecks) {
-            check.disabled = draft.allClasses;
-
-            if (draft.allClasses) {
-                check.checked = false;
-            }
-        }
+        draft.targetClasses = state.classSelection.value.slice();
+        draft.allClasses = draft.targetClasses.length === 0;
     },
 
     /**
@@ -336,32 +343,6 @@ webexpress.webui.DialogPanels.register(webexpress.webapp.relationEditorModel.PAN
         const input = document.createElement("input");
         input.type = "checkbox";
         input.className = "form-check-input";
-
-        const caption = document.createElement("span");
-        caption.textContent = label;
-
-        field.appendChild(input);
-        field.appendChild(caption);
-        host.appendChild(field);
-
-        return input;
-    },
-
-    /**
-     * Builds one entry of the target class picker.
-     * @param {HTMLElement} host - The container.
-     * @param {string} id - The class id, empty for the "all classes" entry.
-     * @param {string} label - The caption.
-     * @returns {HTMLElement} The input.
-     */
-    _classCheck: function (host, id, label) {
-        const field = document.createElement("label");
-        field.className = "wx-relation-editor-dialog-class";
-
-        const input = document.createElement("input");
-        input.type = "checkbox";
-        input.className = "form-check-input";
-        input.value = id;
 
         const caption = document.createElement("span");
         caption.textContent = label;

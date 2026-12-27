@@ -735,8 +735,7 @@
     font-size: 12px;
 }
 
-.wx-relation-editor-dialog-check,
-.wx-relation-editor-dialog-class {
+.wx-relation-editor-dialog-check {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -745,12 +744,6 @@
     border-radius: 6px;
     font-size: 12.5px;
     cursor: pointer;
-}
-
-.wx-relation-editor-dialog-classes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
 }
 
 .wx-relation-editor-dialog-preview {
