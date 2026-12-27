@@ -18,6 +18,7 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
     _page = 0;
     _debounceMs = 250;
     _allItems = [];
+    _loaded = false;
     _spinner = null;
     _abortCtrl = null;
     _debounceTimer = null;
@@ -199,6 +200,7 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
             .then((response) => {
                 const rawData = response.items;
                 this._allItems = rawData;
+                this._loaded = true;
                 // a full page means that the service may hold more than it answered
                 this._moreAvailable = webexpress.webapp.inputSelectionModel.hasMore(response);
                 // entries naming a group are listed under a heading per group; the menu shows
@@ -273,7 +275,7 @@ webexpress.webapp.InputSelectionCtrl = class extends webexpress.webui.InputSelec
      * once: one the service does not know stays unknown.
      */
     _resolveSelected() {
-        if (this._httpMethod !== "GET" || !this._apiEndpoint || this._allItems.length === 0) {
+        if (this._httpMethod !== "GET" || !this._apiEndpoint || !this._loaded) {
             return;
         }
 

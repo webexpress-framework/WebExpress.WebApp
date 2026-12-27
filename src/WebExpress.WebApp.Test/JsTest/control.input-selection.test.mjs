@@ -18,9 +18,10 @@ import { loadControl } from "./controls.harness.mjs";
 
 /**
  * Builds a selection backed by a service of 120 entries that answers pages of 50 and records
- * the addresses it was asked by.
+ * the addresses it was asked by. With hidden the service offers no entry at all
+ * and only answers those asked for by id.
  */
-async function backed(value) {
+async function backed(value, hidden = false) {
     const rt = loadControl({ deps: ["webexpress.webapp.input.selection.model.js"], file: "webexpress.webapp.input.selection.js" });
     const asked = [];
     const all = Array.from({ length: 120 }, (_, i) => ({ id: "id" + i, text: "Entry " + i }));
@@ -29,7 +30,7 @@ async function backed(value) {
         asked.push(query);
         const ids = query.get("ids")?.split(";");
         const term = (query.get("q") || "").toLowerCase();
-        const found = all.filter((x) => ids ? ids.includes(x.id) : x.text.toLowerCase().includes(term));
+        const found = all.filter((x) => ids ? ids.includes(x.id) : !hidden && x.text.toLowerCase().includes(term));
         const body = { items: ids ? found : found.slice(0, 50), pagination: { pageSize: 50 } };
         return {
             ok: true, status: 200,
@@ -75,6 +76,13 @@ test("a stored value beyond the first page is asked for once and shown", async (
 
     assert.equal(ctrl._selection.textContent, "Entry 99");
     assert.deepEqual(asked.filter((x) => x.has("ids")).map((x) => x.get("ids")), ["id99"]);
+});
+
+test("a stored value is asked for although the service offers no entry", async () => {
+    const { ctrl, asked } = await backed("id7", true);
+
+    assert.equal(ctrl._selection.textContent, "Entry 7");
+    assert.deepEqual(asked.filter((x) => x.has("ids")).map((x) => x.get("ids")), ["id7"]);
 });
 
 test("a search keeps the chosen entry in the field", async () => {
