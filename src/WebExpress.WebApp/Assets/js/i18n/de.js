@@ -412,13 +412,13 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     // permission
     "permission.title": "Berechtigungen",
     "permission.assign": "Zuweisen",
-    "permission.assign.groups": "Gruppen zuweisen",
-    "permission.assign.none": "Alle Gruppen besitzen bereits Berechtigungen.",
-    "permission.groups": "Gruppen",
+    "permission.assign.groups": "Berechtigungen zuweisen",
+    "permission.assign.none": "Alle zur Auswahl Stehenden besitzen bereits Berechtigungen.",
+    "permission.groups": "Zuweisen an",
     "permission.select.placeholder": "Bitte wählen…",
-    "permission.column.group": "Gruppe",
+    "permission.column.group": "Berechtigt",
     "permission.column.policies": "Berechtigungen",
-    "permission.remove": "Gruppe entfernen",
+    "permission.remove": "Berechtigungen entziehen",
     "permission.update.rejected": "Die Berechtigungen wurden nicht gespeichert und zurückgesetzt.",
 
     // watcher

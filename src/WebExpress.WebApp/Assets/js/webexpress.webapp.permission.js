@@ -34,12 +34,16 @@
  * child element with the class wx-permission-tools carries the tools; both are
  * optional.
  *
+ * A "group" of the contract is whatever the application grants policies to. An
+ * application that also grants them to single accounts or organizations serves
+ * those as further directory records, told apart by icon, image and heading.
+ *
  * REST contract:
- *   GET    {data}?q=…&p=…&l=…                    → { items: [{ groupId, groupName, policyIds }], total, assignedGroupIds }
+ *   GET    {data}?q=…&p=…&l=…                    → { items: [{ groupId, groupName, policyIds, icon, image }], total, assignedGroupIds }
  *   POST   {data}   body { groupId, policyIds }  → the created entry
  *   PUT    {data}/{groupId} body { policyIds }   → the updated entry
  *   DELETE {data}/{groupId}                      → 204
- *   GET    {groups}?q=…                          → [{ id, name }]
+ *   GET    {groups}?q=…                          → [{ id, name, icon, image, group }]
  *   GET    {policies}?q=…                        → [{ id, name, description }]
  *
  * assignedGroupIds spans all pages, so a group that already owns a row beyond
@@ -234,7 +238,7 @@ webexpress.webapp.PermissionCtrl = class extends webexpress.webapp.TableCtrl {
             {
                 id: "group",
                 name: "group",
-                label: this._i18n("webexpress.webapp:permission.column.group", "Group"),
+                label: this._i18n("webexpress.webapp:permission.column.group", "Granted to"),
                 visible: true
             },
             {
@@ -287,9 +291,17 @@ webexpress.webapp.PermissionCtrl = class extends webexpress.webapp.TableCtrl {
      */
     _buildNameCell(entry) {
         const name = entry.groupName || entry.groupId;
+        const look = {};
+
+        if (entry.icon) {
+            look.icon = entry.icon;
+        }
+        if (entry.image) {
+            look.image = entry.image;
+        }
 
         if (!entry.badge) {
-            return { content: name };
+            return { content: name, ...look };
         }
 
         const html = webexpress.webui.Html;
@@ -297,7 +309,8 @@ webexpress.webapp.PermissionCtrl = class extends webexpress.webapp.TableCtrl {
         return {
             content: `${html.escape(name)}<span class="badge text-bg-secondary ms-2">${html.escape(entry.badge)}</span>`,
             html: true,
-            text: name
+            text: name,
+            ...look
         };
     }
 
@@ -352,12 +365,12 @@ webexpress.webapp.PermissionCtrl = class extends webexpress.webapp.TableCtrl {
                 type: "button",
                 class: "btn btn-primary wx-permission-assign",
                 disabled: exhausted,
-                title: exhausted ? this._i18n("webexpress.webapp:permission.assign.none", "Every group already carries policies.") : null,
+                title: exhausted ? this._i18n("webexpress.webapp:permission.assign.none", "Everyone on offer already holds permissions.") : null,
                 ref: (el) => { this._assignButton = el; },
                 on: this._handler("assign", "open", () => ({ click: () => this._openAssignDialog() }))
             },
                 h("i", { class: webexpress.webui.IconSet.resolve(this._iconClass("plus")) + " me-2" }),
-                this._i18n("webexpress.webapp:permission.assign.groups", "Assign groups")));
+                this._i18n("webexpress.webapp:permission.assign.groups", "Assign permissions")));
     }
 
     /**
@@ -391,7 +404,14 @@ webexpress.webapp.PermissionCtrl = class extends webexpress.webapp.TableCtrl {
 
         const header = document.createElement("span");
         header.className = "wx-modal-header";
-        header.textContent = this._i18n("webexpress.webapp:permission.assign.groups", "Assign groups");
+        header.textContent = this._i18n("webexpress.webapp:permission.assign.groups", "Assign permissions");
+
+        // the dialog lifts the icon onto its title bar, beside the heading
+        const icon = document.createElement("span");
+        icon.className = "wx-modal-icon";
+        icon.setAttribute("aria-hidden", "true");
+        icon.appendChild(webexpress.webui.Icon.create(this._iconClass("user-shield")));
+        header.prepend(icon);
 
         const content = document.createElement("div");
         content.className = "wx-modal-content wx-permission-assign-form";
@@ -405,7 +425,7 @@ webexpress.webapp.PermissionCtrl = class extends webexpress.webapp.TableCtrl {
         // is picked
         picker.setAttribute("aria-required", "true");
         picker.addEventListener(webexpress.webui.Event.CHANGE_VALUE_EVENT, () => this._syncConfirmButton());
-        content.appendChild(this._buildField(this._i18n("webexpress.webapp:permission.groups", "Groups"), picker, true));
+        content.appendChild(this._buildField(this._i18n("webexpress.webapp:permission.groups", "Assign to"), picker, true));
 
         const editor = document.createElement("div");
         editor.id = `${host.id}_policies`;

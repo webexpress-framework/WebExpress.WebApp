@@ -412,13 +412,13 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     // permission
     "permission.title": "Permissions",
     "permission.assign": "Assign",
-    "permission.assign.groups": "Assign groups",
-    "permission.assign.none": "Every group already carries policies.",
-    "permission.groups": "Groups",
+    "permission.assign.groups": "Assign permissions",
+    "permission.assign.none": "Everyone on offer already holds permissions.",
+    "permission.groups": "Assign to",
     "permission.select.placeholder": "Please select…",
-    "permission.column.group": "Group",
+    "permission.column.group": "Granted to",
     "permission.column.policies": "Permissions",
-    "permission.remove": "Revoke group",
+    "permission.remove": "Revoke permissions",
     "permission.update.rejected": "The permissions were not saved and have been reset.",
 
     // watcher

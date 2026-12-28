@@ -54,6 +54,29 @@ namespace WebExpress.WebApp.Test.WebRestApi
             JsonDocument.Parse(Encoding.UTF8.GetString((byte[])content));
 
         /// <summary>
+        /// Verifies that a row carries the icon and the picture of who holds the grant.
+        /// </summary>
+        [Fact]
+        public void Retrieve_CarriesIconAndImage()
+        {
+            // arrange
+            _ = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var api = new TestRestApiPermission
+            ([
+                new() { GroupId = "g1", GroupName = "IT Support", PolicyId = "p1", PolicyName = "class_edit_policy", Icon = "fas fa-users" },
+                new() { GroupId = "i1", GroupName = "Elaine Marley", PolicyId = "p1", PolicyName = "class_edit_policy", Image = "/elaine.png" }
+            ]);
+
+            // act
+            using var document = Parse(api.Retrieve(UnitTestControlFixture.CreateRequestMock("", "https://example.com/")).Content);
+
+            // validation
+            var text = document.RootElement.GetRawText();
+            Assert.Contains("fas fa-users", text);
+            Assert.Contains("/elaine.png", text);
+        }
+
+        /// <summary>
         /// Verifies that a locked row - held by the resource itself, its owner's rights - is
         /// answered with its mark, and that changing or revoking it is refused (409) without
         /// touching the store.
