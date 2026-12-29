@@ -272,7 +272,7 @@ webexpress.webapp.ChatCtrl = class extends webexpress.webui.Ctrl {
 
         const avatar = document.createElement("span");
         avatar.className = "wx-chat-avatar";
-        avatar.style.backgroundColor = msg.userColor || this._pickAutoColor(msg.userId || "");
+        Object.assign(avatar.style, webexpress.webui.ContrastColor.style(msg.userColor || this._pickAutoColor(msg.userId || "")));
         avatar.textContent = this._initials(msg.userName || msg.userId || "?");
         entry.appendChild(avatar);
 

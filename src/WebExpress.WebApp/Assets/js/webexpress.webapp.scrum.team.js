@@ -305,7 +305,7 @@ webexpress.webapp.ScrumTeamCtrl = class extends webexpress.webapp.Data {
             class: "wx-avatar-group-avatar wx-scrum-team-avatar",
             title: title,
             "aria-label": title,
-            style: member.image ? {} : { background: member.color || "#888" },
+            style: member.image ? {} : webexpress.webui.ContrastColor.style(member.color),
             on: { click: this._onOpen }
         },
             member.image
@@ -381,7 +381,7 @@ webexpress.webapp.ScrumTeamCtrl = class extends webexpress.webapp.Data {
             h("td", null, h("div", { class: "wx-scrum-team-person" },
                 member.image
                     ? h("img", { class: "wx-scrum-team-avatar-sm", src: member.image, alt: member.name || "" })
-                    : h("span", { class: "wx-scrum-team-avatar-sm", style: { background: member.color || "#888" } }, member.initials),
+                    : h("span", { class: "wx-scrum-team-avatar-sm", style: webexpress.webui.ContrastColor.style(member.color) }, member.initials),
                 h("span", { class: "wx-scrum-team-person-body" },
                     h("span", { class: "wx-scrum-team-person-name" }, member.name),
                     member.team && h("span", { class: "wx-scrum-team-person-team" }, member.team),

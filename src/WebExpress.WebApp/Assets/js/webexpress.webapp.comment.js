@@ -567,9 +567,7 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
      * @returns {object} The style declarations of the avatar.
      */
     _avatarStyle(user) {
-        const fill = user.color || "#888";
-        const text = webexpress.webui.ContrastColor?.on(fill);
-        return text ? { background: fill, color: text } : { background: fill };
+        return webexpress.webui.ContrastColor.style(user.color || "#888");
     }
 
     /**

@@ -401,7 +401,6 @@ webexpress.webapp.FeedCtrl = class extends webexpress.webui.Ctrl {
 
         if (metric.label) {
             figure.title = metric.label;
-            figure.setAttribute("aria-label", metric.label);
         }
 
         const value = document.createElement("span");
@@ -414,6 +413,15 @@ webexpress.webapp.FeedCtrl = class extends webexpress.webui.Ctrl {
             icon.className = "wx-feed-entry-metric-icon wx-webapp-like-icon " + metric.icon;
             icon.setAttribute("aria-hidden", "true");
             figure.appendChild(icon);
+        }
+
+        if (metric.label) {
+            // beside the number rather than as a label in its place: the name carries what is
+            // seen, and follows the number when the control repaints it
+            const caption = document.createElement("span");
+            caption.className = "visually-hidden";
+            caption.textContent = metric.label;
+            figure.appendChild(caption);
         }
 
         if (!actionable) {

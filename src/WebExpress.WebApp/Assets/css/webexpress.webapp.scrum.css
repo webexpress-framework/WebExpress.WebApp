@@ -170,7 +170,7 @@
 
 /* focus style for keyboard rank adjustments */
 .wx-scrum-row:focus-visible {
-    outline: 2px solid var(--wx-primary, #0d6efd);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: -2px;
     background: var(--wx-tertiary-bg, #f8f9fa);
 }
@@ -238,25 +238,29 @@
     border-radius: 0.2rem;
     font-size: 0.65rem;
     font-weight: 700;
-    color: #fff;
+    color: var(--wx-secondary-contrast);
     background: var(--wx-secondary, #6c757d);
     flex-shrink: 0;
 }
 
 .wx-scrum-type.story {
     background: #198754;
+    color: #fff;
 }
 
 .wx-scrum-type.task {
     background: #0d6efd;
+    color: #fff;
 }
 
 .wx-scrum-type.bug {
     background: #dc3545;
+    color: #fff;
 }
 
 .wx-scrum-type.spike {
     background: #6f42c1;
+    color: #fff;
 }
 
 /* An icon that arrives as a picture rather than as a drawn glyph brings its own colour - the
@@ -342,7 +346,7 @@
     border-radius: 9999px;
     font-size: 0.62rem;
     font-weight: 700;
-    color: #fff;
+    color: var(--wx-secondary-contrast);
     background: var(--wx-secondary, #6c757d);
     object-fit: cover;
 }
@@ -412,7 +416,7 @@
 :scope .wx-scrum-sprint-menu:focus-visible {
     background: color-mix(in srgb, var(--wx-tertiary-bg, #2b3035) 80%, white 20%);
     color: var(--wx-body-color, #dee2e6);
-    border-color: var(--wx-primary, #0d6efd);
+    border-color: var(--wx-focus-ring-color);
 }
 }
 @scope ([data-wx-theme="dark"]) to ([data-wx-theme="light"]) {
@@ -425,7 +429,7 @@
 :scope .wx-scrum-ctx-item:focus-visible {
     background: color-mix(in srgb, var(--wx-tertiary-bg, #2b3035) 80%, white 20%);
     color: var(--wx-body-color, #dee2e6);
-    border-color: var(--wx-primary, #0d6efd);
+    border-color: var(--wx-focus-ring-color);
 }
 }
 @scope ([data-wx-theme="dark"]) to ([data-wx-theme="light"]) {

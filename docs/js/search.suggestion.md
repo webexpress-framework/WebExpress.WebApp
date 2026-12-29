@@ -114,6 +114,8 @@ The server side is the `WebExpress.WebApp.WebRestApi.RestApiDropdown<T>` base cl
 | `Enter`             | Opens the highlighted suggestion. With nothing highlighted, submits the term to `data-submituri` as `{submituri}?{queryparam}={term}`. A term-less submit is ignored, because it would open the results page with no query at all.
 | `Escape`            | Closes the menu and drops the highlight.
 
+The focus stays in the field while the highlight moves. The field is therefore a `combobox` that names its `listbox` (`aria-controls`) and the highlighted entry (`aria-activedescendant`), and a status region announces how many suggestions the term has.
+
 ## Programmatic Control
 
 ```javascript

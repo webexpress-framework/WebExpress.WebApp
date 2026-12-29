@@ -21,6 +21,8 @@
  * - webexpress.webui.Event.DATA_ARRIVED_EVENT
  */
 webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCtrl {
+    static _nextId = 0;
+
     /**
      * Creates a new suggestion search controller instance.
      * @param {HTMLElement} element - The DOM element associated with the instance.
@@ -62,6 +64,8 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
         this._itemNodes = [];
         this._activeIndex = -1;
 
+        this._describe();
+
         // only the answer to the newest request may render, so a slow one that resolves late
         // cannot overwrite the suggestions of a later keystroke
         this._requestId = 0;
@@ -73,6 +77,54 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
         }, 180);
 
         this._attachKeyboard();
+    }
+
+    /**
+     * Tells a screen reader what the arrow keys do: the focus stays in the field while the
+     * highlight walks the list, so the field has to name the highlighted entry, and the number
+     * of hits is announced because nothing moves when they arrive.
+     */
+    _describe() {
+        const id = "wx-suggestion-" + (++webexpress.webapp.SearchSuggestionCtrl._nextId);
+
+        this._suggestionBox.id = id;
+        this._suggestionBox.setAttribute("role", "listbox");
+        this._suggestionBox.setAttribute("aria-label", this._searchInput.getAttribute("aria-label") || this._i18n("webexpress.webui:search", "Search"));
+
+        this._searchInput.setAttribute("role", "combobox");
+        this._searchInput.setAttribute("aria-autocomplete", "list");
+        this._searchInput.setAttribute("aria-controls", id);
+        this._searchInput.setAttribute("aria-expanded", "false");
+        this._suggestionMenu.addEventListener("beforetoggle", (event) => {
+            if (event.target === this._suggestionMenu) {
+                const open = event.newState === "open";
+                this._searchInput.setAttribute("aria-expanded", open ? "true" : "false");
+                // the browser closes the menu by itself as well (a press beside it, another menu):
+                // an entry nobody sees any more is not what enter opens
+                if (!open) {
+                    this._setActive(-1);
+                }
+            }
+        });
+
+        this._status = document.createElement("span");
+        this._status.className = "visually-hidden";
+        this._status.setAttribute("role", "status");
+        this._element.appendChild(this._status);
+    }
+
+    /**
+     * Announces how many suggestions the term has.
+     */
+    _announce() {
+        const count = this._itemNodes.length;
+        const text = count === 0 ? this._emptyText
+            : count === 1 ? this._i18n("webexpress.webapp:search.suggestion.one", "1 suggestion")
+                : this._i18n("webexpress.webapp:search.suggestion.count", "{0} suggestions").replace("{0}", () => String(count));
+
+        if (this._status.textContent !== text) {
+            this._status.textContent = text;
+        }
     }
 
     /**
@@ -229,6 +281,7 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
         box.innerHTML = "";
         this._itemNodes = [];
         this._activeIndex = -1;
+        this._searchInput.removeAttribute("aria-activedescendant");
 
         for (const item of this._items) {
             if (item.type === "header") {
@@ -256,6 +309,11 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
             box.appendChild(this._createEmptyState());
         }
 
+        // before the first answer there is nothing to count
+        if (this._loadedTerm !== null) {
+            this._announce();
+        }
+
         const hasContent = box.children.length > 0 || this._suggestionMenu.querySelector("footer") !== null;
 
         if (hasContent) {
@@ -275,11 +333,17 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
     _createSuggestion(item) {
         const li = document.createElement("li");
         li.className = "dropdown-item";
+        li.setAttribute("role", "none");
 
         const link = document.createElement("a");
         // the target is set as an attribute rather than through the href property, so it can
         // be read back as authored - the keyboard opens the highlighted entry through it
         link.setAttribute("href", item.uri || "#");
+        // the entry is chosen with the arrow keys from the field, which names it by its id
+        link.setAttribute("role", "option");
+        link.setAttribute("aria-selected", "false");
+        link.setAttribute("tabindex", "-1");
+        link.id = this._suggestionBox.id + "-" + this._itemNodes.length;
 
         if (item.icon) {
             const icon = document.createElement("i");
@@ -289,6 +353,8 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
             const image = document.createElement("img");
             image.className = "wx-icon";
             image.src = item.image;
+            // the entry text follows the picture; a repeated alt reads the name twice
+            image.alt = "";
             link.appendChild(image);
         }
 
@@ -323,6 +389,7 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
     _createHeader(item) {
         const li = document.createElement("li");
         li.className = "dropdown-header";
+        li.setAttribute("role", "presentation");
         li.textContent = item.label;
         return li;
     }
@@ -334,6 +401,7 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
     _createDivider() {
         const li = document.createElement("li");
         li.className = "dropdown-divider";
+        li.setAttribute("role", "presentation");
         return li;
     }
 
@@ -344,6 +412,7 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
     _createEmptyState() {
         const li = document.createElement("li");
         li.className = "dropdown-item wx-search-empty disabled";
+        li.setAttribute("role", "option");
         li.setAttribute("aria-disabled", "true");
 
         const label = document.createElement("span");
@@ -382,10 +451,15 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
     }
 
     /**
-     * Moves the highlight through the suggestions, stopping at both ends.
+     * Moves the highlight through the suggestions, stopping at both ends. A closed menu is
+     * opened first, so the highlight never walks a list nobody sees.
      * @param {number} delta - The number of entries to move by.
      */
     _moveActive(delta) {
+        if (!this._suggestionMenu.matches(":popover-open")) {
+            this._refreshSuggestions();
+        }
+
         if (this._itemNodes.length === 0) {
             return;
         }
@@ -399,10 +473,19 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
      * @param {number} index - The index of the suggestion to highlight.
      */
     _setActive(index) {
-        this._itemNodes.forEach((node, i) => node.classList.toggle("active", i === index));
+        this._itemNodes.forEach((node, i) => {
+            node.classList.toggle("active", i === index);
+            node.querySelector("a")?.setAttribute("aria-selected", i === index ? "true" : "false");
+        });
         this._activeIndex = index;
 
         const active = this._itemNodes[index];
+
+        if (active) {
+            this._searchInput.setAttribute("aria-activedescendant", active.querySelector("a").id);
+        } else {
+            this._searchInput.removeAttribute("aria-activedescendant");
+        }
 
         if (active && typeof active.scrollIntoView === "function") {
             active.scrollIntoView({ block: "nearest" });
@@ -449,12 +532,10 @@ webexpress.webapp.SearchSuggestionCtrl = class extends webexpress.webui.SearchCt
     }
 
     /**
-     * Closes the suggestion menu and drops the highlight.
+     * Closes the suggestion menu; closing it drops the highlight.
      */
     _hideSuggestions() {
         webexpress.webui.NativeMenu.hide(this._suggestionMenu);
-        this._setActive(-1);
-
     }
 
     /**

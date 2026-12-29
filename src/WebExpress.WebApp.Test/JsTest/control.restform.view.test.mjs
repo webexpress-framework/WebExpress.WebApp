@@ -113,6 +113,19 @@ test("the banners lead the form body and the server rendered content keeps its n
     assert.equal(host.children[3], main);
 });
 
+test("the messages of a form are announced by regions that stand before the message does", () => {
+    const { host, ctrl } = form();
+    const errors = host.querySelector(".wx-restform-error-container");
+
+    assert.equal(errors.getAttribute("role"), "alert");
+    assert.equal(host.querySelector(".wx-restform-confirm").getAttribute("role"), "status");
+
+    ctrl.setState({ errors: ["The name is taken."] });
+    ctrl.store.flush();
+    assert.equal(host.querySelector(".wx-restform-error-container"), errors, "the region stays, only its content changes");
+    assert.match(errors.textContent, /The name is taken\./);
+});
+
 test("in a dialog the banners lead the dialog body, and header and footer stay as they are", () => {
     const { host, body, main } = form({ modal: true });
 

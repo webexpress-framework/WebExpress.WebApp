@@ -30,8 +30,21 @@
     --wx-app-splash: #120348;
 }
 
+/* the header is dark in both schemes, so the focus is shown in the color of its text; what opens
+   from it stands on the surfaces of the page again */
 #wx-header {
+    --wx-focus-ring-color: var(--wx-body-bg);
     background: var(--wx-dark);
+}
+
+@scope ([data-wx-theme="dark"]) to ([data-wx-theme="light"]) {
+:scope #wx-header {
+    --wx-focus-ring-color: var(--wx-body-color);
+}
+}
+
+#wx-header :is([popover], dialog) {
+    --wx-focus-ring-color: var(--wx-link-color);
 }
 
 #wx-header-appnavigator {

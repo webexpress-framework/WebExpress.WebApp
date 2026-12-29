@@ -342,7 +342,35 @@ webexpress.webapp.RestWizardCtrl = class extends webexpress.webapp.RestFormCtrl 
         if (targetFound) {
             this._currentIndex = nextIndex;
             this._refreshSummaries();
+            this._enterStep();
         }
+    }
+
+    /**
+     * Puts the focus on the first field of the step now shown. The button that led here is
+     * locked while a step loads, which drops the focus to the page, and it stands behind the
+     * fields the reader has to fill in next. A step without a field starts at the button that
+     * leads on.
+     */
+    _enterStep() {
+        this._stepEntry?.end();
+        this._stepEntry = new webexpress.webui.FocusEntry(this._pageElements[this._currentIndex], () => {
+            const last = webexpress.webapp.restWizardModel.isLastPage(this._pages, this._currentIndex);
+            return this._element.querySelector(last ? ".wx-restwizard-finish" : ".wx-restwizard-next");
+        });
+
+        // the store renders in a microtask of its own; the step is hidden until then
+        clearTimeout(this._stepEntryTimer);
+        this._stepEntryTimer = setTimeout(() => this._stepEntry.begin(), 0);
+    }
+
+    /**
+     * Tears the wizard down: the entry of the step shown stops listening, or never begins.
+     */
+    destroy() {
+        clearTimeout(this._stepEntryTimer);
+        this._stepEntry?.end();
+        super.destroy();
     }
 
     /**
@@ -359,6 +387,7 @@ webexpress.webapp.RestWizardCtrl = class extends webexpress.webapp.RestFormCtrl 
         }
 
         this._currentIndex = index;
+        this._enterStep();
     }
 
     /**

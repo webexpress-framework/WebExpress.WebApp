@@ -111,25 +111,30 @@ namespace WebExpress.WebApp.WebControl
             // class on an <i> keeps working here
             var glyph = icon?.Render(renderContext, visualTree, css: "wx-webapp-like-icon");
 
-            // the number beside it already says what the figure is, and the button carries the
-            // accessible name, so the glyph is decoration
+            // the number beside it already says what the figure is, and the caption names it, so
+            // the glyph is decoration
             (glyph as IHtmlElement)?.AddUserAttribute("aria-hidden", "true");
+
+            // the caption joins the number in the content instead of replacing it as a label: the
+            // name then carries what is seen, and follows the number the client writes
+            var caption = string.IsNullOrWhiteSpace(label)
+                ? null
+                : new HtmlElementTextSemanticsSpan(new HtmlText(label)) { Class = "visually-hidden" };
 
             // a figure nobody can join is not a button: a control that looks pressable and does
             // nothing is worse than a plain number
             if (!actionable)
             {
-                return new HtmlElementTextSemanticsSpan(value, glyph)
+                return new HtmlElementTextSemanticsSpan(value, glyph, caption)
                 {
                     Id = Id,
                     Class = Css.Concatenate("wx-webapp-like", GetClasses(renderContext)),
                     Style = GetStyles(renderContext)
                 }
-                    .AddUserAttribute("title", label)
-                    .AddUserAttribute("aria-label", label);
+                    .AddUserAttribute("title", label);
             }
 
-            return new HtmlElementFieldButton(value, glyph)
+            return new HtmlElementFieldButton(value, glyph, caption)
             {
                 Id = Id,
                 // wx-webapp-like-mount is the class the client control registers under and
@@ -142,7 +147,6 @@ namespace WebExpress.WebApp.WebControl
                 Type = "button",
                 Title = label
             }
-                .AddUserAttribute("aria-label", label)
                 .AddUserAttribute("aria-pressed", active ? "true" : "false")
                 .AddUserAttribute("data-uri", uri)
                 .AddUserAttribute("data-payload", Payload?.Invoke(renderContext));

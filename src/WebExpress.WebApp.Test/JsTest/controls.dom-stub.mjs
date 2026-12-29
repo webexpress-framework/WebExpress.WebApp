@@ -85,6 +85,13 @@ function matchesCompound(el, compound) {
     if (compound === ":popover-open") { return !!el._popoverOpen; }
     if (compound === ":modal") { return el.tagName === "DIALOG" && el.open; }
 
+    // what a selector excludes is tested on its own
+    const excluded = [...compound.matchAll(/:not\(([^()]+)\)/g)].map((match) => match[1]);
+    if (excluded.length > 0) {
+        return matchesCompound(el, compound.replace(/:not\([^()]+\)/g, "") || "*")
+            && !excluded.some((part) => matchesCompound(el, part));
+    }
+
     const idMatch = compound.match(/#([\w-]+)/);
     if (idMatch && el.id !== idMatch[1]) { return false; }
 

@@ -33,7 +33,7 @@
     border-radius: 999px;
     border: 1px solid var(--wx-body-bg, #fff);
     background: var(--wx-webapp-primary, var(--wx-primary, #0d6efd));
-    color: #fff;
+    color: var(--wx-primary-contrast);
     font-size: 9px;
     font-weight: 700;
     line-height: 13px;

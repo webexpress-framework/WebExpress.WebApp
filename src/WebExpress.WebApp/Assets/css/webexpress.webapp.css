@@ -421,6 +421,45 @@ main {
 }
 
 /* ---------------------------------------------------------------------
+   Phone
+   ---------------------------------------------------------------------
+   The header is one row of controls that keep their width. On a phone, and
+   on a desktop zoomed to 400 percent, that row is wider than the screen and
+   the locked body cuts off what stands at its end, the account menu among
+   it. There it breaks into rows; the search takes the last one to itself.
+   --------------------------------------------------------------------- */
+@media (max-width: 575.98px) {
+    #wx-header > .d-flex {
+        flex-wrap: wrap;
+        row-gap: 0.25rem;
+        padding-block: 0.25rem;
+    }
+
+    #wx-header-apptitle > h1 {
+        font-size: 1.25rem;
+        white-space: nowrap;
+    }
+
+    /* the overflow menu collects what does not fit, so the entries need no more than its button */
+    #wx-header > .d-flex > #wx-header-appnavigation {
+        flex: 1 1 3em;
+    }
+
+    /* the margins come from utility classes, which are important themselves */
+    #wx-header > .d-flex > #wx-header-search {
+        order: 1;
+        flex: 1 1 100%;
+        margin-inline: 0 !important;
+        padding-inline: 0.5rem !important;
+    }
+
+    #wx-header .wx-webapp-search-suggestion,
+    #wx-header .wx-search.wx-search-endpoint {
+        width: 100%;
+    }
+}
+
+/* ---------------------------------------------------------------------
    Print
    ---------------------------------------------------------------------
    The viewport lock is a screen affordance. On paper it would reduce the

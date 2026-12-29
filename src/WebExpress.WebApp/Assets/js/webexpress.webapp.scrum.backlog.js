@@ -1548,7 +1548,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         if (item.assigneeId) {
             return h("span", {
                 class: "wx-scrum-assignee",
-                style: { background: item.assigneeColor || "#6c757d" },
+                style: webexpress.webui.ContrastColor.style(item.assigneeColor),
                 title: item.assigneeName || ""
             }, item.assigneeInitials || (item.assigneeName || "?").slice(0, 2).toUpperCase());
         }

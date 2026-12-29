@@ -64,7 +64,7 @@
    the rule above turns the framework's own off - and a field being edited has to say so to a
    keyboard user too, for whom the pointer affordance never happens. */
 .wx-editor-form-header .wx-editor-form-title-input.form-control:focus {
-    border-color: var(--wx-primary);
+    border-color: var(--wx-focus-ring-color);
     background: var(--wx-body-bg);
     box-shadow: 0 0 0 0.2rem rgba(var(--wx-primary-rgb, 13, 110, 253), 0.25);
 }

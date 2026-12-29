@@ -400,3 +400,41 @@ test("typing coalesces the keystrokes into a single request", async () => {
     assert.equal(search.urls.length, 1, "only the term the typing settled on is asked for");
     assert.match(search.urls[0], /[?&]q=guy(&|$)/);
 });
+
+test("a menu the browser closes by itself leaves nothing highlighted behind", async () => {
+    const search = makeSearch({
+        submitUri: "/search",
+        answer: () => jsonResponse({ items: [{ id: "1", text: "Grace", uri: "/crew/1" }, { id: "2", text: "Alan", uri: "/crew/2" }] })
+    });
+    search.input.value = "guy";
+    await search.ctrl._fetch("guy");
+    search.key("ArrowDown");
+    assert.ok(search.input.getAttribute("aria-activedescendant"));
+
+    // a press beside the menu, or another popover that opens, never passes the control
+    search.menu.hidePopover();
+
+    assert.equal(search.ctrl._activeIndex, -1);
+    assert.equal(search.input.getAttribute("aria-activedescendant"), null, "the field names no entry nobody sees");
+    assert.equal(search.input.getAttribute("aria-expanded"), "false");
+
+    search.key("Enter");
+    assert.equal(search.rt.sandbox.window.location.href, "/search?q=guy", "enter submits the term, not the hidden entry");
+});
+
+test("the arrow keys open a closed menu before they highlight an entry", async () => {
+    const search = makeSearch({
+        answer: () => jsonResponse({ items: [{ id: "1", text: "Grace", uri: "/crew/1" }, { id: "2", text: "Alan", uri: "/crew/2" }] })
+    });
+    search.input.value = "guy";
+    await search.ctrl._fetch("guy");
+    search.key("ArrowDown");
+    search.key("ArrowDown");
+    search.key("Escape");
+
+    search.key("ArrowDown");
+
+    assert.equal(search.menu.matches(":popover-open"), true);
+    assert.equal(search.ctrl._activeIndex, 0, "the walk starts anew");
+    assert.equal(search.input.getAttribute("aria-activedescendant"), search.entries()[0].querySelector("a").id);
+});

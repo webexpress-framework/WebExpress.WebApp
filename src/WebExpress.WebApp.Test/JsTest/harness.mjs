@@ -184,6 +184,9 @@ export function loadEngine(options = {}) {
     // the address and markup helpers of the WebUI core, through which controls link and
     // sanitize what they take from data
     const core = fs.readFileSync(path.join(webuiAssetsJs, "webexpress.webui.js"), "utf8").replace(/\r\n/g, "\n");
+    // the text color a fill from the data asks for
+    const contrast = core.indexOf("webexpress.webui.ContrastColor = class");
+    vm.runInContext(core.slice(contrast, core.indexOf("\n};", contrast) + 3), sandbox, { filename: "ContrastColor" });
     for (const name of ["Url", "Html"]) {
         const start = core.indexOf("webexpress.webui." + name + " = new class");
         vm.runInContext(core.slice(start, core.indexOf("\n};", start) + 3), sandbox, { filename: name });

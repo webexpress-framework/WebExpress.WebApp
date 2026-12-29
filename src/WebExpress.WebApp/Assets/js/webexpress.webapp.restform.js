@@ -259,13 +259,15 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
         const errors = Array.from(new Set(state.errors.filter(Boolean)));
 
         return [
-            h("div", { key: "error", class: "wx-restform-error-container" },
+            // the region stands before its message does, or a screen reader would not announce it
+            h("div", { key: "error", class: "wx-restform-error-container", role: "alert" },
                 errors.length > 0 && h("div", { class: "wx-restform-error alert alert-danger" },
                     h("p", null, this._i18n("webexpress.webapp:form.validation.errors")),
                     h("ul", null, errors.map((message) => h("li", null, String(message)))))),
             h("div", {
                 key: "confirm",
                 class: "wx-restform-confirm alert alert-success",
+                role: "status",
                 style: { display: state.confirm ? "block" : "none" },
                 html: state.confirm || ""
             }),
@@ -307,7 +309,7 @@ webexpress.webapp.RestFormCtrl = class extends webexpress.webapp.Data {
                 ref: (el) => { this._confirmInput = el; },
                 on: { input: this._onConfirmInput }
             }),
-            h("div", { class: "text-danger", style: { display: mismatch ? "" : "none" } },
+            h("div", { class: "text-danger", role: "status", style: { display: mismatch ? "" : "none" } },
                 mismatch ? this._i18n("webexpress.webapp:delete.confirmation.mismatch") : ""));
     }
 

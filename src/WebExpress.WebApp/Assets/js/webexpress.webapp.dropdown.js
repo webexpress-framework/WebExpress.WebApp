@@ -227,6 +227,8 @@ webexpress.webapp.DropdownCtrl = class extends webexpress.webui.DropdownCtrl {
         } else if (item.image) {
             const img = document.createElement("img");
             img.src = item.image;
+            // the entry text follows the picture; a repeated alt reads the name twice
+            img.alt = "";
             img.className = "wx-icon me-2";
             a.appendChild(img);
         }
@@ -417,6 +419,10 @@ webexpress.webapp.DropdownCtrl = class extends webexpress.webui.DropdownCtrl {
             return;
         }
 
+        // a menu may hold menu entries only; with a search field and favorite toggles among
+        // its links this one is a list that opens
+        ul.removeAttribute("role");
+
         const fragment = document.createDocumentFragment();
 
         // insert search input as the first menu item
@@ -427,6 +433,7 @@ webexpress.webapp.DropdownCtrl = class extends webexpress.webui.DropdownCtrl {
         input.type = "search";
         input.className = "form-control";
         input.placeholder = this._searchPlaceholder;
+        input.setAttribute("aria-label", this._searchPlaceholder);
         input.value = this._searchTerm || "";
 
         // prevent dropdown from closing while interacting with the search field
@@ -460,9 +467,7 @@ webexpress.webapp.DropdownCtrl = class extends webexpress.webui.DropdownCtrl {
         // instead of scrolling out of sight with a long list
         const liScroll = document.createElement("li");
         liScroll.className = "wx-dropdown-scroll";
-        liScroll.setAttribute("role", "none");
         const dynamicList = document.createElement("ul");
-        dynamicList.setAttribute("role", "group");
         liScroll.appendChild(dynamicList);
         fragment.appendChild(liScroll);
         this._dynamicList = dynamicList;

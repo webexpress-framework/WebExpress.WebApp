@@ -201,6 +201,10 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
             editorData.mentionUri = this._usersUri;
         }
 
+        // the heading of the form names the text area as well
+        const title = this._i18n("webexpress.webapp:comment.compose.head", "Write a new comment");
+        editorData.label = title;
+
         return [
             h("button", {
                 key: "trigger",
@@ -210,10 +214,10 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
             }, this._placeholder),
             h("div", { key: "form", class: "wx-comment-composer-form" },
                 h("div", { class: "wx-comment-composer-head" },
-                    h("strong", { class: "wx-comment-composer-title" },
-                        this._i18n("webexpress.webapp:comment.compose.head", "Write a new comment")),
+                    h("strong", { class: "wx-comment-composer-title" }, title),
                     h("select", {
                         class: "wx-comment-composer-cat",
+                        "aria-label": this._i18n("webexpress.webapp:comment.compose.category", "Category of the comment"),
                         value: this._selectedCategory(state),
                         on: { change: this._onCategory }
                     }, Object.values(state.categories).map((cat) =>
