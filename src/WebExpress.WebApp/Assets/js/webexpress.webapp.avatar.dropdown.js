@@ -151,7 +151,9 @@ webexpress.webapp.AvatarDropdownCtrl = class extends webexpress.webui.AvatarDrop
         const li = document.createElement("li");
         const a = document.createElement("a");
         a.className = "dropdown-item";
-        a.href = item.uri || "#";
+        // an entry that only carries an action has no address, and the content security policy
+        // blocks a "javascript:" placeholder; the link helper keeps such an entry from navigating
+        webexpress.webui.Url.link(a, item.uri);
 
         if (item.id) {
             a.id = item.id;
@@ -468,7 +470,7 @@ webexpress.webapp.AvatarDropdownCtrl = class extends webexpress.webui.AvatarDrop
      */
     _mapApiItem(apiItem) {
         const id = apiItem.id || null;
-        const uri = apiItem.uri || apiItem.url || "javascript:void(0);";
+        const uri = apiItem.uri || apiItem.url || null;
         const text = apiItem.text || apiItem.name || apiItem.label || apiItem.title || "";
         const icon = apiItem.icon || null;
         const image = apiItem.image || apiItem.img || null;

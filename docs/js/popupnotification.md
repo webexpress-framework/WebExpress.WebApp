@@ -114,7 +114,7 @@ The look comes from the stylesheet `webexpress.webapp.popupnotification.css`, wh
 - **Heading.** An empty heading line is hidden. When it carries a heading icon, icon and text sit side by side, the icon on the first line, so a long heading wraps under its own text and the icon keeps its size.
 - **Picture.** The picture beside the message is at most 48 × 48 pixels; without a picture the message takes the whole width.
 - **Link.** A notification that names a link is not drawn as a link: picture and message only show the pointer and a light background under the cursor, since the whole notification is the thing being pointed at.
-- **Lifetime.** A notification with a positive durability or a progress shows a thin Bootstrap progress bar (`progress`, `progress-bar`) at its bottom.
+- **Lifetime.** A notification with a positive durability or a progress shows a thin progress bar (`progress`, `progress-bar`) at its bottom.
 - **Animation.** A notification slides and fades in (220 ms) and out (260 ms, `wx-popup-hiding`), and the ones below move up as it collapses. With `prefers-reduced-motion` both animations are reduced to a single frame; the alert is removed all the same.
 
 An application restyles the control by overriding these classes in a stylesheet of its own or in its theme:

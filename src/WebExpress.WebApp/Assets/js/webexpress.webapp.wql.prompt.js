@@ -209,7 +209,7 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
         this._element.style.position = "relative";
 
         const formGroup = document.createElement("div");
-        formGroup.className = "form-group mb-0";
+        formGroup.className = "mb-0";
 
         const inputGroup = document.createElement("div");
         inputGroup.className = "input-group";

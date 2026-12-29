@@ -154,7 +154,7 @@ main {
 .wx-dropdown-row:hover .wx-dropdown-favorite,
 .wx-dropdown-favorite:focus-visible { opacity: 0.65; }
 .wx-dropdown-favorite:hover { opacity: 1; }
-.wx-dropdown-favorite.active { opacity: 1; color: var(--bs-warning); }
+.wx-dropdown-favorite.active { opacity: 1; color: var(--wx-warning); }
 .wx-dropdown-favorite i { margin-right: 0; }
 
 .wx-appnavigation {
@@ -565,8 +565,8 @@ main {
 }
 
 /* the media page: upload above, list and detail side by side */
-dialog:has(.wx-webapp-editor-media) .modal-dialog {
-    --bs-modal-width: 70rem;
+dialog.modal:has(.wx-webapp-editor-media) {
+    --wx-dialog-width: 70rem;
 }
 
 .wx-webapp-editor-image-upload.wx-upload {
