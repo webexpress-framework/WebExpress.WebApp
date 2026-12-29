@@ -98,6 +98,8 @@ webexpress.webapp.KanbanStatusDialog = class extends webexpress.webui.ModalCtrl 
         this._statusSelection?.destroy();
         this._statusSelection = null;
         this._titleHeading.textContent = title;
+        // the statuses a column holds, or the way a card takes to another one
+        this.openerIcon = webexpress.webui.Icon.create(multiple ? "list-check" : "right-left");
         this._bodyDiv.replaceChildren();
         this._footerDiv.replaceChildren();
 

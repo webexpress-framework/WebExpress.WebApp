@@ -1085,7 +1085,7 @@ webexpress.webapp.WorkflowEditorCtrl = class extends webexpress.webui.GraphEdito
             "webexpress.webui:workflow.editor.discard.title",
             this._i18n("webexpress.webui:workflow.editor.discard.message"),
             () => this.discard(),
-            { confirmLabel: this._i18n("webexpress.webui:workflow.editor.discard.confirm") }
+            { confirmLabel: this._i18n("webexpress.webui:workflow.editor.discard.confirm"), icon: "trash" }
         );
         if (accepted) {
             this._confirm.show();

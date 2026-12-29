@@ -457,6 +457,7 @@ webexpress.webapp.RelationViewCtrl = class extends webexpress.webapp.Data {
         }
 
         this._fillDetail(item);
+        this._detail.openerIcon = webexpress.webui.Icon.create("link");
         this._detail.show();
     }
 
@@ -616,6 +617,7 @@ webexpress.webapp.RelationViewCtrl = class extends webexpress.webapp.Data {
             this._dialog = this._buildDialog(systems);
         }
 
+        this._dialog.openerIcon = webexpress.webui.Icon.create("link");
         this._dialog.show();
     }
 

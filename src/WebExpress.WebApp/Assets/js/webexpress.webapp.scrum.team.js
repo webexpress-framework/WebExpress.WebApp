@@ -337,6 +337,7 @@ webexpress.webapp.ScrumTeamCtrl = class extends webexpress.webapp.Data {
         document.body.appendChild(host);
 
         const modal = new webexpress.webui.ModalCtrl(host);
+        modal.openerIcon = webexpress.webui.Icon.create("users");
         host.addEventListener(webexpress.webui.Event.MODAL_HIDE_EVENT, () => host.remove());
         modal.show();
     }

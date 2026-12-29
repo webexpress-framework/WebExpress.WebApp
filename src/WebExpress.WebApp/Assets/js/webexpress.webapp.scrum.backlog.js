@@ -1995,6 +1995,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         document.body.appendChild(host);
 
         const modal = new webexpress.webui.ModalCtrl(host);
+        modal.openerIcon = webexpress.webui.Icon.create(movingOutOfActive ? this._icons.moveToBacklog : this._icons.moveToSprint);
 
         confirmBtn.addEventListener("click", () => {
             modal.hide();
@@ -2060,6 +2061,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         document.body.appendChild(host);
 
         const modal = new webexpress.webui.ModalCtrl(host);
+        modal.openerIcon = webexpress.webui.Icon.create(this._icons.deleteSprint);
 
         deleteBtn.addEventListener("click", () => {
             this.deleteSprint(sprint.id);
@@ -2545,6 +2547,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         this._openSprintFormDialog({
             sprint: sprint,
             title: this._i18n("webexpress.webapp:scrum.edit_sprint", "Edit sprint"),
+            icon: this._icons.editSprint,
             actionLabel: this._i18n("webexpress.webapp:save", "Save"),
             onSubmit: (values) => this.updateSprint(Object.assign({ id: sprint.id }, values))
         });
@@ -2562,6 +2565,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         this._openSprintFormDialog({
             sprint: {},
             title: this._i18n("webexpress.webapp:scrum.create_sprint", "Create sprint"),
+            icon: "plus",
             actionLabel: this._i18n("webexpress.webapp:scrum.dialog.create", "Create"),
             onSubmit: (values) => this.addSprint(Object.assign({ status: "planned" }, values))
         });
@@ -2596,6 +2600,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         document.body.appendChild(host);
 
         const modal = new webexpress.webui.ModalCtrl(host);
+        modal.openerIcon = webexpress.webui.Icon.create(cfg.icon);
 
         submitBtn.addEventListener("click", () => {
             if (!form.validate()) {
@@ -2695,6 +2700,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
             : null;
 
         const modal = new webexpress.webui.ModalCtrl(host);
+        modal.openerIcon = webexpress.webui.Icon.create(this._icons.assign);
 
         submitBtn.addEventListener("click", () => {
             const user = assignment.value;

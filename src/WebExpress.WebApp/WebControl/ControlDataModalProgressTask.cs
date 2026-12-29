@@ -1,5 +1,6 @@
 ﻿using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
+using WebExpress.WebUI.WebIcon;
 using WebExpress.WebUI.WebPage;
 
 namespace WebExpress.WebApp.WebControl
@@ -26,6 +27,8 @@ namespace WebExpress.WebApp.WebControl
         public ControlDataModalProgressTask(string id)
             : base(id ?? RandomId.Create())
         {
+            Icon = _ => new IconHourglassHalf();
+
             Progress = new ControlProgress($"progressbar-{Id}")
             {
                 Margin = _ => new PropertySpacingMargin(PropertySpacing.Space.Two),
