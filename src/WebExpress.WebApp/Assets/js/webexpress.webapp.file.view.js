@@ -40,6 +40,7 @@ webexpress.webapp.FileViewCtrl = class extends webexpress.webapp.Data {
     // the controls the view places
     _listHost = null;
     _listCtrl = null;
+    _listCells = new Map();
     _listFiles = null;
     _switcher = null;
     _views = [];
@@ -281,7 +282,7 @@ webexpress.webapp.FileViewCtrl = class extends webexpress.webapp.Data {
         }
 
         if (this._listCtrl) {
-            this._listCtrl.descriptionRenderer = (file) => this._descriptionCell(file);
+            this._listCtrl.descriptionRenderer = (file) => this._listDescription(file);
         }
 
         collected.views.forEach((node, index) => {
@@ -474,13 +475,14 @@ webexpress.webapp.FileViewCtrl = class extends webexpress.webapp.Data {
 
     /**
      * Fills the description slot of a card, anew only when the description changed,
-     * so an inline editor is not rebuilt under the hands of the user by a render.
+     * so an inline editor is not rebuilt under the hands of the user by a render. An
+     * open edit is left alone whatever changed.
      * @param {HTMLElement} slot - The description slot.
      * @param {object} file - The file.
      */
     _placeDescription(slot, file) {
         const description = file.description || "";
-        if (slot._wxDescription === description && slot.firstChild) {
+        if (slot.firstChild && (slot._wxDescription === description || webexpress.webui.SmartEditCtrl.isEditing(slot))) {
             return;
         }
         slot._wxDescription = description;
@@ -504,7 +506,7 @@ webexpress.webapp.FileViewCtrl = class extends webexpress.webapp.Data {
     onMount(state) {
         if (!this._listCtrl && this._listHost) {
             this._listCtrl = new webexpress.webui.FileListCtrl(this._listHost);
-            this._listCtrl.descriptionRenderer = (file) => this._descriptionCell(file);
+            this._listCtrl.descriptionRenderer = (file) => this._listDescription(file);
         }
         this.onUpdate(state);
     }
@@ -563,6 +565,26 @@ webexpress.webapp.FileViewCtrl = class extends webexpress.webapp.Data {
      */
     _persistPane(name) {
         webexpress.webui.LocalStorage.setItem(this._storageKey, name);
+    }
+
+    /**
+     * Gives the file list the cell of a description. The list draws all its rows anew
+     * whenever a file changed, so the cell of an open edit is handed out again.
+     * @param {object} file - The file.
+     * @returns {HTMLElement} The cell.
+     */
+    _listDescription(file) {
+        const key = file.id || file.name;
+        const shown = this._listCells.get(key);
+
+        if (shown && webexpress.webui.SmartEditCtrl.isEditing(shown)) {
+            return shown;
+        }
+
+        const cell = this._descriptionCell(file);
+        this._listCells.set(key, cell);
+
+        return cell;
     }
 
     /**

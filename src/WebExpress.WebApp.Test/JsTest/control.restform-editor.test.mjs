@@ -1307,3 +1307,43 @@ test("tab removal respects readonly mode and application ownership hooks", async
         assert.equal(editor.ctrl._structure.tabs.length, 2);
     } finally { locked.ctrl.destroy(); editor.ctrl.destroy(); }
 });
+
+test("a tab being renamed stays open while something else is selected, until its own buttons end it", async () => {
+    const rt = runtime();
+    const editor = build(rt, { answers: { "GET /api/forms/f1": { data: wide() } } });
+    await settle();
+    try {
+        const name = (id) => editor.host.querySelector(`.wx-form-editor-tab[data-tab-id=${id}]`).querySelector(".wx-form-editor-tab-name");
+        const press = (button) => name("t1").querySelector(button).parentNode.dispatchEvent({ type: "click", preventDefault() { } });
+        const open = () => {
+            name("t1").dispatchEvent({ type: "dblclick", stopPropagation() { } });
+            name("t1").querySelector("input").value = "Facts";
+        };
+
+        open();
+        editor.ctrl._select("n2", false);
+        editor.ctrl._patchUi({ activeTabId: "t2", selectedId: null });
+        editor.ctrl._renderBody();
+        assert.equal(name("t1").querySelector("form input").value, "Facts", "neither a node nor another tab ends the rename");
+        assert.equal(editor.ctrl._tabEdits.size, 2, "the open rename and the name of the active tab");
+
+        press(".wx-smart-edit-cancel");
+        assert.equal(editor.ctrl._structure.tabs[0].name, "Details");
+        editor.ctrl._renderBody();
+        assert.equal(name("t1").textContent, "Details");
+        assert.equal(editor.ctrl._tabEdits.size, 1, "a rename that ended is released");
+
+        editor.ctrl._patchUi({ activeTabId: "t1", selectedId: null });
+        editor.ctrl._renderBody();
+        open();
+        editor.ctrl._select("n2", false);
+        name("t1").querySelector("form").dispatchEvent({ type: "submit", preventDefault() { } });
+        await settle();
+        assert.equal(editor.ctrl._structure.tabs[0].name, "Facts", "the moved rename still saves");
+
+        open();
+        editor.ctrl.removeTab("t1");
+        assert.equal(editor.ctrl._tabEdits.has("t1"), false, "a tab that is gone takes its rename along");
+    } finally { editor.ctrl.destroy(); }
+    assert.equal(editor.ctrl._tabEdits.size, 0);
+});
