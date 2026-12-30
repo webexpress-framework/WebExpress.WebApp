@@ -24,6 +24,11 @@ namespace WebExpress.WebApp.WebRestApi
         where TIndexItem : IIndexItem
     {
         /// <summary>
+        /// The operator that begins the short form of the text predicate of a parser.
+        /// </summary>
+        private const string TextOperator = "~";
+
+        /// <summary>
         /// Initializes a new instance of the class.
         /// </summary>
         protected RestApiWqlPrompt()
@@ -142,7 +147,7 @@ namespace WebExpress.WebApp.WebRestApi
 
                     currentAttribute = FindAttribute(items, start, idx);
                     argument = items.Skip(start).Take(end - start)
-                        .Any(x => x.ExpressionType is WqlExpressionType.Attribute or WqlExpressionType.Operator or WqlExpressionType.LogicalOperator)
+                        .Any(x => x.ExpressionType is WqlExpressionType.Attribute or WqlExpressionType.Operator or WqlExpressionType.LogicalOperator or WqlExpressionType.Predicate)
                             ? null
                             : call;
                 }
@@ -246,8 +251,30 @@ namespace WebExpress.WebApp.WebRestApi
 
                     if (type is WqlExpressionType.Predicate or WqlExpressionType.Function or WqlExpressionType.SetFunction)
                     {
-                        calls.AddRange(names);
+                        // the short form of the text predicate is followed by its value at once
+                        calls.AddRange(names.Where(x => x != TextOperator));
                     }
+                }
+
+                var preceding = referenceToken is null
+                    ? []
+                    : ila.Items.Take(ila.Items.ToList().IndexOf(referenceToken) + 1).ToList();
+                var ordering = preceding.Any(x => x.ExpressionType == WqlExpressionType.Order);
+
+                // the ranking is no attribute: it stands only where the statement names its order
+                if (ordering && parser.Ranking is { } ranking && conditional &&
+                    ranking.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    suggestions.Insert(0, ranking.Name);
+                }
+
+                // a search in every text needs no attribute, so where nothing is typed yet its two
+                // forms lead the names, of which a prompt shows the first ones only
+                if (prefix.Length == 0 && parser.AcceptsTextForm && suggestionTypes.Contains(WqlExpressionType.Predicate))
+                {
+                    suggestions.Remove(TextOperator);
+                    suggestions.RemoveAll(x => x.Equals(parser.TextPredicate, StringComparison.OrdinalIgnoreCase));
+                    suggestions.InsertRange(0, [TextOperator, .. parser.PredicateNames.Where(x => x.Equals(parser.TextPredicate, StringComparison.OrdinalIgnoreCase))]);
                 }
 
                 suggestions = suggestions.Distinct().ToList();
@@ -267,15 +294,11 @@ namespace WebExpress.WebApp.WebRestApi
                     suggestions.Insert(0, "\"");
                 }
 
-                var preceding = referenceToken is null
-                    ? []
-                    : ila.Items.Take(ila.Items.ToList().IndexOf(referenceToken) + 1).ToList();
-
                 // a filter operand may be negated, the attribute of a sort order may not
                 var negatable = (suggestionTypes.Any(x => x is WqlExpressionType.Attribute or WqlExpressionType.None) ||
                     !followMode && currentToken.ExpressionType == WqlExpressionType.LogicalOperator &&
                     currentToken.Token.Value.Equals("not", StringComparison.OrdinalIgnoreCase)) &&
-                    !preceding.Any(x => x.ExpressionType == WqlExpressionType.Order);
+                    !ordering;
 
                 if (negatable && "not".StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !suggestions.Contains("not"))
                 {
@@ -409,7 +432,7 @@ namespace WebExpress.WebApp.WebRestApi
                     var names = type switch
                     {
                         WqlExpressionType.Attribute => AttributeNames(parser, prefix),
-                        WqlExpressionType.Predicate => parser.PredicateNames,
+                        WqlExpressionType.Predicate => parser.AcceptsTextForm ? parser.PredicateNames.Append(TextOperator) : parser.PredicateNames,
                         WqlExpressionType.SetFunction => parser.SetFunctionNames,
                         // where a value stands only a scalar function is valid: a set function
                         // belongs after in and not in, and the parser refuses it anywhere else
