@@ -409,7 +409,7 @@ namespace WebExpress.WebApp.WebCollaboration
             {
                 case "region": required.Add("weight"); break;
                 case "td": case "th": required.AddRange(["colspan", "rowspan"]); allowed.Add("scope"); break;
-                case "table": allowed.Add("widths"); break;
+                case "table": allowed.UnionWith(["widths", "sortable", "filterable"]); break;
                 case "ol": required.Add("start"); break;
                 case "image": required.AddRange(["src", "alt"]); allowed.UnionWith(["width", "height", "link"]); break;
                 case "atom": required.AddRange(["kind", "text", "value", "format"]); allowed.Add("href"); break;
@@ -463,6 +463,10 @@ namespace WebExpress.WebApp.WebCollaboration
                 case "widths":
                     return value is JsonArray widths && widths.Count <= 100
                         && widths.All(w => w is JsonValue v && v.GetValueKind() == JsonValueKind.Number && Canonical.Number(v) is >= 30 and <= 2000);
+                case "sortable":
+                case "filterable":
+                    // the client writes the property only where it is on
+                    return value is JsonValue on && on.GetValueKind() == JsonValueKind.True;
                 case "start":
                     return integer && number is >= 1 and <= 100000;
                 case "src":

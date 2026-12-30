@@ -94,6 +94,16 @@ export function buildFixture() {
         fixture.verdicts.push({ kind: "richtext", state: Ot.compact(tokens), valid: valid(tokens) });
     }
 
+    // what the reader may do with a table: on or absent, and nothing any other node carries
+    for (const [n, a] of [["table", { sortable: true }], ["table", { sortable: true, filterable: true }], ["table", { sortable: false }], ["table", { filterable: "true" }], ["table", { filterable: 1 }], ["blockquote", { sortable: true }]]) {
+        const inner = n === "table" ? [] : [{ t: "o", n: "p", id: "n4", a: {} }, { t: "e", n: "p", id: "n4" }];
+        const tokens = [
+            { t: "o", n: "row", id: "n1", a: {} }, { t: "o", n: "region", id: "n2", a: { weight: 1 } }, { t: "o", n, id: "n3", a }, ...inner,
+            { t: "e", n, id: "n3" }, { t: "e", n: "region", id: "n2" }, { t: "e", n: "row", id: "n1" }
+        ];
+        fixture.verdicts.push({ kind: "richtext", state: Ot.compact(tokens), valid: valid(tokens) });
+    }
+
     // plain text and graphs, judged by the schemas without a model of their own
     const { OtSchema } = rt;
     const texts = [
