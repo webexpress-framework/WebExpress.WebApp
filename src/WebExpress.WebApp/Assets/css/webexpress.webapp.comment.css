@@ -267,6 +267,10 @@
     color: var(--wx-webapp-text);
 }
  
+.wx-comment-text {
+    white-space: pre-line;
+}
+
 .wx-comment-body p:first-child {
     margin-top: 0;
 }

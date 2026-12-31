@@ -26,6 +26,7 @@ namespace WebExpress.WebApp.WebInclude
     [Asset("/assets/js/webexpress.webapp.chat.js")]
     [Asset("/assets/js/webexpress.webapp.collaborative.document.js")]
     [Asset("/assets/js/webexpress.webapp.collaborative.js")]
+    [Asset("/assets/js/webexpress.webapp.comment.body.js")]
     [Asset("/assets/js/webexpress.webapp.comment.model.js")]
     [Asset("/assets/js/webexpress.webapp.comment.js")]
     [Asset("/assets/js/webexpress.webapp.comment.composer.model.js")]

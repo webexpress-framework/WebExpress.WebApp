@@ -417,6 +417,22 @@ test("permission shows a locked row read-only, with its badge and without the re
     assert.equal(ctrl._rows[1].cells[0].content, "IT Support", "a row without a badge is its name");
 });
 
+test("permission shows icon and picture before the name of a row", async () => {
+    const rt = load();
+    stubFetch(rt, [
+        { groupId: "p1", groupName: "Elaine Marley", policyIds: ["p3"], image: "/elaine.png", badge: "Owner", locked: true },
+        { groupId: "g1", groupName: "IT Support", policyIds: ["p1"], icon: "i-users" }
+    ]);
+
+    const ctrl = new rt.wxapp.PermissionCtrl(createHost(rt));
+    await settle();
+
+    assert.equal(ctrl._rows[0].cells[0].image, "/elaine.png");
+    assert.equal(ctrl._rows[0].cells[0].icon, undefined);
+    assert.equal(ctrl._rows[1].cells[0].icon, "i-users");
+    assert.equal(ctrl._rows[1].cells[0].content, "IT Support");
+});
+
 test("permission readonly drops the toolbar, the options and the inline edit", async () => {
     const rt = load();
     stubFetch(rt, [{ groupId: "g1", groupName: "IT Support", policyIds: ["p1"] }]);

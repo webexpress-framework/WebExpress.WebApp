@@ -376,7 +376,9 @@ namespace WebExpress.WebApp.WebRestApi
                         .Where(x => !string.IsNullOrWhiteSpace(x))
                         .Distinct()],
                     Locked = group.Any(x => x.Locked),
-                    Badge = group.Select(x => x.Badge).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
+                    Badge = group.Select(x => x.Badge).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+                    Icon = group.Select(x => x.Icon).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+                    Image = group.Select(x => x.Image).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
                 });
         }
 

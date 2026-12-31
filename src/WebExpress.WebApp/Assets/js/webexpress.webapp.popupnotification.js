@@ -171,8 +171,8 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
 
         const message = document.createElement("div");
         message.className = "wx-popup-message";
-        // a notification may quote what a user wrote, so its markup is sanitized
-        message.innerHTML = webexpress.webui.Html.sanitize(notification.message);
+        // a notification may quote what a user wrote, so it is a text and never markup
+        message.textContent = notification.message ?? "";
         content.appendChild(message);
 
         alert.appendChild(content);
@@ -243,7 +243,7 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
             this._renderHeading(data.heading, notification);
         }
         if (notification.message !== previous.message) {
-            data.message.innerHTML = webexpress.webui.Html.sanitize(notification.message);
+            data.message.textContent = notification.message ?? "";
         }
         if (notification.icon !== previous.icon && data.icon && data.icon.tagName === "IMG") {
             data.icon.src = notification.icon || "";

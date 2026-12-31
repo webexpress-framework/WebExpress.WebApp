@@ -12,6 +12,20 @@ webexpress.webapp = webexpress.webapp || {}
  */
 webexpress.webapp.inputSelectionModel = {
     /**
+     * Tells whether the service may hold more entries than an answer carries: it says so by its
+     * total, or the answer fills the page it was cut to.
+     * @param {object} response - The answer of the service.
+     * @returns {boolean} True when a search may find entries the answer does not name.
+     */
+    hasMore(response) {
+        const count = (response?.items || []).length;
+        const page = response?.pagination;
+        const size = Number(page?.pageSize) || 0;
+
+        return count > 0 && ((Number(page?.totalCount ?? response?.total) || 0) > count || (size > 0 && count >= size));
+    },
+
+    /**
      * Builds the request url. For GET it appends the query and page parameters
      * with the correct separator and encoding; for other methods the endpoint is
      * returned unchanged (the term travels in the body).

@@ -7,12 +7,12 @@ The `webexpress.webapp.SearchCtrl` component combines a basic search field and a
 ```
    Basic mode
    ┌──────────────────────────────────────┐
-   │ Search text                      [×] │  advanced
+   │ Search text                      [×] │  Advanced
    └──────────────────────────────────────┘
 
    WQL mode
    ┌──────────────────────────────────────┐
-   │ WQL expression                       │  basic
+   │ WQL expression                       │  Basic
    └──────────────────────────────────────┘
 ```
 

@@ -99,6 +99,22 @@ test("group options label the primary chip and escape the dropdown markup", () =
     assert.deepEqual(wxapp.permissionModel.groupOptions(undefined), []);
 });
 
+test("group options carry icon and image and list the records under their headings", () => {
+    const { wxapp } = load();
+    const options = wxapp.permissionModel.groupOptions([
+        { id: "g1", name: "IT Support", icon: "i-users", group: "Groups" },
+        { id: "g2", name: "Service Desk", icon: "i-users", group: "Groups" },
+        { id: "p1", name: "Elaine", image: "/elaine.png", group: "People & more" }
+    ]);
+
+    assert.deepEqual(options.map((x) => x.type || x.id), ["header", "g1", "g2", "header", "p1"]);
+    assert.equal(options[0].content, "Groups");
+    assert.equal(options[3].content, "People &amp; more", "a heading is directory data as well");
+    assert.equal(options[1].icon, "i-users");
+    assert.equal(options[1].image, undefined);
+    assert.equal(options[4].image, "/elaine.png");
+});
+
 test("page count never drops below one page", () => {
     const { wxapp } = load();
     assert.equal(wxapp.permissionModel.pageCount(0, 10), 1);

@@ -88,7 +88,7 @@ new ControlDataRelationEditor("link-types")
 }
 ```
 
-The two counts are answered next to the items rather than derived from them, so the caption stays correct while the table is filtered. `classes` is the catalog the editor renders its class checkboxes from — only the application knows which classes it holds.
+The two counts are answered next to the items rather than derived from them, so the caption stays correct while the table is filtered. `classes` is the catalog the editor offers in its multiple selection of target classes (nothing chosen accepts every class) from — only the application knows which classes it holds.
 
 A refused definition is answered as `400` with `{ "code": "relation.type.duplicate", "message": "…" }`.
 

@@ -169,7 +169,7 @@
 }
 
 .wx-webapp-tab-rename-input:focus {
-    outline: 2px solid var(--wx-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 1px;
 }
 

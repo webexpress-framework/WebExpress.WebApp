@@ -46,7 +46,7 @@
 }
 
 .wx-gantt:focus-visible {
-    box-shadow: 0 0 0 0.2rem var(--wx-primary-border-subtle, #9ec5fe);
+    box-shadow: 0 0 0 2px var(--wx-focus-ring-color);
 }
 
 /* a running gesture must not start a text selection */
@@ -91,7 +91,7 @@
 .wx-gantt-btn--primary {
     background: var(--wx-primary, #0d6efd);
     border-color: var(--wx-primary, #0d6efd);
-    color: #fff;
+    color: var(--wx-primary-contrast);
 }
 
 .wx-gantt-btn--primary:hover,
@@ -480,6 +480,7 @@ img.wx-gantt-bar-icon {
 .wx-gantt-bar {
     position: absolute;
     background: var(--wx-primary, #0d6efd);
+    color: var(--wx-primary-contrast);
     border-radius: 4px;
     cursor: grab;
     box-sizing: border-box;
@@ -495,6 +496,8 @@ img.wx-gantt-bar-icon {
     top: 0;
     bottom: 0;
     background: rgba(0, 0, 0, 0.25);
+    /* away from the color of the label: a dark bar is darkened, a pale one lightened */
+    background: lab(from currentColor calc((50 - l) * 100) 0 0 / 0.25);
     border-radius: 4px 0 0 4px;
     pointer-events: none;
 }
@@ -505,7 +508,6 @@ img.wx-gantt-bar-icon {
     right: 6px;
     top: 50%;
     transform: translateY(-50%);
-    color: #fff;
     font-size: 0.72rem;
     white-space: nowrap;
     overflow: hidden;

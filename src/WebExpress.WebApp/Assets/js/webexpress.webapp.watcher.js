@@ -260,7 +260,7 @@ webexpress.webapp.WatcherCtrl = class extends webexpress.webapp.Data {
             title: title,
             "aria-label": title,
             disabled: this._readonly,
-            style: user.image ? {} : { background: user.color || "#888" },
+            style: user.image ? {} : webexpress.webui.ContrastColor.style(user.color),
             on: this._readonly ? {} : { click: () => this._remove(user) }
         }, user.image
             ? h("img", { class: "wx-avatar-group-img", src: user.image, alt: user.name || "" })
@@ -290,7 +290,7 @@ webexpress.webapp.WatcherCtrl = class extends webexpress.webapp.Data {
         },
             user.image
                 ? h("img", { class: "wx-watcher-result-avatar", src: user.image, alt: "" })
-                : h("span", { class: "wx-watcher-result-avatar", style: { background: user.color || "#888" } }, this._initials(user)),
+                : h("span", { class: "wx-watcher-result-avatar", style: webexpress.webui.ContrastColor.style(user.color) }, this._initials(user)),
             h("span", { class: "wx-watcher-result-body" },
                 h("span", { class: "wx-watcher-result-name" }, user.name),
                 user.team && h("span", { class: "wx-watcher-result-team" }, user.team))));

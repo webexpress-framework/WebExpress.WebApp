@@ -342,22 +342,20 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
-        /// Verifies that a comment body cannot carry script to other users: the payload a client
-        /// sends and the item an application returns are both reduced to sanitized html.
+        /// Verifies that a body travels unchanged - a document stays a document, and a tag in a
+        /// text stays text -, since no reader interprets it as markup.
         /// </summary>
         [Fact]
-        public void CommentBodiesAreSanitized()
+        public void CommentBodiesAreNoMarkup()
         {
             // arrange
-            var payload = JsonSerializer.Deserialize<RestApiCommentPayload>("{\"body\":\"<p>hi<img src=x onerror=alert(1)><script>alert(2)</script></p>\"}");
-            var item = new RestApiCommentItem { Body = "<a href=\"javascript:alert(1)\">x</a>" };
-            var reply = new RestApiCommentReply { Body = "1 < 2 <b onclick=alert(1)>b</b>" };
+            const string document = """{"version":1,"doc":{"type":"doc","children":[{"type":"p","children":[{"type":"text","text":"1 < 2 <b>"}]}]}}""";
+            var payload = JsonSerializer.Deserialize<RestApiCommentPayload>(JsonSerializer.Serialize(new { body = document }));
 
             // validation
-            Assert.Equal("<p>hi<img src=\"x\"></p>", payload.Body);
-            Assert.Equal("<a>x</a>", item.Body);
-            Assert.Equal("1 &lt; 2 <b>b</b>", reply.Body);
-            Assert.Null(new RestApiCommentItem { Body = null }.Body);
+            Assert.Equal(document, payload.Body);
+            Assert.Equal(document, new RestApiCommentItem { Body = document }.Body);
+            Assert.Equal("1 < 2 <b>b</b>", new RestApiCommentReply { Body = "1 < 2 <b>b</b>" }.Body);
         }
     }
 }

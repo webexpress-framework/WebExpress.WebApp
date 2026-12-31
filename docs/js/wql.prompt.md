@@ -257,8 +257,8 @@ narrowed to the entries that start with `prefix`, ignoring case:
 
 |Expected        |Suggestions
 |----------------|---------------------------------------------------------------------------------------
-|`Attribute`     |the properties WQL admits (no `[WqlIgnore]`), then the attributes registered with the parser that no property hides, sorted. A prefix that is a path (`Workspace.`, `Workspace.N`, `Parent.Workspace.K`) is answered with the properties of the object the path leads to, written as the path; the complete name of a reference (`Workspace`) with itself and the paths into it. A collection of objects (`Workspace.Classes`) is not offered as a path, since no condition compares it; a collection of values is
-|`Predicate`     |the registered predicates, such as `within`
+|`Attribute`     |the properties WQL admits (no `[WqlIgnore]`), then the attributes registered with the parser that no property hides, sorted. A prefix that is a path (`Workspace.`, `Workspace.N`, `Parent.Workspace.K`) is answered with the properties of the object the path leads to, written as the path; the complete name of a reference (`Workspace`) with itself and the paths into it. A collection of objects (`Workspace.Classes`) is not offered as a path, since no condition compares it; a collection of values is. After `order by` the name of the registered ranking (`relevance`) comes first
+|`Predicate`     |the registered predicates, such as `within`. Where the application named a predicate for the search in text, `~` and that predicate lead the list as long as nothing is typed, since `~ "server"` is the shortest condition there is; `~` is inserted like an operator, not like a call
 |`Function`      |the scalar functions
 |`Operator`      |`~`, `!~`, `=`, `!=`, `>`, `<`, `>=`, `<=`, `is`, `is not`, `in`, `not in`, `between`, `not between`, `starts with`, `ends with`, `contains`
 |`Parameter`     |outside a literal and before anything is typed, first `"`; then the names of an enum and `true`/`false` of a `bool` attribute (followed through a path, or the type of a registered attribute); then the values of `GetSuggestions(prefix, attribute)`, for example from a database, which the override narrows by the prefix itself
@@ -306,7 +306,17 @@ answers by overriding:
 |`GetStatement(parser, wql, request)`                |the statement judged on submission (`final=true`); parse with another parser here to judge as the executing endpoint does
 |`GetSuggestions(parser, type, prefix, attribute)`   |all suggestions of an expected expression type (the table above)
 |`GetSuggestions(prefix, attribute)`                 |additional values of a literal; `attribute` is the attribute the value is compared with as written in the statement (a path such as `Workspace.Name`), or null for the argument of a predicate; the override narrows by `prefix` itself
+|`GetArgumentSuggestions(argument, prefix, request)` |values for an argument of a predicate, in addition to those of `GetSuggestions(prefix, null)`; `argument` names the `Predicate` as written, the `Index` of the argument and the values `Preceding` it (null for a condition); the override narrows by `prefix` itself
+|`GetHistoryAuthorSuggestions(prefix, request)`      |the authors offered after `by` of a condition on former values (`Assignee was "Max" by …`)
 |`GetHistory(request)`                               |the history entries
+
+Where a predicate accepts a condition as argument (`linkedWith(State = "open")`), the prompt offers the
+attributes, the predicates, `(`, `not` and the opening `"` there; the values of the argument follow within
+the quotes. The analysis binds no predicate, so arguments a predicate refuses are reported on submission.
+
+The operators on former values (`was`, `was not`, `was in`, `was not in`, `changed`) and their qualifiers
+(`after`, `before`, `during`, `by`) are offered only for attributes whose history the parser's
+`HistoryProvider` supports.
 
 ## Deliberate changes against the baseline
 

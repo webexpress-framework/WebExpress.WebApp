@@ -56,6 +56,9 @@ namespace WebExpress.WebApp.WebSettingPage
             ThemePreferences.ApplyIconSet(context.RenderContext, this);
 
             var html = new HtmlElementRootHtml();
+            // the scripts read their language from the document as assistive technology does;
+            // without it they follow the browser instead of the page
+            html.AddUserAttribute("lang", context.Request?.Culture?.Name);
             html.AddUserAttribute(PendingAttribute);
             var body = new HtmlElementSectionBody();
             var renderContext = new RenderControlContext(context.RenderContext);

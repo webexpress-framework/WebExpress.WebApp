@@ -2379,7 +2379,8 @@ webexpress.webapp.GanttCtrl = class extends webexpress.webapp.Data {
                 top: (top + (isSummary ? 6 : 5)) + "px",
                 width: width + "px",
                 height: (isSummary ? 10 : ctor.ROW_HEIGHT - 10) + "px",
-                background: task.color || ""
+                background: task.color || "",
+                color: (task.color && webexpress.webui.ContrastColor.on(task.color)) || ""
             },
             title: task.label
                 + " · " + this._formatDate(task.start) + " – " + this._formatDate(task.end)

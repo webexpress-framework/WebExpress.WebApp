@@ -37,6 +37,18 @@ function settle(ms = 20) {
 }
 
 /**
+ * Discards through the menu entry and answers the confirmation.
+ * @param {object} rt - The loaded runtime.
+ * @param {object} surface - The built surface.
+ * @returns {Promise<void>} Resolves when the discard ran.
+ */
+async function discard(rt, surface) {
+    fire(surface.dialog, "click", { target: surface.entry });
+    rt.document.body.querySelector(".btn-danger").onclick();
+    await settle();
+}
+
+/**
  * Builds the surface the control renders: a form carrying the draft service island and the
  * dialog, whose three sections the base lifts onto the dialog it builds - the surface in the
  * content box, the presence slot, the menu with its discard entry and the publish button on the
@@ -342,8 +354,7 @@ test("discarding drops the draft and re-loads the form rather than the page", as
     surface.open();
 
     // the click is fired where the controller listens, because the stub does not bubble
-    fire(surface.dialog, "click", { target: surface.entry });
-    await settle();
+    await discard(rt, surface);
 
     assert.equal(surface.requests.filter((r) => r.method === "DELETE").length, 1, "the row is dropped");
     assert.equal(surface.loads(), 1, "the surface shows what the readers see");
@@ -362,8 +373,7 @@ test("a form the author has not touched again is not re-saved after a discard", 
     fire(surface.form, "input");
     await settle();
 
-    fire(surface.dialog, "click", { target: surface.entry });
-    await settle();
+    await discard(rt, surface);
 
     const before = surface.writes().length;
 
@@ -372,6 +382,68 @@ test("a form the author has not touched again is not re-saved after a discard", 
     await settle();
 
     assert.equal(surface.writes().length, before, "the reload did not re-open the draft");
+});
+
+test("the discard entry asks before anything is dropped", async () => {
+    const rt = loadControl({ file: FILE });
+    const surface = build(rt, { answers: { GET: { data: { draft: true } } } });
+
+    await settle();
+
+    fire(surface.dialog, "click", { target: surface.entry });
+    await settle();
+
+    assert.equal(surface.requests.filter((r) => r.method === "DELETE").length, 0);
+    assert.equal(surface.loads(), 0);
+});
+
+test("a shared document takes the published text before the dialog closes", async () => {
+    const rt = loadControl({ file: FILE });
+    const surface = build(rt, { answers: { GET: { data: { draft: true } } } });
+    const editor = surface.dialog.querySelector(".wx-editor");
+
+    await settle();
+    surface.open();
+    editor.setAttribute("data-wx-collaboration", "pending");
+
+    await discard(rt, surface);
+    assert.equal(surface.loads(), 1);
+    assert.ok(surface.dialog.open, "the document has not confirmed the published text yet");
+
+    editor.setAttribute("data-wx-collaboration", "synced");
+    await settle(120);
+    assert.ok(!surface.dialog.open);
+});
+
+test("a discard the shared document cannot take leaves the dialog open", async () => {
+    const rt = loadControl({ file: FILE });
+    const surface = build(rt, { answers: { GET: { data: { draft: true } } } });
+
+    await settle();
+    surface.open();
+    surface.dialog.querySelector(".wx-editor").setAttribute("data-wx-collaboration", "offline");
+
+    await discard(rt, surface);
+
+    assert.ok(surface.dialog.open);
+    assert.equal(surface.state.getAttribute("data-wx-state"), "error");
+});
+
+test("an author writing along does not save a discarded draft again", async () => {
+    const rt = loadControl({ file: FILE });
+    const surface = build(rt, { channel: "doc-1", answers: { GET: { data: { draft: true } } } });
+
+    await settle();
+
+    // the shared document brings the published text, which fires what typing fires
+    fire(surface.form, "keydown");
+    fire(surface.form, "input");
+    surface.ctrl._onAnnouncement({ type: "webexpress.webapp.collaborative.draft", containerId: "doc-1", author: "someone else", discarded: true });
+    await settle();
+
+    assert.equal(surface.writes().length, 0);
+    assert.equal(surface.state.getAttribute("data-wx-state"), "idle");
+    assert.ok(surface.menu.classList.contains("wx-editor-form-menu-empty"));
 });
 
 test("a failed write is reported and the next change retries", async () => {

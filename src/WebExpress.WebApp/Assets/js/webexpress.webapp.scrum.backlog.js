@@ -1548,7 +1548,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         if (item.assigneeId) {
             return h("span", {
                 class: "wx-scrum-assignee",
-                style: { background: item.assigneeColor || "#6c757d" },
+                style: webexpress.webui.ContrastColor.style(item.assigneeColor),
                 title: item.assigneeName || ""
             }, item.assigneeInitials || (item.assigneeName || "?").slice(0, 2).toUpperCase());
         }
@@ -1988,13 +1988,14 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         const confirmBtn = document.createElement("button");
         confirmBtn.type = "button";
         confirmBtn.className = movingOutOfActive ? "btn btn-warning" : "btn btn-primary";
-        confirmBtn.textContent = this._i18n("webexpress.webapp:scrum.confirm.yes", "Yes");
+        webexpress.webui.Icon.label(confirmBtn, "check", this._i18n("webexpress.webapp:scrum.confirm.yes", "Yes"));
         footer.appendChild(confirmBtn);
 
         host.appendChild(footer);
         document.body.appendChild(host);
 
         const modal = new webexpress.webui.ModalCtrl(host);
+        modal.openerIcon = webexpress.webui.Icon.create(movingOutOfActive ? this._icons.moveToBacklog : this._icons.moveToSprint);
 
         confirmBtn.addEventListener("click", () => {
             modal.hide();
@@ -2060,6 +2061,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         document.body.appendChild(host);
 
         const modal = new webexpress.webui.ModalCtrl(host);
+        modal.openerIcon = webexpress.webui.Icon.create(this._icons.deleteSprint);
 
         deleteBtn.addEventListener("click", () => {
             this.deleteSprint(sprint.id);
@@ -2263,8 +2265,6 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
 
         // duration
         const durField = this._buildField(this._i18n("webexpress.webapp:scrum.field.duration", "Duration"));
-        const durSelect = document.createElement("select");
-        durSelect.className = "form-select";
         const opts = [
             { v: "custom", l: "Custom" },
             { v: "1", l: "1 Week" },
@@ -2272,12 +2272,10 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
             { v: "3", l: "3 Weeks" },
             { v: "4", l: "4 Weeks" }
         ];
-        for (const o of opts) {
-            const opt = document.createElement("option");
-            opt.value = o.v;
-            opt.textContent = this._i18n("webexpress.webapp:scrum.duration." + o.v, o.l);
-            durSelect.appendChild(opt);
-        }
+        const durSelect = webexpress.webui.InputSelectionCtrl.create({
+            label: this._i18n("webexpress.webapp:scrum.field.duration", "Duration"),
+            choices: opts.map((o) => ({ value: o.v, text: this._i18n("webexpress.webapp:scrum.duration." + o.v, o.l) }))
+        });
         // default duration is 1 week unless the existing sprint dates indicate otherwise
         durSelect.value = sprint.start && sprint.end
             ? this._calculateInitialDuration(sprint.start, sprint.end)
@@ -2549,6 +2547,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         this._openSprintFormDialog({
             sprint: sprint,
             title: this._i18n("webexpress.webapp:scrum.edit_sprint", "Edit sprint"),
+            icon: this._icons.editSprint,
             actionLabel: this._i18n("webexpress.webapp:save", "Save"),
             onSubmit: (values) => this.updateSprint(Object.assign({ id: sprint.id }, values))
         });
@@ -2566,6 +2565,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         this._openSprintFormDialog({
             sprint: {},
             title: this._i18n("webexpress.webapp:scrum.create_sprint", "Create sprint"),
+            icon: "plus",
             actionLabel: this._i18n("webexpress.webapp:scrum.dialog.create", "Create"),
             onSubmit: (values) => this.addSprint(Object.assign({ status: "planned" }, values))
         });
@@ -2593,13 +2593,14 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         const submitBtn = document.createElement("button");
         submitBtn.type = "button";
         submitBtn.className = "btn btn-primary";
-        submitBtn.textContent = cfg.actionLabel;
+        webexpress.webui.Icon.label(submitBtn, "check", cfg.actionLabel);
         footer.appendChild(submitBtn);
 
         host.appendChild(footer);
         document.body.appendChild(host);
 
         const modal = new webexpress.webui.ModalCtrl(host);
+        modal.openerIcon = webexpress.webui.Icon.create(cfg.icon);
 
         submitBtn.addEventListener("click", () => {
             if (!form.validate()) {
@@ -2681,7 +2682,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
         const submitBtn = document.createElement("button");
         submitBtn.type = "button";
         submitBtn.className = "btn btn-primary";
-        submitBtn.textContent = this._i18n("webexpress.webapp:save", "Save");
+        webexpress.webui.Icon.label(submitBtn, "floppy-disk", this._i18n("webexpress.webapp:save", "Save"));
         footer.appendChild(submitBtn);
         host.appendChild(footer);
 
@@ -2699,6 +2700,7 @@ webexpress.webapp.ScrumBacklogCtrl = class extends webexpress.webapp.Data {
             : null;
 
         const modal = new webexpress.webui.ModalCtrl(host);
+        modal.openerIcon = webexpress.webui.Icon.create(this._icons.assign);
 
         submitBtn.addEventListener("click", () => {
             const user = assignment.value;

@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
-using WebExpress.WebCore.WebHtml;
 
 namespace WebExpress.WebApp.WebRestApi
 {
@@ -10,22 +9,14 @@ namespace WebExpress.WebApp.WebRestApi
     public class RestApiCommentPayload
     {
         /// <summary>
-        /// Gets or sets the HTML body of the comment.
+        /// Gets or sets the body of the comment.
         /// </summary>
         /// <remarks>
-        /// The body is user content shown to other users as html, so whatever is set is reduced to
-        /// what <see cref="HtmlSanitizer"/> keeps: no script, no event handler, no foreign address.
-        /// Sanitizing on every set covers what a client sends, what the application stores and
-        /// what it loads back from a store written before the sanitizing existed.
+        /// The body is an editor document (<see cref="WebExpress.WebUI.WebEditor.EditorState"/>) or
+        /// plain text. It is never interpreted as markup: a tag in a text is shown as the text it is.
         /// </remarks>
         [JsonPropertyName("body")]
-        public string Body
-        {
-            get => _body;
-            set => _body = value is null ? null : HtmlSanitizer.Sanitize(value);
-        }
-
-        private string _body;
+        public string Body { get; set; }
 
         /// <summary>
         /// Gets or sets the category id.

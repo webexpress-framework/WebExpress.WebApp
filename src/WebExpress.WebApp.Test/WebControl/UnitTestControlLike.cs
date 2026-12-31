@@ -103,6 +103,33 @@ namespace WebExpress.WebApp.Test.WebControl
         }
 
         /// <summary>
+        /// Tests that the label is part of the content rather than a label in its place, which
+        /// would keep the number from a screen reader and the visible text from voice control.
+        /// </summary>
+        [Fact]
+        public void Label_KeepsTheNumberInTheName()
+        {
+            // arrange
+            var componentHub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var application = componentHub.ApplicationManager.GetApplications(typeof(TestApplication)).FirstOrDefault();
+            var context = UnitTestControlFixture.CreateRenderContextMock(application);
+            var visualTree = new VisualTreeControl(componentHub, context.PageContext);
+            var control = new ControlLike("id")
+            {
+                Value = _ => 7,
+                Label = _ => "Likes",
+                Uri = _ => new UriEndpoint("/api/1/objects/like")
+            };
+
+            // act
+            var html = control.Render(context, visualTree)?.ToString();
+
+            // validation
+            Assert.DoesNotContain("aria-label", html);
+            Assert.Contains(@"<span class=""visually-hidden"">Likes</span>", html);
+        }
+
+        /// <summary>
         /// Tests the Active property - a reader who is among the count sees the figure pressed.
         /// </summary>
         [Fact]

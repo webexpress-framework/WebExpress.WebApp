@@ -8,7 +8,7 @@
  * comment without an additional roundtrip.
  *
  * Each comment carries an author, a category (general / question / hint /
- * status / decision / solution), free-form labels, a body in HTML, a list of
+ * status / decision / solution), free-form labels, a body (an editor document or text), a list of
  * likes, a reactions map (emoji → user-ids), and a flat replies array.
  *
  * The surface is a pure function of the state (render), patched into the host by the keyed
@@ -217,24 +217,13 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
     get anchorStore() {
         const label = (id) => "anchor:" + id;
         const find = (id) => this._comments.find((c) => Array.isArray(c.labels) && c.labels.includes(label(id)));
-        const text = (html) => {
-            const template = document.createElement("template");
-            template.innerHTML = html || "";
-            return (template.content || template).textContent.trim();
-        };
-        const body = (value) => {
-            const p = document.createElement("p");
-            p.textContent = value;
-            return p.outerHTML;
-        };
-
         return {
             load: async (id) => {
                 if (!find(id) && this._service) {
                     await this._load();
                 }
                 const comment = find(id);
-                return comment ? text(comment.body) : null;
+                return comment ? webexpress.webapp.commentBody.toText(comment.body) : null;
             },
             save: async (id, value) => {
                 if (!this._service) {
@@ -242,10 +231,10 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
                 }
                 const comment = find(id);
                 if (comment) {
-                    await this._saveEdit(comment, { body: body(value), category: comment.category, labels: comment.labels });
+                    await this._saveEdit(comment, { body: value, category: comment.category, labels: comment.labels });
                     return;
                 }
-                const result = await this._service.create({ body: body(value), category: "general", labels: [label(id)] });
+                const result = await this._service.create({ body: value, category: "general", labels: [label(id)] });
                 if (result.ok) {
                     this._handleCommentAdded({ detail: { comment: result.data } });
                 }
@@ -578,9 +567,7 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
      * @returns {object} The style declarations of the avatar.
      */
     _avatarStyle(user) {
-        const fill = user.color || "#888";
-        const text = webexpress.webui.ContrastColor?.on(fill);
-        return text ? { background: fill, color: text } : { background: fill };
+        return webexpress.webui.ContrastColor.style(user.color || "#888");
     }
 
     /**
@@ -722,7 +709,7 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
                         this._i18n("webexpress.webapp:comment.delete", "Delete"), () => this._setFlag("confirmDelete", comment.id, true)))),
             editing
                 ? this._renderEditor(comment, state)
-                : [h("div", { key: "body", class: "wx-comment-body", html: webexpress.webui.Html.sanitize(comment.body) }), this._renderReactions(comment, state)],
+                : [h("div", { key: "body", class: "wx-comment-body", keep: true, ref: (el) => webexpress.webapp.commentBody.show(el, comment.body) }), this._renderReactions(comment, state)],
             h("footer", { key: "footer", class: "wx-comment-footer" },
                 !this._readonly && h("button", {
                     type: "button",
@@ -864,12 +851,12 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
                     type: "button",
                     class: "btn btn-primary btn-sm",
                     on: { click: () => this._saveEdit(comment, this._editPatch(comment)) }
-                }, this._i18n("webexpress.webui:save", "Save")),
+                }, h("i", { class: webexpress.webui.IconSet.resolve("floppy-disk") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webui:save", "Save")),
                 h("button", {
                     type: "button",
                     class: "btn btn-secondary btn-sm",
                     on: { click: () => this._endEdit() }
-                }, this._i18n("webexpress.webui:cancel", "Cancel"))));
+                }, h("i", { class: webexpress.webui.IconSet.resolve("xmark") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webui:cancel", "Cancel"))));
     }
 
     /**
@@ -880,7 +867,7 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
     _editPatch(comment) {
         const draft = this.state.editDraft || { category: comment.category, labels: (comment.labels || []).join(", ") };
         return {
-            body: this._editorEditRef ? this._editorEditRef.exportHtml({ layout: false }) : (this._editorHost ? this._editorHost.innerHTML : comment.body || ""),
+            body: this._editorEditRef ? this._editorEditRef.value : comment.body || "",
             category: draft.category,
             labels: String(draft.labels || "").split(",").map(s => s.trim()).filter(Boolean)
         };
@@ -898,7 +885,7 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
         }
         this._editorHost = host;
         this._editorEditRef = null;
-        host.innerHTML = webexpress.webui.Html.sanitize(comment.body);
+        host.setAttribute("data-wx-state", webexpress.webapp.commentBody.toDocument(comment.body));
     }
 
     /**
@@ -918,7 +905,7 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
                 h("div", { class: "wx-comment-reply-head" },
                     h("span", { class: "wx-comment-reply-author" }, user.name),
                     h("span", { class: "wx-comment-reply-when" }, reply.when || "")),
-                h("div", { class: "wx-comment-reply-body", html: webexpress.webui.Html.sanitize(reply.body) })));
+                h("div", { class: "wx-comment-reply-body", keep: true, ref: (el) => webexpress.webapp.commentBody.show(el, reply.body) })));
     }
 
     /**
@@ -942,12 +929,12 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
                     type: "button",
                     class: "btn btn-primary btn-sm",
                     on: { click: () => this._sendReply(comment) }
-                }, this._i18n("webexpress.webapp:comment.reply.send", "Reply")),
+                }, h("i", { class: webexpress.webui.IconSet.resolve("reply") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webapp:comment.reply.send", "Reply")),
                 h("button", {
                     type: "button",
                     class: "btn btn-secondary btn-sm",
                     on: { click: () => this._setFlag("replyDrafts", comment.id, undefined) }
-                }, this._i18n("webexpress.webui:cancel", "Cancel"))));
+                }, h("i", { class: webexpress.webui.IconSet.resolve("xmark") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webui:cancel", "Cancel"))));
     }
 
     /**
@@ -967,12 +954,12 @@ webexpress.webapp.CommentCtrl = class extends webexpress.webapp.Data {
                 type: "button",
                 class: "btn btn-danger btn-sm",
                 on: { click: () => this._delete(comment) }
-            }, this._i18n("webexpress.webapp:comment.delete", "Delete")),
+            }, h("i", { class: webexpress.webui.IconSet.resolve("trash") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webapp:comment.delete", "Delete")),
             h("button", {
                 type: "button",
                 class: "btn btn-secondary btn-sm",
                 on: { click: () => this._setFlag("confirmDelete", comment.id, undefined) }
-            }, this._i18n("webexpress.webui:cancel", "Cancel")));
+            }, h("i", { class: webexpress.webui.IconSet.resolve("xmark") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webui:cancel", "Cancel")));
     }
 
     /**

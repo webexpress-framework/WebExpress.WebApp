@@ -475,3 +475,20 @@ test("removing a view bound to a ViewState leaves the shared service's other loa
 
     assert.equal(aborts, 0, "the details resource keeps loading through the same service");
 });
+
+test("a description being edited in the list stays open while the files change", () => {
+    const rt = loadRuntime();
+    const element = host(rt, { editable: true, views: "list", files: [{ id: "1", name: "Proposal.pdf" }, { id: "2", name: "Offer.pdf" }] });
+    const ctrl = construct(rt, element);
+    const cell = (index) => element.querySelectorAll(".wx-file-view-description")[index];
+
+    cell(0).dispatchEvent({ type: "dblclick", stopPropagation() { } });
+    cell(0).querySelector("input").value = "typed";
+
+    ctrl._saveDescription(ctrl.files[1], "final");
+    ctrl._store.flush();
+
+    assert.equal(ctrl.files[1].description, "final");
+    assert.equal(cell(0).querySelector("form input").value, "typed");
+    assert.equal(cell(1).querySelector("form"), null);
+});

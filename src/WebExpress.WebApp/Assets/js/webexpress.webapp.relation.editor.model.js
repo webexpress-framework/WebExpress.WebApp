@@ -156,10 +156,6 @@ webexpress.webapp.relationEditorModel = {
             return i18n("webexpress.webapp:relation.type.inverse.required", "Please name the counterpart, or mark the relation as symmetric.");
         }
 
-        if (!draft.allClasses && (draft.targetClasses || []).length === 0) {
-            return i18n("webexpress.webapp:relation.type.classes.required", "Please pick at least one target class.");
-        }
-
         return null;
     },
 

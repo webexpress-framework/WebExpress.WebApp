@@ -103,7 +103,7 @@ webexpress.webapp.LoginCtrl = class extends webexpress.webui.LoginCtrl {
                 this._showError(this._i18n("webexpress.webapp:error.generic", "An error occurred."));
                 this._submitting = false;
                 this._loginBtn.disabled = false;
-                this._loginBtn.textContent = submitLabel;
+                webexpress.webui.Icon.label(this._loginBtn, "right-to-bracket", submitLabel);
                 return;
             }
 
@@ -132,7 +132,7 @@ webexpress.webapp.LoginCtrl = class extends webexpress.webui.LoginCtrl {
                 this._showError(this._i18n("webexpress.webapp:login.error.locked", "Account is locked due to too many failed attempts."));
                 this._submitting = false;
                 this._loginBtn.disabled = true;
-                this._loginBtn.textContent = this._i18n("webexpress.webapp:login.locked", "Locked");
+                webexpress.webui.Icon.label(this._loginBtn, "right-to-bracket", this._i18n("webexpress.webapp:login.locked", "Locked"));
                 return;
             }
 
@@ -156,7 +156,7 @@ webexpress.webapp.LoginCtrl = class extends webexpress.webui.LoginCtrl {
             this._showError(data.message || this._i18n("webexpress.webapp:login.error.invalid", "Invalid username or password."));
             this._submitting = false;
             this._loginBtn.disabled = false;
-            this._loginBtn.textContent = submitLabel;
+            webexpress.webui.Icon.label(this._loginBtn, "right-to-bracket", submitLabel);
         });
     }
 
@@ -188,7 +188,7 @@ webexpress.webapp.LoginCtrl = class extends webexpress.webui.LoginCtrl {
         this._retryCountdown = seconds;
         this._loginBtn.disabled = true;
         this._showError(message);
-        this._loginBtn.textContent = submitLabel + " (" + this._retryCountdown + "s)";
+        webexpress.webui.Icon.label(this._loginBtn, "right-to-bracket", submitLabel + " (" + this._retryCountdown + "s)");
 
         this._retryTimer = setInterval(() => {
             this._retryCountdown--;
@@ -198,10 +198,10 @@ webexpress.webapp.LoginCtrl = class extends webexpress.webui.LoginCtrl {
                 this._retryTimer = null;
                 this._submitting = false;
                 this._loginBtn.disabled = false;
-                this._loginBtn.textContent = submitLabel;
+                webexpress.webui.Icon.label(this._loginBtn, "right-to-bracket", submitLabel);
                 this._hideError();
             } else {
-                this._loginBtn.textContent = submitLabel + " (" + this._retryCountdown + "s)";
+                webexpress.webui.Icon.label(this._loginBtn, "right-to-bracket", submitLabel + " (" + this._retryCountdown + "s)");
             }
         }, 1000);
     }

@@ -201,6 +201,10 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
             editorData.mentionUri = this._usersUri;
         }
 
+        // the heading of the form names the text area as well
+        const title = this._i18n("webexpress.webapp:comment.compose.head", "Write a new comment");
+        editorData.label = title;
+
         return [
             h("button", {
                 key: "trigger",
@@ -210,10 +214,10 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
             }, this._placeholder),
             h("div", { key: "form", class: "wx-comment-composer-form" },
                 h("div", { class: "wx-comment-composer-head" },
-                    h("strong", { class: "wx-comment-composer-title" },
-                        this._i18n("webexpress.webapp:comment.compose.head", "Write a new comment")),
+                    h("strong", { class: "wx-comment-composer-title" }, title),
                     h("select", {
                         class: "wx-comment-composer-cat",
+                        "aria-label": this._i18n("webexpress.webapp:comment.compose.category", "Category of the comment"),
                         value: this._selectedCategory(state),
                         on: { change: this._onCategory }
                     }, Object.values(state.categories).map((cat) =>
@@ -244,12 +248,12 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
                         class: "wx-comment-composer-submit btn btn-primary btn-sm",
                         disabled: state.submitting,
                         on: { click: this._onSubmit }
-                    }, this._i18n("webexpress.webapp:comment.compose.submit", "Send")),
+                    }, h("i", { class: webexpress.webui.IconSet.resolve("paper-plane") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webapp:comment.compose.submit", "Send")),
                     h("button", {
                         type: "button",
                         class: "wx-comment-composer-cancel btn btn-secondary btn-sm",
                         on: { click: this._onCancel }
-                    }, this._i18n("webexpress.webui:cancel", "Cancel"))))
+                    }, h("i", { class: webexpress.webui.IconSet.resolve("xmark") + " me-2", "aria-hidden": "true" }), this._i18n("webexpress.webui:cancel", "Cancel"))))
         ];
     }
 
@@ -313,8 +317,6 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
     _collapse() {
         if (this._editorRef) {
             this._editorRef.value = "";
-        } else if (this._editorHost) {
-            this._editorHost.innerHTML = "";
         }
         this.setState({ expanded: false, labels: "", category: this._defaultCategory });
     }
@@ -338,9 +340,7 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
      * @returns {boolean}
      */
     _hasContent() {
-        const html = this._editorRef ? this._editorRef.exportHtml({ layout: false }) : this._editorHost?.innerHTML;
-        const trimmed = (html || "").trim();
-        return trimmed.length > 0 && trimmed !== "<p><br></p>";
+        return !!this._editorRef && !webexpress.webapp.commentBody.isEmpty(this._editorRef.value);
     }
 
     /**
@@ -354,7 +354,7 @@ webexpress.webapp.CommentComposerCtrl = class extends webexpress.webapp.Data {
         if (!this._hasContent()) {
             return;
         }
-        const body = this._editorRef ? this._editorRef.exportHtml({ layout: false }) : this._editorHost.innerHTML;
+        const body = this._editorRef.value;
         const category = this._selectedCategory(this.state);
         const labels = webexpress.webapp.commentComposerModel.parseLabels(this.state.labels);
 

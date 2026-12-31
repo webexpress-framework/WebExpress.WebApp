@@ -113,6 +113,19 @@ test("the banners lead the form body and the server rendered content keeps its n
     assert.equal(host.children[3], main);
 });
 
+test("the messages of a form are announced by regions that stand before the message does", () => {
+    const { host, ctrl } = form();
+    const errors = host.querySelector(".wx-restform-error-container");
+
+    assert.equal(errors.getAttribute("role"), "alert");
+    assert.equal(host.querySelector(".wx-restform-confirm").getAttribute("role"), "status");
+
+    ctrl.setState({ errors: ["The name is taken."] });
+    ctrl.store.flush();
+    assert.equal(host.querySelector(".wx-restform-error-container"), errors, "the region stays, only its content changes");
+    assert.match(errors.textContent, /The name is taken\./);
+});
+
 test("in a dialog the banners lead the dialog body, and header and footer stay as they are", () => {
     const { host, body, main } = form({ modal: true });
 
@@ -137,6 +150,39 @@ test("a validation marks the invalid field and lists the error; clearing puts th
     assert.equal(title.parentNode, main, "the field leaves the wrapper again");
     assert.equal(title.hasAttribute("aria-invalid"), false);
     assert.equal(host.querySelector(".wx-restform-error"), null);
+});
+
+test("the error list names the field by its label, without the required mark and the colon", () => {
+    const { rt, host, main, title, ctrl } = form();
+    title.setAttribute("id", "form-title");
+    const label = rt.createElement("label");
+    label.setAttribute("for", "form-title");
+    label.textContent = "Title*:";
+    main.insertBefore(label, title);
+
+    ctrl.validate();
+
+    assert.equal(host.querySelector(".wx-restform-error").querySelectorAll("li").map((li) => li.textContent).join(), "Title: required");
+});
+
+test("a changed field is checked again: a valid value takes its mark and its line away, other errors stay", () => {
+    const { host, main, title, ctrl } = form();
+    const change = () => ctrl._onFieldChange({ target: title });
+
+    ctrl.validate();
+    ctrl.setState({ errors: ctrl.state.errors.concat(["the server is busy"]) });
+    ctrl.store.flush();
+
+    change();
+    ctrl.store.flush();
+    assert.equal(title.getAttribute("aria-invalid"), "true", "a change to another invalid value keeps the mark");
+
+    title.value = "Zurich";
+    change();
+    ctrl.store.flush();
+    assert.equal(title.hasAttribute("aria-invalid"), false);
+    assert.equal(title.parentNode, main);
+    assert.equal(host.querySelector(".wx-restform-error").querySelectorAll("li").map((li) => li.textContent).join(), "the server is busy");
 });
 
 test("a field the server reports by name is marked, and a submit focuses the first marked field", () => {

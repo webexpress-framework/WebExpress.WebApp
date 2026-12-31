@@ -82,13 +82,13 @@ test("the properties pane follows the selection and keeps the field being typed 
 });
 
 /**
- * Returns the form picker of the transition properties: the select that offers "no form".
+ * Returns the form picker of the transition properties: the selection that offers "no form".
  * @param {object} ctrl - The editor.
- * @returns {object} The select.
+ * @returns {object} The selection.
  */
 function formPicker(ctrl) {
-    return Array.from(ctrl._propsHost.querySelectorAll(LABEL))
-        .find(el => el.tagName === "SELECT" && el.children[0] && el.children[0].value === "");
+    return Array.from(ctrl._propsHost.querySelectorAll(".wx-workflow-editor-prop-row__choice"))
+        .find(el => el.choices[0]?.value === "");
 }
 
 test("the form of a transition is chosen from the forms the server offers", () => {
@@ -100,7 +100,7 @@ test("the form of a transition is chosen from the forms the server offers", () =
     const picker = formPicker(ctrl);
 
     assert.ok(picker, "the form is a picker, not a free text field");
-    assert.deepEqual(Array.from(picker.children).map(o => o.value), ["", "f1", "f2"], "no form first, then the offered forms");
+    assert.deepEqual(Array.from(picker.choices).map(o => o.value), ["", "f1", "f2"], "no form first, then the offered forms");
 
     picker.value = "f2";
     picker.dispatchEvent({ type: "change", target: picker });
@@ -116,7 +116,7 @@ test("a stored form the server no longer offers stays visible in the picker", ()
     ctrl._selectedEdgeId = "t1";
     ctrl.render();
 
-    assert.deepEqual(Array.from(formPicker(ctrl).children).map(o => o.value), ["", "f1", "gone"]);
+    assert.deepEqual(Array.from(formPicker(ctrl).choices).map(o => o.value), ["", "f1", "gone"]);
 });
 
 test("the add-transition action shows the mode, which is state", () => {

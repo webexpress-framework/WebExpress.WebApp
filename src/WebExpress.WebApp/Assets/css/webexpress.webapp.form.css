@@ -14,6 +14,15 @@
     align-self: stretch;
 }
 
+/* the same bar inside a control that submits through a hidden input. It is a border of the
+   control: anything drawn outside of it is cut off by a dialog that scrolls. The class is
+   doubled so that the paddings of the controls themselves do not win */
+.wx-restform-field-invalid.wx-restform-field-invalid {
+    box-sizing: border-box;
+    border-left: 4px solid var(--wx-danger);
+    padding-left: 0.2em;
+}
+
 /* the theme's recessed surface (the light value of --wx-light in the light theme), so the
    prolog stays legible in the dark one */
 .wx-restform-prolog-container {
@@ -736,8 +745,8 @@ form.wx-webapp-restwizard > .wx-wizard-page {
 
     .wx-form-editor-quickadd-input:focus {
         outline: none;
-        border-color: var(--wx-primary, #0d6efd);
-        box-shadow: 0 0 0 2px var(--wx-fe-primary-border);
+        border-color: var(--wx-focus-ring-color);
+        box-shadow: 0 0 0 2px var(--wx-focus-ring-color);
     }
 
 .wx-form-editor-add-btn {
@@ -1284,7 +1293,7 @@ form.wx-webapp-restwizard > .wx-wizard-page {
 
 /* the tree takes the focus so its keys apply; the ring says which tree that is */
 .wx-form-editor-tree:focus-visible {
-    outline: 2px solid var(--wx-primary, #0d6efd);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: -2px;
 }
 

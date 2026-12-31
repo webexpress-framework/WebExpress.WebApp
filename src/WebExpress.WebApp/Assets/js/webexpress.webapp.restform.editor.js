@@ -114,7 +114,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
     _destroyed = false;
     _instanceId = null;
     _bindings = [];
-    _bodyEdits = new Set();
+    _tabEdits = new Map();
     _confirm = null;
     _unwatch = null;
     _cancelViewState = null;
@@ -362,6 +362,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             () => this.removeTab(tab.id),
             {
                 confirmLabel: this._t("formeditor.tab.remove.confirm"),
+                icon: "trash",
                 errorMessage: this._t("formeditor.tab.remove.error"),
                 fallbackFocus: () => this._element.querySelector(".wx-form-editor-tab.active")
             }
@@ -884,7 +885,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         this._bindings = [];
 
         this._detachViewState();
-        this._releaseEdits(this._bodyEdits);
+        this._releaseTabEdits();
 
         if (this._confirm) {
             this._confirm.destroy();
@@ -1922,7 +1923,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "wx-form-editor-publish";
-        btn.textContent = this._t("formeditor.publish");
+        webexpress.webui.Icon.label(btn, "paper-plane", this._t("formeditor.publish"));
         btn.addEventListener("click", () => { void this.publish(); });
         return btn;
     }
@@ -2079,12 +2080,19 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
      * an inactive tab triggers a body rebuild that would tear down the rename
      * controller mid-gesture, so for inactive tabs we render a plain text
      * span. Once a tab is active, the user can rename it via the inline
-     * pencil (single click) or by double-clicking the name.
+     * pencil (single click) or by double-clicking the name. A rename that is
+     * open moves into the new tab bar as it is, whichever tab is active now.
      * @param {object} tab
      * @param {boolean} allowEdit
      * @returns {HTMLElement}
      */
     _renderTabName(tab, allowEdit) {
+        const open = this._tabEdits.get(tab.id);
+
+        if (allowEdit && open && webexpress.webui.SmartEditCtrl.isEditing(open.wrap)) {
+            return open.wrap;
+        }
+
         const wrap = document.createElement("span");
         wrap.className = "wx-form-editor-tab-name";
 
@@ -2103,7 +2111,15 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         input.placeholder = this._t("formeditor.tab.fallback.name");
         wrap.appendChild(input);
 
-        this._smartEdit(wrap, this._bodyEdits, (val) => this._applyTabName(tab.id, val));
+        const ctrl = new webexpress.webui.SmartEditCtrl(wrap);
+        // a save arriving after the teardown is dropped
+        ctrl.onSave = (el, value) => {
+            if (!this._destroyed) {
+                this._applyTabName(tab.id, value);
+            }
+        };
+        open?.ctrl.destroy();
+        this._tabEdits.set(tab.id, { ctrl: ctrl, wrap: wrap });
         return wrap;
     }
 
@@ -2120,7 +2136,10 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
         if (this._destroyed) {
             return;
         }
-        this._releaseEdits(this._bodyEdits);
+        // a rename ends by its own buttons, so an open one outlasts the render as long as its
+        // tab is there to be renamed
+        const tabs = (this._canEdit() && this._structure?.tabs) || [];
+        this._releaseTabEdits((id, wrap) => tabs.some((tab) => tab.id === id) && webexpress.webui.SmartEditCtrl.isEditing(wrap));
 
         this._bodyHost.className = "wx-form-editor-body wx-form-editor-body-pane";
         if (!this._ui.preview) {
@@ -2253,7 +2272,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             this._discardButton = document.createElement("button");
             this._discardButton.type = "button";
             this._discardButton.className = "wx-form-editor-discard";
-            this._discardButton.textContent = this._t("formeditor.discard");
+            webexpress.webui.Icon.label(this._discardButton, "trash", this._t("formeditor.discard"));
             this._discardButton.addEventListener("click", () => this._confirmDiscard());
             this._footerHost.appendChild(this._discardButton);
         }
@@ -2278,6 +2297,7 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             async () => (await this.discard()) || this._p.phase === "stale",
             {
                 confirmLabel: this._t("formeditor.discard.confirm"),
+                icon: "trash",
                 errorMessage: this._t("formeditor.discard.error"),
                 fallbackFocus: () => this._publishButton
             }
@@ -2477,12 +2497,21 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
             "recover": "formeditor.action.recover",
             "dismiss-recovery": "formeditor.action.dismiss"
         };
+        const icons = {
+            "retry": "rotate-right",
+            "reload": "rotate-right",
+            "discard-local": "rotate-right",
+            "overwrite": "floppy-disk",
+            "restore": "rotate-left",
+            "recover": "rotate-left",
+            "dismiss-recovery": "trash"
+        };
         for (const action of notice.actions) {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "wx-form-editor-notice-action";
             btn.setAttribute("data-wx-action", action);
-            btn.textContent = this._t(labels[action]);
+            webexpress.webui.Icon.label(btn, icons[action], this._t(labels[action]));
             btn.addEventListener("click", () => { void this._runNoticeAction(action); });
             actions.appendChild(btn);
         }
@@ -3674,33 +3703,16 @@ webexpress.webapp.RestFormEditorCtrl = class extends webexpress.webapp.Data {
     }
 
     /**
-     * Creates an inline editor the editor owns, so it is released on the next
-     * render and on teardown; a save arriving after the teardown is dropped.
-     * @param {HTMLElement} wrap - The host of the inline editor.
-     * @param {Set} edits - The set the editor is released with.
-     * @param {Function} onSave - Receives the saved value.
+     * Releases the inline editors of the tab names.
+     * @param {Function} [keep] - Tells by the tab id and the host which one stays.
      */
-    _smartEdit(wrap, edits, onSave) {
-        const ctrl = new webexpress.webui.SmartEditCtrl(wrap);
-        ctrl.onSave = (el, value) => {
-            if (!this._destroyed) {
-                onSave(value);
-            }
-        };
-        edits.add(ctrl);
-    }
-
-    /**
-     * Releases the inline editors of a render.
-     * @param {Set} edits
-     */
-    _releaseEdits(edits) {
-        for (const ctrl of edits) {
-            if (typeof ctrl.destroy === "function") {
-                ctrl.destroy();
+    _releaseTabEdits(keep = () => false) {
+        for (const [id, edit] of this._tabEdits) {
+            if (!keep(id, edit.wrap)) {
+                edit.ctrl.destroy();
+                this._tabEdits.delete(id);
             }
         }
-        edits.clear();
     }
 
     /**

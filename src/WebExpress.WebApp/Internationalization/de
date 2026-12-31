@@ -64,6 +64,7 @@ header.setting.systeminformation.label=System Informationen
 
 headline.more.title=Weitere Optionen
 toolbar.label=Seitenaktionen
+property.label=Eigenschaften
 toolbar.more.title=Weitere Optionen
 
 tab.empty.title=Keine Registerkarten

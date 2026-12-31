@@ -50,5 +50,18 @@ namespace WebExpress.WebApp.WebRestApi
         /// </summary>
         [JsonPropertyName("badge")]
         public string Badge { get; set; }
+
+        /// <summary>
+        /// Gets or sets the css class of the icon shown before the name, or null for none.
+        /// </summary>
+        [JsonPropertyName("icon")]
+        public string Icon { get; set; }
+
+        /// <summary>
+        /// Gets or sets the address of the picture shown before the name - the portrait of an
+        /// account, say - or null for none.
+        /// </summary>
+        [JsonPropertyName("image")]
+        public string Image { get; set; }
     }
 }

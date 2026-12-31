@@ -209,7 +209,7 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
         this._element.style.position = "relative";
 
         const formGroup = document.createElement("div");
-        formGroup.className = "form-group mb-0";
+        formGroup.className = "mb-0";
 
         const inputGroup = document.createElement("div");
         inputGroup.className = "input-group";
@@ -1126,7 +1126,8 @@ webexpress.webapp.WqlPromptCtrl = class extends webexpress.webui.Ctrl {
             closeparenthesis: "webexpress.webapp:wql.type.after.parameter",
             logicaloperator: "webexpress.webapp:wql.type.logical.operator",
             partitioning: "webexpress.webapp:wql.type.number",
-            partitioningoperator: "webexpress.webapp:wql.type.logical.operator"
+            partitioningoperator: "webexpress.webapp:wql.type.logical.operator",
+            historyqualifier: "webexpress.webapp:wql.type.history.qualifier"
         };
 
         const type = this._currentContext?.type;

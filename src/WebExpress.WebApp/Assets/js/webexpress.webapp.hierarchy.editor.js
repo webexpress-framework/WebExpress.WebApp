@@ -832,7 +832,7 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
         const h = webexpress.webui.h;
         return h("li", { key: "~" + key, role: "none", class: "wx-hierarchy-editor-more", style: { "--wx-hierarchy-editor-depth": String(depth - 1) } },
             h("button", { type: "button", class: "btn btn-sm btn-link", disabled: loading ? "disabled" : null, on: { click: action } },
-                loading ? this._t("loading", "Loading ...") : webexpress.webapp.HierarchyEditorModel.format(this._t("more", "Show more ({0} remaining)"), rest)));
+                h("i", { class: webexpress.webui.IconSet.resolve("chevron-down") + " me-2", "aria-hidden": "true" }), loading ? this._t("loading", "Loading ...") : webexpress.webapp.HierarchyEditorModel.format(this._t("more", "Show more ({0} remaining)"), rest)));
     }
 
     /**
@@ -871,7 +871,7 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
             h("button", { key: "root", type: "button", class: "btn btn-sm btn-outline-secondary", disabled: state.busy ? "disabled" : null, on: { click: () => void this.move([...state.ticked], null) } },
                 h("i", { class: this._iconClass("arrow-turn-up"), "aria-hidden": "true" }), h("span", null, this._t("moveroot", "Move to top level"))),
             h("button", { key: "clear", type: "button", class: "btn btn-sm btn-link", on: { click: () => { this._anchor = null; this._setTicked([]); } } },
-                this._t("clear", "Clear")));
+                h("i", { class: webexpress.webui.IconSet.resolve("xmark") + " me-2", "aria-hidden": "true" }), this._t("clear", "Clear")));
     }
 
     /**
@@ -923,7 +923,7 @@ webexpress.webapp.HierarchyEditorCtrl = class extends webexpress.webapp.Data {
         },
             h("div", { key: "head", class: "wx-hierarchy-editor-picker-head" },
                 h("span", { key: "title", class: "wx-hierarchy-editor-picker-title" }, model.format(this._t("picker.title", "Move {0} below ..."), subject)),
-                h("button", { key: "cancel", type: "button", class: "btn btn-sm btn-link", on: { click: () => this._closePicker() } }, this._t("cancel", "Cancel"))),
+                h("button", { key: "cancel", type: "button", class: "btn btn-sm btn-link", on: { click: () => this._closePicker() } }, h("i", { class: webexpress.webui.IconSet.resolve("xmark") + " me-2", "aria-hidden": "true" }), this._t("cancel", "Cancel"))),
             this._renderSearchInput("search", picker.query, this._t("picker.search", "Search for the new parent"), (value) => this._onPickerInput(value), (el) => {
                 if (el && !this._pickerFocused) {
                     this._pickerFocused = true;

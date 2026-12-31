@@ -212,6 +212,25 @@ test("a field control inside the form adds its own rule to the validation", () =
     assert.equal(ctrl.state.fieldErrors[0].field, field._hidden);
 });
 
+test("an invalid control is marked on its host, and its hidden input stays where it is", () => {
+    const { title, ctrl, field } = form({ control: true, rule: ["the bounds are inverted"] });
+    title.value = "Northwind";
+    field._hidden.type = "hidden";
+    const parent = field._hidden.parentNode;
+
+    ctrl.validate();
+    assert.equal(field._hidden.parentNode, parent, "nothing is wrapped into the control");
+    assert.ok(field._element.classList.contains("wx-restform-field-invalid"));
+    assert.equal(field._element.getAttribute("aria-invalid"), "true");
+
+    field.validate = () => [];
+    ctrl._onFieldChange({ target: field._element });
+    ctrl.store.flush();
+    assert.equal(field._element.classList.contains("wx-restform-field-invalid"), false);
+    assert.equal(field._element.hasAttribute("aria-invalid"), false);
+    assert.equal(ctrl.state.errors.length, 0);
+});
+
 test("a disabled field control is not validated, although its hidden input does not tell", () => {
     const { title, ctrl, field } = form({ control: true, rule: ["the bounds are inverted"] });
     title.value = "Northwind";

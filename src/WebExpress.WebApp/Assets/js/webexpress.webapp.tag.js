@@ -566,6 +566,7 @@ webexpress.webapp.TagCtrl = class extends webexpress.webui.TagCtrl {
 
         // build the modal shell, then attach the editor to its (relocated) host
         const modal = new webexpress.webui.ModalCtrl(host);
+        modal.openerIcon = webexpress.webui.Icon.create("tags");
         const editor = new webexpress.webapp.TagEditorCtrl(editorHost);
         // the seed names the tags only; their colors come along from this surface
         editor.value = this._tags.map((tag) => ({ value: tag, color: this._colors.get(tag) || null }));

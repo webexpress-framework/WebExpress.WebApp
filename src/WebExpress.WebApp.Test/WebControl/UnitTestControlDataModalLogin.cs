@@ -17,8 +17,8 @@ namespace WebExpress.WebApp.Test.WebControl
         /// controller, and derives its id from the dialog.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<dialog class=""wx-webui-modal-login"" data-close-label=""Close""><div class=""wx-modal-header"">Login</div><div class=""wx-modal-content""><div class=""wx-webapp-login""></div></div><div class=""wx-modal-footer""></div></dialog>")]
-        [InlineData("signin", @"<dialog id=""signin"" class=""wx-webui-modal-login"" data-close-label=""Close""><div class=""wx-modal-header"">Login</div><div class=""wx-modal-content""><div id=""signin_login"" class=""wx-webapp-login""></div></div><div class=""wx-modal-footer""></div></dialog>")]
+        [InlineData(null, @"<dialog class=""wx-webui-modal-login"" data-close-label=""Close""><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-right-to-bracket""></i></span>Login </div><div class=""wx-modal-content""><div class=""wx-webapp-login""></div></div><div class=""wx-modal-footer""></div></dialog>")]
+        [InlineData("signin", @"<dialog id=""signin"" class=""wx-webui-modal-login"" data-close-label=""Close""><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-right-to-bracket""></i></span>Login </div><div class=""wx-modal-content""><div id=""signin_login"" class=""wx-webapp-login""></div></div><div class=""wx-modal-footer""></div></dialog>")]
         public void Id(string id, string expected)
         {
             // arrange

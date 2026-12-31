@@ -24,6 +24,7 @@ class TextNode {
         this.parentNode = null;
         this._text = String(text);
     }
+    cloneNode() { return new TextNode(this._text); }
     get nodeName() { return "#text"; }
     get textContent() { return this._text; }
     set textContent(value) { this._text = String(value); }
@@ -83,6 +84,13 @@ function matchesCompound(el, compound) {
     if (compound === "*") { return true; }
     if (compound === ":popover-open") { return !!el._popoverOpen; }
     if (compound === ":modal") { return el.tagName === "DIALOG" && el.open; }
+
+    // what a selector excludes is tested on its own
+    const excluded = [...compound.matchAll(/:not\(([^()]+)\)/g)].map((match) => match[1]);
+    if (excluded.length > 0) {
+        return matchesCompound(el, compound.replace(/:not\([^()]+\)/g, "") || "*")
+            && !excluded.some((part) => matchesCompound(el, part));
+    }
 
     const idMatch = compound.match(/#([\w-]+)/);
     if (idMatch && el.id !== idMatch[1]) { return false; }

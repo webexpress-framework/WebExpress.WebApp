@@ -76,12 +76,11 @@ test("the payload mirrors the label into the counterpart of a symmetric type", (
     assert.equal(body.inverse, "similar to");
 });
 
-test("a definition is incomplete without a name, a counterpart or a class", () => {
+test("a definition is incomplete without a name, or a counterpart", () => {
     const m = model();
 
     assert.match(m.validate({ label: "", allClasses: true }, i18n), /name the relation/);
     assert.match(m.validate({ label: "blocks", inverse: "", allClasses: true }, i18n), /counterpart/);
-    assert.match(m.validate({ label: "blocks", inverse: "is blocked by", allClasses: false, targetClasses: [] }, i18n), /target class/);
     assert.equal(m.validate({ label: "blocks", inverse: "is blocked by", allClasses: true }, i18n), null);
     assert.equal(m.validate({ label: "similar to", symmetric: true, allClasses: true }, i18n), null,
         "a symmetric relation needs no separate counterpart");

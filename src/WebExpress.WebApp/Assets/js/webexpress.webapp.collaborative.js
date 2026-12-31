@@ -1359,7 +1359,7 @@ webexpress.webapp.CollaborativeCtrl = class extends webexpress.webui.Ctrl {
         node.style.backgroundColor = caret.color;
 
         const label = node.querySelector(".wx-collaborative-caret-label");
-        label.style.backgroundColor = caret.color;
+        Object.assign(label.style, webexpress.webui.ContrastColor.style(caret.color));
         label.textContent = caret.name;
 
         for (const box of shared.ctrl.getModelRangeRects?.(selection.anchor, selection.focus) ?? []) {
@@ -1395,7 +1395,7 @@ webexpress.webapp.CollaborativeCtrl = class extends webexpress.webui.Ctrl {
         const restore = document.createElement("button");
         restore.type = "button";
         restore.className = "btn btn-sm btn-primary";
-        restore.textContent = webexpress.webui.I18N.translate("webexpress.webapp:collaborative.conflict.restore");
+        webexpress.webui.Icon.label(restore, "rotate-left", webexpress.webui.I18N.translate("webexpress.webapp:collaborative.conflict.restore"));
         restore.addEventListener("click", () => {
             shared.session.adopt(conflict.local);
             notice.remove();
@@ -1405,7 +1405,7 @@ webexpress.webapp.CollaborativeCtrl = class extends webexpress.webui.Ctrl {
         const dismiss = document.createElement("button");
         dismiss.type = "button";
         dismiss.className = "btn btn-sm btn-outline-secondary";
-        dismiss.textContent = webexpress.webui.I18N.translate("webexpress.webapp:collaborative.conflict.dismiss");
+        webexpress.webui.Icon.label(dismiss, "xmark", webexpress.webui.I18N.translate("webexpress.webapp:collaborative.conflict.dismiss"));
         dismiss.addEventListener("click", () => notice.remove());
         notice.appendChild(dismiss);
 
@@ -1439,7 +1439,7 @@ webexpress.webapp.CollaborativeCtrl = class extends webexpress.webui.Ctrl {
         for (const [id, user] of this._remoteUsers) {
             const chip = document.createElement("span");
             chip.className = "wx-collaborative-chip";
-            chip.style.backgroundColor = user.color;
+            Object.assign(chip.style, webexpress.webui.ContrastColor.style(user.color));
             chip.title = user.name;
             chip.dataset.userId = id;
             chip.textContent = this._initials(user.name);
@@ -1503,7 +1503,7 @@ webexpress.webapp.CollaborativeCtrl = class extends webexpress.webui.Ctrl {
 
             const label = cur.querySelector(".wx-collaborative-cursor-label");
             if (label) {
-                label.style.backgroundColor = c.color;
+                Object.assign(label.style, webexpress.webui.ContrastColor.style(c.color));
                 label.textContent = c.name;
             }
         }
@@ -1577,7 +1577,7 @@ webexpress.webapp.CollaborativeCtrl = class extends webexpress.webui.Ctrl {
 
             const label = node.querySelector(".wx-collaborative-caret-label");
             if (label) {
-                label.style.backgroundColor = caret.color;
+                Object.assign(label.style, webexpress.webui.ContrastColor.style(caret.color));
                 label.textContent = caret.name;
             }
         }

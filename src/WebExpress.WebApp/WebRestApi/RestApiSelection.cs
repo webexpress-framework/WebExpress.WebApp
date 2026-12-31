@@ -27,7 +27,9 @@ namespace WebExpress.WebApp.WebRestApi
 
         /// <summary>
         /// Processes GET requests and returns a paged list of dropdown items.
-        /// Supports search via 'q' (search), WQL via 'wql', paging via 'p' and 'p' (pageSize) or 'm' (max).
+        /// Supports search via 'q' (search), WQL via 'wql', paging via 'p' (page) and 'l' (page size).
+        /// With 'ids', a list of ids separated by semicolons, exactly these items are answered: a
+        /// selection asks that way for the chosen values its first page does not name.
         /// </summary>
         /// <param name="request">The request.</param>
         /// <returns>The response containing dropdown items and pagination.</returns>
@@ -40,6 +42,7 @@ namespace WebExpress.WebApp.WebRestApi
             var pageSize = request.ParsePageSize("l", defaultPageSize);
             var search = request.GetParameter("q")?.Value ?? string.Empty;
             var wql = request.GetParameter("wql")?.Value ?? null;
+            var ids = ParseIds(request.GetParameter("ids")?.Value);
             var filters = request.GetParameter("f")?.Value?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) ?? [];
             var query = new Query<TIndexItem>() as IQuery<TIndexItem>; ;
 
@@ -60,11 +63,19 @@ namespace WebExpress.WebApp.WebRestApi
                 // quickfilters
                 query = Filter(filters, query, request);
 
-                // apply paging
-                query = query.WithPaging(RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize);
+                // apply paging; chosen items may be on any page
+                if (ids.Count == 0)
+                {
+                    query = query.WithPaging(RestApiParameterExtensions.PageOffset(pageNumber, pageSize), pageSize);
+                }
 
                 using var context = CreateContext();
                 var items = RetrieveItems(query, context, request);
+
+                if (ids.Count > 0)
+                {
+                    items = [.. items.AsEnumerable().Where(x => ids.Contains(x.Id))];
+                }
 
                 var result = new RestApiSelectionResult<IIndexItem>()
                 {
@@ -83,6 +94,26 @@ namespace WebExpress.WebApp.WebRestApi
             {
                 return RestApiFault.BadRequest(request, ex, "Error processing request.");
             }
+        }
+
+        /// <summary>
+        /// Reads the ids of the items a request asks for.
+        /// </summary>
+        /// <param name="value">The ids separated by semicolons, or null.</param>
+        /// <returns>The ids; what is no id is left out.</returns>
+        private static HashSet<Guid> ParseIds(string value)
+        {
+            var ids = new HashSet<Guid>();
+
+            foreach (var part in (value ?? string.Empty).Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (Guid.TryParse(part, out var id))
+                {
+                    ids.Add(id);
+                }
+            }
+
+            return ids;
         }
 
         /// <summary>

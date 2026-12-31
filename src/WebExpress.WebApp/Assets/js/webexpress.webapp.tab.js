@@ -1930,6 +1930,7 @@ webexpress.webapp.TabCtrl = class extends webexpress.webui.TabCtrl {
             () => this._deleteTab(tabId),
             {
                 confirmLabel: this._i18n("webexpress.webapp:tab.delete.confirm", "Delete"),
+                icon: "trash",
                 errorMessage: this._i18n("webexpress.webapp:tab.delete.error", "The tab could not be deleted. Please try again."),
                 fallbackFocus: () => this._linkOf(this.state.activeTabId) || this._addTabButton
             }

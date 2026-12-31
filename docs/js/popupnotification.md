@@ -36,7 +36,7 @@ A notification arrives as a `webexpress.webapp.popup.show` message whose `notifi
 |`heading`     |string |Optional. The heading, as text. A notification without heading and heading icon shows no heading line.
 |`headingIcon` |string |Optional. An icon drawn in front of the heading: a symbolic name of the icon set (`triangle-exclamation`), a resolved css class string or a legacy FontAwesome class, resolved by `webexpress.webui.IconSet`. It marks the kind of the notification at a glance and is hidden from assistive technology, since the alert type and the heading already say it.
 |`icon`        |string |Optional. The address of a picture shown beside the message, usually of who or what caused the notification (an avatar, an application icon).
-|`message`     |string |The body, as markup. It is sanitized (`webexpress.webui.Html.sanitize`), because a notification may quote what a user wrote.
+|`message`     |string |The body, as plain text. Markup in it is shown as text, because a notification may quote what a user wrote.
 |`link`        |string |Optional. The address the notification is about; picture and message then become a link to it.
 |`type`        |string |The alert class, for example `alert-warning` (`TypeNotification` on the server). Defaults to `alert-primary`.
 |`durability`  |number |The lifetime in milliseconds; a value of 0 or less keeps the alert until it is closed. A positive one shows a bar of the remaining time.
@@ -114,7 +114,7 @@ The look comes from the stylesheet `webexpress.webapp.popupnotification.css`, wh
 - **Heading.** An empty heading line is hidden. When it carries a heading icon, icon and text sit side by side, the icon on the first line, so a long heading wraps under its own text and the icon keeps its size.
 - **Picture.** The picture beside the message is at most 48 × 48 pixels; without a picture the message takes the whole width.
 - **Link.** A notification that names a link is not drawn as a link: picture and message only show the pointer and a light background under the cursor, since the whole notification is the thing being pointed at.
-- **Lifetime.** A notification with a positive durability or a progress shows a thin Bootstrap progress bar (`progress`, `progress-bar`) at its bottom.
+- **Lifetime.** A notification with a positive durability or a progress shows a thin progress bar (`progress`, `progress-bar`) at its bottom.
 - **Animation.** A notification slides and fades in (220 ms) and out (260 ms, `wx-popup-hiding`), and the ones below move up as it collapses. With `prefers-reduced-motion` both animations are reduced to a single frame; the alert is removed all the same.
 
 An application restyles the control by overriding these classes in a stylesheet of its own or in its theme:

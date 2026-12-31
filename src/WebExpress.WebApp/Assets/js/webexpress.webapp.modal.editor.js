@@ -58,6 +58,9 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
      */
     static DRAFT_TYPE = "webexpress.webapp.collaborative.draft";
 
+    /** How long a discard waits for a shared document to take the published text. */
+    static SETTLE_TIMEOUT = 5000;
+
     /** The presentation the dialog opens on: the writing surface. */
     static WRITE = "write";
 
@@ -79,6 +82,10 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
         this._timer = null;
         this._deadline = null;
         this._inFlight = false;
+        this._writing = null;
+        this._discarding = false;
+        this._loadFailed = false;
+        this._confirm = null;
         this._touched = false;
         this._sealed = false;
         this._last = null;
@@ -198,27 +205,32 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
      *
      * The discard goes through here rather than through a link, because this is what owns the
      * endpoint: a pending autosave would otherwise land after the delete and open the draft
-     * again. Saving is stopped first, then the row is dropped, then the form re-loads so the
-     * author sees what the readers see. The page is deliberately not reloaded - a framework
-     * control does not get to navigate its host.
-     * @returns {Promise<void>} Resolves when the draft is gone and the form has been asked to
-     * reload.
+     * again. Saving is stopped and a write already on its way is awaited, then the row is
+     * dropped, then the form re-loads so the author sees what the readers see. The page is
+     * deliberately not reloaded - a framework control does not get to navigate its host.
+     *
+     * The dialog closes only after that: a shared document takes the published text from the
+     * editor that loads it while it is still joined, and closing leaves the document. Closed
+     * earlier, the next opening would be handed the discarded text again.
+     * @returns {Promise<void>} Resolves when the draft is gone and the surface shows the
+     * published text, or when that failed and the dialog stays open saying so.
      */
     async discard() {
-        if (!this._service) {
+        if (!this._service || this._discarding) {
             return;
         }
 
+        this._discarding = true;
         this._sealed = true;
         this._cancel();
         this._setState("discarding");
 
+        await this._writing;
+
         const result = await this._service.remove();
 
-        this._sealed = false;
-
         if (!result.ok) {
-            this._setState("error");
+            this._finishDiscard("error");
             return;
         }
 
@@ -230,14 +242,91 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
         this._updated = null;
 
         this._revealMenu(false);
-        this._setState("idle");
         this._dispatch(webexpress.webapp.Event.EDITOR_DRAFT_DISCARDED, {});
 
-        // the form is re-loaded even though the dialog is about to close, because the dialog is
-        // not rebuilt when it is opened again: without this the next open would show the text
-        // that was just thrown away
-        this._formCtrl()?.load?.();
+        const fields = this._plainFields().map(field => ({ field, value: field.value }));
+
+        this._loadFailed = false;
+        await this._formCtrl()?.load?.();
+
+        if (this._loadFailed || !await this._settled()) {
+            this._finishDiscard("error");
+            return;
+        }
+
+        // loading sets values silently, and the peers of a shared dialog hear of a plain
+        // field only through its input event
+        for (const { field, value } of fields) {
+            if (field.value !== value) {
+                field.dispatchEvent(new Event("input", { bubbles: true }));
+            }
+        }
+
+        this._announce({ discarded: true });
+        this._finishDiscard("idle");
         this.hide();
+    }
+
+    /**
+     * Lets the autosave run again after a discard.
+     * @param {string} state - The state the indicator shows from now on.
+     */
+    _finishDiscard(state) {
+        this._discarding = false;
+        this._sealed = false;
+        this._setState(state);
+    }
+
+    /**
+     * Returns the text fields of the dialog that are not part of a writing surface.
+     * @returns {Array<HTMLElement>} The fields.
+     */
+    _plainFields() {
+        return Array.from(this._element.querySelectorAll("input[name], textarea[name]"))
+            .filter(field => (field.tagName === "TEXTAREA" || (field.getAttribute("type") || "text") === "text") && !field.closest(".wx-editor"));
+    }
+
+    /**
+     * Waits until the shared document of the dialog holds what its surface shows. A surface
+     * that is not shared is settled at once.
+     * @returns {Promise<boolean>} False when the document cannot be reached.
+     */
+    async _settled() {
+        const end = Date.now() + webexpress.webapp.ModalEditorCtrl.SETTLE_TIMEOUT;
+
+        while (!this._destroyed && Date.now() < end) {
+            const status = this._element.querySelector("[data-wx-collaboration]")?.getAttribute("data-wx-collaboration");
+
+            if (!status || status === "synced") {
+                return true;
+            }
+
+            if (status === "offline" || status === "error") {
+                return false;
+            }
+
+            await new Promise(resolve => setTimeout(resolve, 50));
+        }
+
+        return false;
+    }
+
+    /**
+     * Asks before the draft is thrown away, because nothing brings it back.
+     */
+    _confirmDiscard() {
+        this._confirm = this._confirm || new webexpress.webui.ModalConfirm();
+
+        const accepted = this._confirm.confirmation(
+            "webexpress.webapp:editorform.discard.title",
+            this._i18n("webexpress.webapp:editorform.discard.message", "The unpublished changes are lost. This cannot be undone."),
+            () => { void this.discard(); },
+            { confirmLabel: this._i18n("webexpress.webapp:editorform.discard.confirm", "Discard"), icon: "trash" }
+        );
+
+        if (accepted) {
+            this._confirm.show();
+        }
     }
 
     /**
@@ -261,6 +350,7 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
         }
 
         this._service?.abort?.();
+        this._confirm?.destroy();
     }
 
     /**
@@ -393,10 +483,12 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
 
         this._listen(this._form, webexpress.webui.Event.UPLOAD_SUCCESS_EVENT, (event) => this._published(event));
 
+        this._listen(this._form, webexpress.webui.Event.DATA_ERROR_EVENT, () => { this._loadFailed = true; });
+
         // a publication that failed leaves the draft standing and the author still writing, so
         // the autosave has to come back
         this._listen(this._form, webexpress.webui.Event.DATA_ERROR_EVENT, () => {
-            if (this._sealed) {
+            if (this._sealed && !this._discarding) {
                 this._sealed = false;
                 this._setState(this._draft ? "draft" : "idle");
             }
@@ -439,6 +531,11 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
                 return;
             }
 
+            if (message.discarded) {
+                this._dropped();
+                return;
+            }
+
             this._adopt();
         };
 
@@ -446,9 +543,25 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
     }
 
     /**
-     * Announces that this author stored the draft.
+     * Takes over that another author discarded the draft. The published text arrives through
+     * the shared document; what is left to do is not to save it as a new draft.
      */
-    _announce() {
+    _dropped() {
+        this._cancel();
+        this._last = null;
+        this._touched = false;
+        this._draft = false;
+        this._updated = null;
+
+        this._revealMenu(false);
+        this._setState("idle");
+    }
+
+    /**
+     * Announces what this author did to the draft: stored it, or with discarded dropped it.
+     * @param {object} [detail] - What the announcement says beyond that.
+     */
+    _announce(detail) {
         if (!this._queue || this._queue.status !== "online") {
             return;
         }
@@ -457,7 +570,8 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
             type: webexpress.webapp.ModalEditorCtrl.DRAFT_TYPE,
             containerId: this._channel,
             author: this._author,
-            ts: Date.now()
+            ts: Date.now(),
+            ...detail
         });
     }
 
@@ -554,7 +668,7 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
         for (let node = event.target; node && node !== this._element; node = node.parentElement) {
             if (node.id === discardId) {
                 event.preventDefault();
-                void this.discard();
+                this._confirmDiscard();
                 return;
             }
         }
@@ -666,9 +780,16 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
         this._inFlight = true;
         this._setState("saving");
 
-        const result = await this._service.update(values);
+        const writing = this._service.update(values);
+        this._writing = writing;
+
+        const result = await writing;
 
         this._inFlight = false;
+
+        if (!result.ok && this._sealed) {
+            return;
+        }
 
         if (!result.ok) {
             // the text is still in the dom and the next change retries, so a failed save is
@@ -680,6 +801,12 @@ webexpress.webapp.ModalEditorCtrl = class extends webexpress.webui.ModalCtrl {
         this._last = body;
         this._draft = true;
         this._updated = new Date();
+
+        // a publish or a discard took over while the write was on its way, and says itself
+        // what becomes of the draft
+        if (this._sealed) {
+            return;
+        }
 
         this._revealMenu(true);
         this._setState("saved");

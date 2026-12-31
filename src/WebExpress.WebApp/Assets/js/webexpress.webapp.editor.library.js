@@ -16,6 +16,7 @@ webexpress.webapp.EditorLibrary = class {
      * @param {Function} options.render - Builds the content of an entry from an item.
      * @param {Function} [options.accept] - Decides whether an item can be offered at all.
      * @param {Function} [options.activate] - Called on a double click, after the entry was chosen.
+     * @param {Function} [options.select] - Called whenever the list was drawn, with the chosen item or null.
      */
     constructor(options) {
         this._options = options;
@@ -196,5 +197,6 @@ webexpress.webapp.EditorLibrary = class {
 
         this._status.textContent = message
             || (items.length === 0 && this._options.uri ? webexpress.webui.I18N.translate("webexpress.webapp:editor.library.empty") : "");
+        this._options.select?.(this._selected);
     }
 };

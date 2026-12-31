@@ -2,6 +2,7 @@
 using System.Linq;
 using WebExpress.WebApp.WebSection;
 using WebExpress.WebCore;
+using WebExpress.WebCore.Internationalization;
 using WebExpress.WebCore.WebHtml;
 using WebExpress.WebUI.WebControl;
 using WebExpress.WebUI.WebFragment;
@@ -153,7 +154,15 @@ namespace WebExpress.WebApp.WebControl
                     .Add(secondary)
                 : null;
 
-            return propertyCtlr?.Render(renderContext, visualTree);
+            var html = propertyCtlr?.Render(renderContext, visualTree);
+
+            // the pane stands beside the main region, so it is a landmark of its own; without one
+            // a screen reader user meets its content outside every region of the page
+            (html as IHtmlElement)?
+                .AddUserAttribute("role", "complementary")
+                .AddUserAttribute("aria-label", I18N.Translate(renderContext, "webexpress.webapp:property.label"));
+
+            return html;
         }
     }
 }

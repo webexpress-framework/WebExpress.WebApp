@@ -407,9 +407,14 @@
     box-sizing: border-box;
 }
 
+.wx-workflow-editor-prop-row__choice {
+    width: 100%;
+    min-width: 0;
+}
+
 .wx-workflow-editor-prop-row__input:focus {
     outline: none;
-    border-color: var(--wx-we-primary);
+    border-color: var(--wx-focus-ring-color);
     box-shadow: 0 0 0 3px var(--wx-we-primary-soft);
 }
 
@@ -898,12 +903,12 @@
         --wx-we-divider: var(--wx-we-border);
     }
     .wx-workflow-editor-prop-row__input:focus {
-        box-shadow: 0 0 0 2px var(--wx-we-primary);
+        box-shadow: 0 0 0 2px var(--wx-focus-ring-color);
     }
 }
 
 /* Visible focus rings for keyboard users. */
 .wx-workflow-editor *:focus-visible {
-    outline: 2px solid var(--wx-we-primary);
+    outline: 2px solid var(--wx-focus-ring-color);
     outline-offset: 1px;
 }

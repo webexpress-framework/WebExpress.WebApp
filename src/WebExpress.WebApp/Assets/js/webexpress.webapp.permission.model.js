@@ -95,27 +95,49 @@ webexpress.webapp.permissionModel = {
      * Maps the group directory records onto the option shape of the selection
      * control, which labels the picked chip from the label and builds the
      * dropdown entry from the content markup. The content is escaped, because a
-     * group name is directory data and reaches the dropdown as markup.
+     * group name is directory data and reaches the dropdown as markup. A record
+     * may carry an icon or an image, and the heading ("group") it is listed
+     * under; a heading is emitted once, ahead of the first record naming it.
      * @param {Array<object>} groups - The group directory records.
      * @returns {Array<object>} The selection options.
      */
     groupOptions(groups) {
-        return (Array.isArray(groups) ? groups : []).map((group) => {
+        const escape = (text) => String(text ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+        const options = [];
+        let heading = null;
+
+        for (const group of Array.isArray(groups) ? groups : []) {
             const label = group.name || group.id;
 
-            return {
+            if ((group.group || null) !== heading) {
+                heading = group.group || null;
+                options.push(heading ? { type: "header", content: escape(heading) } : { type: "divider" });
+            }
+
+            const option = {
                 id: group.id,
                 value: group.id,
                 label: label,
                 // a picked group is what the dialog is about to write, so its
                 // chip carries the accent of the confirming action
                 color: "wx-selection-primary",
-                content: String(label ?? "")
-                    .replace(/&/g, "&amp;")
-                    .replace(/</g, "&lt;")
-                    .replace(/>/g, "&gt;")
+                content: escape(label)
             };
-        });
+
+            if (group.icon) {
+                option.icon = group.icon;
+            }
+            if (group.image) {
+                option.image = group.image;
+            }
+
+            options.push(option);
+        }
+
+        return options;
     },
 
     /**

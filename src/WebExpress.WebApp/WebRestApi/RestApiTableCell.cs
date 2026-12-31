@@ -1,4 +1,5 @@
-﻿using System.Text.Json.Serialization;
+﻿using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace WebExpress.WebApp.WebRestApi
 {
@@ -68,6 +69,13 @@ namespace WebExpress.WebApp.WebRestApi
         /// </summary>
         [JsonPropertyName("target")]
         public string Target { get; set; }
+
+        /// <summary>
+        /// Gets or sets the action the cell runs, for example a dialog it opens. The content is
+        /// then shown as a button.
+        /// </summary>
+        [JsonPropertyName("primaryAction")]
+        public IDictionary<string, object> PrimaryAction { get; set; }
 
 
         /// <summary>

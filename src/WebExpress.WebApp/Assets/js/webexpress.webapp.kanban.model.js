@@ -88,6 +88,8 @@ webexpress.webapp.kanbanModel = {
                 swimlaneId: item.swimlaneId,
                 label: item.label || "",
                 html: item.html || "",
+                key: item.key || null,
+                text: item.text || null,
                 colorCss: item.colorCss || "",
                 icon: item.icon || null,
                 image: item.image || null,

@@ -16,8 +16,8 @@ namespace WebExpress.WebApp.Test.WebControl
         /// and derives the control's id from the dialog.
         /// </summary>
         [Theory]
-        [InlineData(null, @"<dialog class=""wx-webui-modal-password-change"" data-close-label=""Close""><div class=""wx-modal-header"">Change password</div><div class=""wx-modal-content""><div class=""wx-webapp-password-change""></div></div><div class=""wx-modal-footer""></div></dialog>")]
-        [InlineData("pw", @"<dialog id=""pw"" class=""wx-webui-modal-password-change"" data-close-label=""Close""><div class=""wx-modal-header"">Change password</div><div class=""wx-modal-content""><div id=""pw_change"" class=""wx-webapp-password-change""></div></div><div class=""wx-modal-footer""></div></dialog>")]
+        [InlineData(null, @"<dialog class=""wx-webui-modal-password-change"" data-close-label=""Close""><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-key""></i></span>Change password </div><div class=""wx-modal-content""><div class=""wx-webapp-password-change""></div></div><div class=""wx-modal-footer""></div></dialog>")]
+        [InlineData("pw", @"<dialog id=""pw"" class=""wx-webui-modal-password-change"" data-close-label=""Close""><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-key""></i></span>Change password </div><div class=""wx-modal-content""><div id=""pw_change"" class=""wx-webapp-password-change""></div></div><div class=""wx-modal-footer""></div></dialog>")]
         public void Id(string id, string expected)
         {
             // arrange
@@ -81,7 +81,7 @@ namespace WebExpress.WebApp.Test.WebControl
 
             // validation
             AssertExtensions.EqualWithPlaceholders(
-                @"<dialog class=""wx-webui-modal-password-change"" data-close-label=""Close"" data-auto-show=""true""><div class=""wx-modal-header"">Change password</div><div class=""wx-modal-content""><div class=""wx-webapp-password-change"" data-username=""grace"" data-minimum-length=""12""></div></div>*</dialog>",
+                @"<dialog class=""wx-webui-modal-password-change"" data-close-label=""Close"" data-auto-show=""true""><div class=""wx-modal-header""><span class=""wx-modal-icon"" aria-hidden=""true""><i class=""wx-icon-light wx-icon-light-key""></i></span>Change password </div><div class=""wx-modal-content""><div class=""wx-webapp-password-change"" data-username=""grace"" data-minimum-length=""12""></div></div>*</dialog>",
                 html);
         }
     }
