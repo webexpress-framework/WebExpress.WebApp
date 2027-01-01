@@ -646,5 +646,10 @@ webexpress.webui.I18N.register("en", "webexpress.webapp", {
     "collaborative.conflict.dismiss": "Keep the shared version",
     "collaborative.status.pending": "Saving changes",
     "collaborative.status.offline": "Offline - changes are kept and sent on reconnection",
-    "collaborative.status.error": "Shared editing is not available"
+    "collaborative.status.error": "Shared editing is not available",
+    "plugin.package.heading": "Plugins",
+    "plugin.package.uploading": "'{0}' is being uploaded…",
+    "plugin.package.installing": "'{0}' is being installed…",
+    "plugin.package.done": "The plugins were changed.",
+    "plugin.package.failed": "The plugins could not be changed: {0}"
 });

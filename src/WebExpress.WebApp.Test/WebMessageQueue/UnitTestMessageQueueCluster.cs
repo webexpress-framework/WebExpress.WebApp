@@ -120,6 +120,33 @@ namespace WebExpress.WebApp.Test.WebMessageQueue
         }
 
         /// <summary>
+        /// Tests that a plugin that comes or goes without the management API - through the scan of
+        /// the package directory or another instance - reaches the clients showing the plugins.
+        /// </summary>
+        [Fact]
+        public async Task PluginChangesAreAnnounced()
+        {
+            // arrange
+            var hub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var manager = hub.GetComponentManager<MessageQueueManager>();
+            var domain = DataChangedNotifier.DomainName(typeof(WebApp.WebSettingPage.PluginPackageItem));
+            var subscribed = new TestSocket(CreateClient("app-a", null, [domain]));
+            var other = new TestSocket(CreateClient("app-a", null, ["my.order"]));
+            manager.Register(Guid.NewGuid(), subscribed).Register(Guid.NewGuid(), other);
+
+            // act
+            typeof(WebExpress.WebCore.WebPackage.PackageManager)
+                .GetMethod("OnAddPackage", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(hub.PackageManager, [new WebExpress.WebCore.WebPackage.Model.PackageCatalogItem()]);
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+
+            // validation
+            var message = JsonDocument.Parse(Assert.Single(subscribed.Received)).RootElement;
+            Assert.Equal(domain, message.GetProperty("domain").GetString());
+            Assert.Empty(other.Received);
+        }
+
+        /// <summary>
         /// Tests that only a connection that is gone is dropped: every failure removed the
         /// connection while its socket stayed open, so the client silently received nothing more.
         /// </summary>

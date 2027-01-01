@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using WebExpress.WebApp.WebMessageQueue;
 using WebExpress.WebApp.WebScope;
+using WebExpress.WebApp.WebSettingPage;
 using WebExpress.WebCore;
 using WebExpress.WebCore.WebApplication;
 using WebExpress.WebCore.Internationalization;
@@ -15,7 +17,7 @@ using WebExpress.WebCore.WebPackage.Model;
 using WebExpress.WebCore.WebParameter;
 using WebExpress.WebCore.WebPolicies;
 using WebExpress.WebCore.WebRestApi;
-using WebExpress.WebCore.WebStatusPage;
+using WebExpress.WebUI.WebNotification;
 
 namespace WebExpress.WebApp.WWW.Api.V1
 {
@@ -27,6 +29,10 @@ namespace WebExpress.WebApp.WWW.Api.V1
     /// lock the periodic scan holds, coordinate the instances of a cluster, check dependencies
     /// in both directions and roll back what does not start - none of which a caller can
     /// reproduce from outside without racing the scan.
+    ///
+    /// The outcome of a change is answered and also kept as a notification of the session. An
+    /// installation outlasts the patience for one page: whoever has moved on meanwhile would
+    /// otherwise never learn how it ended.
     /// </remarks>
     [IncludeSubPaths(true)]
     [Scope<IScopeAdmin>]
@@ -48,6 +54,12 @@ namespace WebExpress.WebApp.WWW.Api.V1
         /// The query parameter that asks the uninstallation to delete the shipped settings files too.
         /// </summary>
         internal const string RemoveSettingsParameter = "settings";
+
+        /// <summary>
+        /// The time in milliseconds a success stays on screen. Everything that asks for a
+        /// reaction of the administrator stays until it is closed.
+        /// </summary>
+        private const int SuccessDurability = 5000;
 
         private readonly IComponentHub _componentHub;
         private readonly IHttpServerContext _httpServerContext;
@@ -123,7 +135,7 @@ namespace WebExpress.WebApp.WWW.Api.V1
             var file = request.Parameters.OfType<ParameterFile>().FirstOrDefault();
             if (file?.Data is null || file.Data.Length == 0)
             {
-                return CreateErrorResponse(I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.empty"));
+                return CreateOutcome(request, TypeNotification.Danger, I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.empty"));
             }
 
             return Run(request, packageManager =>
@@ -146,13 +158,13 @@ namespace WebExpress.WebApp.WWW.Api.V1
             var (packageId, action) = ResolveActionPath(request);
             if (string.IsNullOrWhiteSpace(packageId) || string.IsNullOrWhiteSpace(action))
             {
-                return CreateErrorResponse(I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.request"));
+                return CreateOutcome(request, TypeNotification.Danger, I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.request"));
             }
 
             var file = request.Parameters.OfType<ParameterFile>().FirstOrDefault();
             if (action == "update" && (file?.Data is null || file.Data.Length == 0))
             {
-                return CreateErrorResponse(I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.empty"));
+                return CreateOutcome(request, TypeNotification.Danger, I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.empty"));
             }
 
             // the manager cannot tell which application a request came through; switching off
@@ -162,7 +174,7 @@ namespace WebExpress.WebApp.WWW.Api.V1
             var package = packageManager?.GetPackage(packageId);
             if (action == "deactivate" && package is { SystemPlugin: false } && IsRequiredByManagement(packageManager, package, _restApiContext?.ApplicationContext))
             {
-                return CreateErrorResponse(I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.required", packageId));
+                return CreateOutcome(request, TypeNotification.Danger, I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.required", packageId));
             }
 
             return Run(request, packageManager =>
@@ -193,7 +205,7 @@ namespace WebExpress.WebApp.WWW.Api.V1
             var packageId = ResolveItemPath(request);
             if (string.IsNullOrWhiteSpace(packageId))
             {
-                return CreateErrorResponse(I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.request"));
+                return CreateOutcome(request, TypeNotification.Danger, I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.request"));
             }
 
             // removing the plugin serving this API would take the management away for good
@@ -201,7 +213,7 @@ namespace WebExpress.WebApp.WWW.Api.V1
             var package = packageManager?.GetPackage(packageId);
             if (package is { SystemPlugin: false } && IsRequiredByManagement(packageManager, package, _restApiContext?.ApplicationContext))
             {
-                return CreateErrorResponse(I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.required", packageId));
+                return CreateOutcome(request, TypeNotification.Danger, I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.required", packageId));
             }
 
             var removeSettings = string.Equals(request.GetParameter(RemoveSettingsParameter)?.Value, "true", StringComparison.OrdinalIgnoreCase);
@@ -232,18 +244,30 @@ namespace WebExpress.WebApp.WWW.Api.V1
                 result = null;
             }
 
+            // announced for a failure as well: a package that did not start shows why
+            _ = DataChangedNotifier.NotifyAsync<PluginPackageItem>(DataChangeOperation.Updated);
+
             if (result is null)
             {
-                return CreateErrorResponse(I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.internal"));
+                return CreateOutcome(request, TypeNotification.Danger, I18N.Translate(request, "webexpress.webapp:setting.plugin.operation.error.internal"));
             }
 
             // the manager phrases its messages without knowing the request; they are read in
             // the language the administrator browses in, not the server's
             var message = result.GetMessage(request.Culture);
 
-            return result.Success
-                ? CreateJsonResponse(new { success = true, message })
-                : CreateErrorResponse(message);
+            if (!result.Success)
+            {
+                return CreateOutcome(request, TypeNotification.Danger, message);
+            }
+
+            // a package waiting for its dependencies is installed but does not run yet; the
+            // manager is asked, because a removed package is no longer waiting for anything
+            var installed = result.Package is null ? null : packageManager.GetPackage(result.Package.Id);
+
+            return CreateOutcome(request, installed?.State == PackageCatalogItemState.Available
+                ? TypeNotification.Warning
+                : TypeNotification.Success, message);
         }
 
         /// <summary>
@@ -367,13 +391,58 @@ namespace WebExpress.WebApp.WWW.Api.V1
         }
 
         /// <summary>
-        /// Creates an error response.
+        /// Creates the response to a requested change. It names the domain of the plugins and
+        /// carries the notification, so the page that asked refreshes its table and shows the
+        /// outcome even while its message queue is not connected.
         /// </summary>
-        /// <param name="message">The message.</param>
+        /// <param name="request">The request.</param>
+        /// <param name="type">The kind of outcome; only danger is a failure.</param>
+        /// <param name="message">The message, in the language of the request.</param>
         /// <returns>The response.</returns>
-        private static Response CreateErrorResponse(string message)
+        private Response CreateOutcome(Request request, TypeNotification type, string message)
         {
-            return new ResponseBadRequest(new StatusMessage(message));
+            var success = type != TypeNotification.Danger;
+            var content = JsonSerializer.Serialize(new
+            {
+                success,
+                message,
+                domain = DataChangedNotifier.DomainName(typeof(PluginPackageItem)),
+                notification = Notify(request, type, message)
+            });
+            Response response = success
+                ? new ResponseOK() { Content = content }
+                : new ResponseBadRequest() { Content = content };
+
+            return response.AddHeaderContentType("application/json");
+        }
+
+        /// <summary>
+        /// Keeps the outcome as a notification of the session.
+        /// </summary>
+        /// <param name="request">The request.</param>
+        /// <param name="type">The kind of outcome.</param>
+        /// <param name="message">The message.</param>
+        /// <returns>The notification, or null when the request has no session to keep it in.</returns>
+        private INotification Notify(Request request, TypeNotification type, string message)
+        {
+            var notificationManager = _componentHub?.GetComponentManager<NotificationManager>();
+            var applicationContext = _restApiContext?.ApplicationContext;
+
+            if (notificationManager is null || applicationContext is null || request.Session is null)
+            {
+                return null;
+            }
+
+            return notificationManager.AddNotification
+            (
+                applicationContext,
+                request,
+                message,
+                type == TypeNotification.Success ? SuccessDurability : -1,
+                "webexpress.webapp:setting.title.plugin.label",
+                type: type,
+                headingIcon: type == TypeNotification.Success ? "circle-check" : "triangle-exclamation"
+            );
         }
 
         /// <summary>

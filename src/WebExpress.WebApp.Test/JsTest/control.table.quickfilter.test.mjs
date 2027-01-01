@@ -2,7 +2,7 @@
  * Headless tests for a client-side table (wx-webui-table) on a WebApp page: the WebApp's own
  * quickbar bind replaces the WebUI one there and hands the active filters over as the
  * comma-separated list a data control sends to its endpoint. The table has to filter its
- * rows with it all the same, as the plugin settings page does.
+ * rows with it all the same.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

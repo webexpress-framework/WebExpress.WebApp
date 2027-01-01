@@ -1,4 +1,5 @@
 ﻿using System.Reflection;
+using System.Text.Json;
 using WebExpress.WebApp.Test.Fixture;
 using WebExpress.WebApp.WWW.Api.V1;
 using WebExpress.WebCore.WebApplication;
@@ -6,6 +7,7 @@ using WebExpress.WebCore.WebMessage;
 using WebExpress.WebCore.WebPackage.Model;
 using WebExpress.WebCore.WebPlugin;
 using WebExpress.WebCore.WebRestApi;
+using WebExpress.WebUI.WebNotification;
 
 namespace WebExpress.WebApp.Test.WebRestApi
 {
@@ -24,7 +26,8 @@ namespace WebExpress.WebApp.Test.WebRestApi
             // arrange
             var hub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
             var package = hub.PackageManager.GetPackages().First(x => x.BuiltIn && !x.SystemPlugin);
-            var api = new PluginPackage(hub, UnitTestControlFixture.CreateHttpServerContextMock(), null);
+            var restApiContext = CreateRestApiContext(hub.PackageManager.GetPackages().First(x => x.SystemPlugin).Plugins.First());
+            var api = new PluginPackage(hub, UnitTestControlFixture.CreateHttpServerContextMock(), restApiContext);
             var request = CreateRequest("DELETE", "/api/1/pluginpackage/item/" + Uri.EscapeDataString(package.Id));
 
             // the fixture has no package directory, so the catalog recording the file lands in
@@ -43,6 +46,8 @@ namespace WebExpress.WebApp.Test.WebRestApi
                 Assert.Null(hub.PackageManager.GetPackage(package.Id));
                 Assert.DoesNotContain(hub.PluginManager.Plugins, x => x.PluginId.ToString() == package.Id);
                 Assert.Contains("<removed>", File.ReadAllText(catalogFile), StringComparison.Ordinal);
+                Assert.Equal(TypeNotification.Success, Assert.Single(hub.GetComponentManager<NotificationManager>()
+                    .GetNotifications(restApiContext.ApplicationContext, request)).Type);
             }
             finally
             {
@@ -168,6 +173,37 @@ namespace WebExpress.WebApp.Test.WebRestApi
 
             // validation
             Assert.IsType<ResponseBadRequest>(response);
+        }
+
+        /// <summary>
+        /// The outcome is answered as JSON with the domain the table follows, and kept as a
+        /// notification of the session, which outlives the page that asked.
+        /// </summary>
+        [Fact]
+        public void OutcomeIsKeptAsNotification()
+        {
+            // arrange
+            var hub = UnitTestControlFixture.CreateAndRegisterComponentHubMock();
+            var package = hub.PackageManager.GetPackages().First(x => x.BuiltIn && !x.SystemPlugin);
+            var restApiContext = CreateRestApiContext(package.Plugins.First());
+            var api = new PluginPackage(hub, UnitTestControlFixture.CreateHttpServerContextMock(), restApiContext);
+            var request = CreateRequest("DELETE", "/api/1/pluginpackage/item/unknown.package");
+
+            // act
+            var response = api.Delete(request);
+
+            // validation
+            var answer = JsonDocument.Parse(response.Content.ToString()).RootElement;
+            Assert.IsType<ResponseBadRequest>(response);
+            Assert.Equal("application/json", response.Header.ContentType);
+            Assert.False(answer.GetProperty("success").GetBoolean());
+            Assert.Equal("webexpress.webapp.websettingpage.pluginpackageitem", answer.GetProperty("domain").GetString());
+
+            var kept = Assert.Single(hub.GetComponentManager<NotificationManager>().GetNotifications(restApiContext.ApplicationContext, request));
+            Assert.Equal(answer.GetProperty("notification").GetProperty("id").GetString(), kept.Id.ToString());
+            Assert.Equal(answer.GetProperty("message").GetString(), kept.Message);
+            Assert.Equal(TypeNotification.Danger, kept.Type);
+            Assert.Equal(-1, kept.Durability);
         }
 
         /// <summary>

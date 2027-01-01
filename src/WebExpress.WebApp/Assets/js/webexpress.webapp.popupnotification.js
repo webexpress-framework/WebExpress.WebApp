@@ -20,12 +20,17 @@
  * symbol of the icon set (or a css class string) drawn in front of the heading; it tells at a
  * glance what kind of notification this is, for example a warning triangle.
  *
+ * A notification that reports progress shows a bar: "progress" from 0 to 99 as the share
+ * done, or "indeterminate" while work goes on whose end cannot be foreseen. Client code
+ * takes such a notification away with a local "webexpress.webapp.popup.hide" message.
+ *
  * Dispatched custom events:
  * - webexpress.webui.Event.HIDE_EVENT with the notification id when the
  *   alert is closed or expires.
  */
 webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
     static SHOW_TYPE = "webexpress.webapp.popup.show";
+    static HIDE_TYPE = "webexpress.webapp.popup.hide";
     static DISMISS_TYPE = "webexpress.webapp.popup.dismiss";
 
     _activeNotifications = new Map();
@@ -84,6 +89,8 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
 
         if (payload.type === webexpress.webapp.PopupNotificationCtrl.SHOW_TYPE && payload.notification) {
             this._showNotification(payload.notification);
+        } else if (payload.type === webexpress.webapp.PopupNotificationCtrl.HIDE_TYPE) {
+            this._expire(payload.notificationId);
         }
     }
 
@@ -108,7 +115,6 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
         // countdown is independent of any server clock or timezone parsing.
         const arrivedAt = Date.now();
         const durability = typeof notification.durability === "number" ? notification.durability : -1;
-        const progress = typeof notification.progress === "number" ? notification.progress : -1;
         const typeClass = notification.type || "alert-primary";
 
         const alert = document.createElement("div");
@@ -178,18 +184,20 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
         alert.appendChild(content);
 
         let progressbar = null;
-        if (durability > 0 || (progress >= 0 && progress < 100)) {
+        const reports = this._reportsProgress(notification);
+        if (durability > 0 || reports) {
             const progressContainer = document.createElement("div");
-            progressContainer.className = "progress mt-2";
+            progressContainer.className = "progress mt-2" + (reports ? " wx-popup-progress" : "");
 
             progressbar = document.createElement("div");
             progressbar.className = "progress-bar progress-bar-striped bg-info";
             progressbar.setAttribute("role", "progressbar");
             progressbar.setAttribute("aria-valuemin", "0");
             progressbar.setAttribute("aria-valuemax", "100");
-            progressbar.style.width = progress >= 0 && progress < 100
-                ? progress + "%"
-                : "100%";
+            progressbar.style.width = "100%";
+            if (reports) {
+                this._renderProgress(progressbar, notification);
+            }
 
             progressContainer.appendChild(progressbar);
             alert.appendChild(progressContainer);
@@ -214,7 +222,42 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
 
         this._activeNotifications.set(id, data);
 
-        this._startExpiryTimer(data, progress);
+        if (!reports) {
+            this._startExpiryTimer(data);
+        }
+    }
+
+    /**
+     * Tells whether a notification reports the progress of something. Such a notification
+     * stays until the sender ends it, and its bar shows the work instead of its lifetime.
+     * @param {Object} notification - The notification payload.
+     * @returns {boolean} True when it reports progress.
+     */
+    _reportsProgress(notification) {
+        return notification.indeterminate === true
+            || (typeof notification.progress === "number" && notification.progress >= 0 && notification.progress < 100);
+    }
+
+    /**
+     * Shows the reported progress in the bar. Work without a foreseeable end fills the bar and
+     * moves its stripes, and states no value, which is how assistive technology tells it apart.
+     * @param {HTMLElement} progressbar - The bar.
+     * @param {Object} notification - The notification payload.
+     */
+    _renderProgress(progressbar, notification) {
+        const indeterminate = notification.indeterminate === true;
+        const percent = Math.min(Math.max(Math.round(notification.progress), 0), 100);
+
+        progressbar.classList.toggle("progress-bar-animated", indeterminate);
+        progressbar.style.width = indeterminate ? "100%" : percent + "%";
+        // the message beside the bar says what is in progress
+        progressbar.setAttribute("aria-label", notification.message || notification.heading || "");
+
+        if (indeterminate) {
+            progressbar.removeAttribute("aria-valuenow");
+        } else {
+            progressbar.setAttribute("aria-valuenow", String(percent));
+        }
     }
 
     /**
@@ -261,10 +304,9 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
             }
         }
 
-        if (typeof notification.progress === "number"
-            && notification.progress !== previous.progress
-            && data.progressbar) {
-            data.progressbar.style.width = notification.progress + "%";
+        if (data.progressbar && (notification.indeterminate === true
+            || (typeof notification.progress === "number" && notification.progress >= 0))) {
+            this._renderProgress(data.progressbar, notification);
         }
 
         data.notification = notification;
@@ -322,11 +364,7 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
      * Starts the visual expiry timer that shrinks the progress bar and
      * eventually removes the alert when its durability runs out.
      */
-    _startExpiryTimer(data, progress) {
-        if (progress >= 0 && progress < 100) {
-            // server-driven progress; no automatic local expiry
-            return;
-        }
+    _startExpiryTimer(data) {
         if (!data.durability || data.durability <= 0) {
             // persistent notification - no timer at all
             return;
@@ -344,8 +382,8 @@ webexpress.webapp.PopupNotificationCtrl = class extends webexpress.webui.Ctrl {
     }
 
     /**
-     * Removes a notification because its durability has elapsed locally.
-     * The server expires its copy independently.
+     * Removes a notification because its durability has elapsed locally or the script that
+     * shows it takes it away. The server expires its copy independently.
      */
     _expire(id) {
         const data = this._activeNotifications.get(id);

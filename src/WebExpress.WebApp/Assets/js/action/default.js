@@ -31,6 +31,11 @@ webexpress.webui.Actions.register("logout", {
 /**
  * Plugin package management action.
  * Executes activate/deactivate/delete requests and upload-based install/update.
+ *
+ * An upload reports its progress in a popup notification: the share that was sent, then that
+ * the server installs the package. The outcome is a notification too, which the server keeps in
+ * the session, so it also reaches a user who left the page meanwhile. The data controls that show
+ * the plugins query them again, so the page itself stays.
  */
 webexpress.webui.Actions.register("plugin-package", {
     execute(element, prefix) {
@@ -44,76 +49,170 @@ webexpress.webui.Actions.register("plugin-package", {
         const requireFile = (element.getAttribute("data-wx-" + prefix + "-require-file") || "") === "true";
         const confirmText = element.getAttribute("data-wx-" + prefix + "-confirm");
 
-        // an upload is confirmed once the file is chosen, so the question can name it and a
-        // cancelled file dialog does not follow an answered question
-        if (!requireFile && confirmText && !window.confirm(confirmText)) {
+        if (!requireFile) {
+            if (!confirmText || window.confirm(confirmText)) {
+                this._send(uri, method);
+            }
             return;
         }
 
-        const handleResponse = (response) => {
-            // response is the normalised service result, not a raw Response; the
-            // body is already parsed into data and a non-json body is wrapped as
-            // { text }. On failure prefer the parsed text, then the error message.
-            if (!response.ok) {
-                let detail = "";
-                if (response.data && typeof response.data === "object" && typeof response.data.text === "string") {
-                    detail = response.data.text;
-                } else if (response.error && response.error.message) {
-                    detail = response.error.message;
-                }
-                throw new Error(detail || ("Request failed with status " + response.status + " for " + method + " " + uri));
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".wxp";
+        input.style.display = "none";
+
+        input.addEventListener("change", () => {
+            const file = input.files && input.files[0];
+
+            // an upload is confirmed once the file is chosen, so the question can name it and a
+            // cancelled file dialog does not follow an answered question
+            if (file && (!confirmText || window.confirm(confirmText.replace("{file}", file.name)))) {
+                this._upload(uri, method, file);
             }
-            return (response.data && typeof response.data === "object") ? response.data : {};
-        };
+        }, { once: true });
 
-        const handleResult = (payload) => {
-            if (payload && payload.message) {
-                console.info(payload.message);
-            }
-            window.location.reload();
-        };
+        input.click();
+    },
 
-        const handleError = (error) => {
-            console.error("Plugin package action failed:", error);
-            window.alert(error && error.message ? error.message : "Plugin package action failed.");
-        };
+    /**
+     * Requests a change that needs no file.
+     * @param {string} uri - The endpoint.
+     * @param {string} method - The http method.
+     * @returns {Promise<void>} Resolves once the outcome is on screen.
+     */
+    async _send(uri, method) {
+        this._conclude(await webexpress.webapp.ServiceRegistry.request(uri, { method: method }));
+    },
 
-        if (requireFile) {
-            const input = document.createElement("input");
-            input.type = "file";
-            input.accept = ".wxp";
-            input.style.display = "none";
-            const cleanup = () => {
-                input.value = "";
-            };
+    /**
+     * Uploads a package and reports the progress until the server has installed it.
+     * @param {string} uri - The endpoint.
+     * @param {string} method - The http method.
+     * @param {File} file - The package.
+     * @returns {Promise<void>} Resolves once the outcome is on screen.
+     */
+    async _upload(uri, method, file) {
+        const body = new FormData();
+        body.append("file", file, file.name);
 
-            input.addEventListener("change", () => {
-                if (!input.files || input.files.length === 0) {
-                    cleanup();
-                    return;
-                }
+        const progress = this._openProgress(file.name);
+        const result = await webexpress.webui.Transport.upload(uri, body, {
+            method: method,
+            onProgress: (percent) => progress.report(percent)
+        });
+        progress.close();
 
-                if (confirmText && !window.confirm(confirmText.replace("{file}", input.files[0].name))) {
-                    cleanup();
-                    return;
-                }
+        this._conclude(result);
+    },
 
-                const formData = new FormData();
-                formData.append("file", input.files[0], input.files[0].name);
-
-                webexpress.webapp.ServiceRegistry.request(uri, {
-                    method: method,
-                    body: formData
-                }).then(handleResponse).then(handleResult).catch(handleError).finally(cleanup);
-            }, { once: true });
-
-            input.click();
+    /**
+     * Shows the outcome and has the controls that show the plugins query them again.
+     * @param {object} result - The transport result.
+     */
+    _conclude(result) {
+        // leaving the page cancels the request; the server finishes and its notification follows
+        if (!result.ok && result.error.kind === "abort") {
             return;
         }
 
-        webexpress.webapp.ServiceRegistry.request(uri, {
-            method: method
-        }).then(handleResponse).then(handleResult).catch(handleError);
+        const data = result.data && typeof result.data === "object" ? result.data : {};
+
+        // the server pushes the same notification, and the shared id makes the two one alert.
+        // without one - no session, or a failure before the endpoint was reached - the page
+        // states the outcome itself; the body of a status page is markup and says nothing here
+        this._show(data.notification || {
+            id: this._newId(),
+            heading: this._text("heading"),
+            headingIcon: result.ok ? "circle-check" : "triangle-exclamation",
+            message: data.message || (result.ok
+                ? this._text("done")
+                : this._text("failed").replace("{0}", () => result.error.message)),
+            type: result.ok ? "alert-success" : "alert-danger",
+            durability: result.ok ? 5000 : -1,
+            progress: -1
+        });
+
+        // the server announces the change as well, which the controls merge with this one; told
+        // here, they also follow while the message queue is not connected
+        if (data.domain) {
+            webexpress.webapp.MessageQueue.dispatchLocal({
+                type: webexpress.webapp.DataChangeSubscription.CHANGED_TYPE,
+                domain: data.domain
+            });
+        }
+    },
+
+    /**
+     * Opens the notification that reports the progress of an upload.
+     * @param {string} fileName - The name of the package file.
+     * @returns {{report: function(number): void, close: function(): void}} Reports the percentage sent, and ends the report.
+     */
+    _openProgress(fileName) {
+        const id = this._newId();
+        let closed = false;
+
+        // a user who closed the notification does not want it back with the next percent
+        const onHide = (event) => {
+            closed = closed || event.detail?.message === id;
+        };
+        document.addEventListener(webexpress.webui.Event.HIDE_EVENT, onHide);
+
+        const report = (percent) => {
+            if (closed) {
+                return;
+            }
+
+            // everything is sent, but the answer comes only after the package was checked,
+            // unpacked and started, which the server does in one go
+            const installing = percent >= 100;
+
+            this._show({
+                id: id,
+                heading: this._text("heading"),
+                headingIcon: "puzzle-piece",
+                message: this._text(installing ? "installing" : "uploading").replace("{0}", () => fileName),
+                type: "alert-info",
+                durability: -1,
+                progress: percent,
+                indeterminate: installing
+            });
+        };
+
+        report(0);
+
+        return {
+            report: report,
+            close: () => {
+                closed = true;
+                document.removeEventListener(webexpress.webui.Event.HIDE_EVENT, onHide);
+                webexpress.webapp.MessageQueue.dispatchLocal({ type: "webexpress.webapp.popup.hide", notificationId: id });
+            }
+        };
+    },
+
+    /**
+     * Shows a notification on this page.
+     * @param {object} notification - The notification.
+     */
+    _show(notification) {
+        webexpress.webapp.MessageQueue.dispatchLocal({ type: "webexpress.webapp.popup.show", notification: notification });
+    },
+
+    /**
+     * Returns an id of its own for each notification, so two uploads do not share one alert.
+     * @returns {string} The id.
+     */
+    _newId() {
+        return "plugin-package-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+    },
+
+    /**
+     * Returns a text of the action in the language of the page.
+     * @param {string} key - The last part of the translation key.
+     * @returns {string} The text.
+     */
+    _text(key) {
+        return webexpress.webui.I18N.translate("webexpress.webapp:plugin.package." + key);
     }
 });
 
