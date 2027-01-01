@@ -511,6 +511,16 @@ webexpress.webapp.RestWizardCtrl = class extends webexpress.webapp.RestFormCtrl 
             return null;
         }
 
+        // a selection knows its options. Its own element carries the value it was rendered with,
+        // which the lookup below would take for an option and read the labels of all of them
+        if (ctrl && Array.isArray(ctrl.options)) {
+            const chosen = [].concat(value);
+            const labels = ctrl.options.filter((item) => chosen.includes(item.id)).map((item) => (item.label || "").trim()).filter(Boolean);
+            if (labels.length) {
+                return labels.join(", ");
+            }
+        }
+
         const escaped = (window.CSS && CSS.escape) ? CSS.escape(value) : value.replace(/"/g, '\\"');
 
         const card = element.querySelector(`[data-tile-id="${escaped}"]`);
