@@ -77,6 +77,11 @@
             background-color: rgba(0, 0, 0, 0.08);
         }
 
+        /* a bar that reports progress is the content, not the hint of a lifetime */
+        .wx-popupnotification > div > .wx-popup-progress {
+            height: 0.5rem;
+        }
+
         /* close button - icon, anchored top-right */
         .wx-popupnotification > div > .wx-popup-close {
             position: absolute;

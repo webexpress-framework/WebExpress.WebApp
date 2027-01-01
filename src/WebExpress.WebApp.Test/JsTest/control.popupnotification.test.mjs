@@ -97,3 +97,33 @@ test("markup in a message is text, when it is shown and when it is updated", () 
 
     ctrl.destroy();
 });
+
+test("a progress without a foreseeable end moves the stripes and states no value", () => {
+    const { host, ctrl, show } = arrange();
+    const bar = () => host.querySelector(".progress-bar");
+
+    show({ id: "n1", message: "uploading", durability: -1, progress: 40 });
+    assert.strictEqual(bar().style.width, "40%");
+    assert.strictEqual(bar().getAttribute("aria-valuenow"), "40");
+
+    show({ id: "n1", message: "installing", durability: -1, progress: 100, indeterminate: true });
+    assert.strictEqual(host.querySelectorAll(".wx-popup-alert").length, 1);
+    assert.strictEqual(bar().style.width, "100%");
+    assert.ok(bar().classList.contains("progress-bar-animated"));
+    assert.strictEqual(bar().getAttribute("aria-valuenow"), null);
+
+    ctrl.destroy();
+});
+
+test("a local hide message takes away the named notification only", () => {
+    const { rt, host, ctrl, show } = arrange();
+    show({ id: "n1", message: "first", durability: -1 });
+    show({ id: "n2", message: "second", durability: -1 });
+
+    rt.wxapp.MessageQueue.dispatchLocal({ type: "webexpress.webapp.popup.hide", notificationId: "n1" });
+
+    const shown = host.querySelectorAll(".wx-popup-alert").filter((alert) => !alert.classList.contains("wx-popup-hiding"));
+    assert.deepStrictEqual(shown.map((alert) => alert.dataset.notificationId), ["n2"]);
+
+    ctrl.destroy();
+});

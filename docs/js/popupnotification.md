@@ -41,6 +41,7 @@ A notification arrives as a `webexpress.webapp.popup.show` message whose `notifi
 |`type`        |string |The alert class, for example `alert-warning` (`TypeNotification` on the server). Defaults to `alert-primary`.
 |`durability`  |number |The lifetime in milliseconds; a value of 0 or less keeps the alert until it is closed. A positive one shows a bar of the remaining time.
 |`progress`    |number |0–100 for a notification that reports the progress of something; it then expires only on the server's word. Negative for none.
+|`indeterminate` |boolean |Optional, for client code. Work goes on whose end cannot be foreseen: the bar is full, its stripes move and it states no value to assistive technology. It takes precedence over `progress`.
 
 `headingIcon` and `icon` are independent: a warning about a change by another person carries the warning triangle in front of the heading and the person's picture beside the message.
 
@@ -85,6 +86,23 @@ webexpress.webapp.MessageQueue.dispatchLocal({
 
 The dismiss message of such a notification names an id the server does not know and is ignored there.
 
+A notification that reports the progress of something has no lifetime of its own. The script updates it by showing it again under the same id and takes it away when the work has ended:
+
+```javascript
+const queue = webexpress.webapp.MessageQueue;
+const report = (notification) => queue.dispatchLocal({
+    type: "webexpress.webapp.popup.show",
+    notification: { id: "import-42", heading: "Import", type: "alert-info", durability: -1, ...notification }
+});
+
+report({ message: "The file is being uploaded…", progress: 40 });
+report({ message: "The records are being imported…", progress: 100, indeterminate: true });
+
+queue.dispatchLocal({ type: "webexpress.webapp.popup.hide", notificationId: "import-42" });
+```
+
+A reader may close the notification before the work has ended. The `HIDE_EVENT` tells the script, which then stops reporting; otherwise the next report would bring the notification back. The installation of a plugin package (`plugin-package` action) reports this way.
+
 The `popup` action (`ActionPopup` in C#) does the same declaratively on any actionable element:
 
 |Attribute                                   |Description
@@ -114,7 +132,7 @@ The look comes from the stylesheet `webexpress.webapp.popupnotification.css`, wh
 - **Heading.** An empty heading line is hidden. When it carries a heading icon, icon and text sit side by side, the icon on the first line, so a long heading wraps under its own text and the icon keeps its size.
 - **Picture.** The picture beside the message is at most 48 × 48 pixels; without a picture the message takes the whole width.
 - **Link.** A notification that names a link is not drawn as a link: picture and message only show the pointer and a light background under the cursor, since the whole notification is the thing being pointed at.
-- **Lifetime.** A notification with a positive durability or a progress shows a thin progress bar (`progress`, `progress-bar`) at its bottom.
+- **Lifetime.** A notification with a positive durability or a progress shows a thin progress bar (`progress`, `progress-bar`) at its bottom; the bar of a progress is higher (`wx-popup-progress`), because it is what the notification is about.
 - **Animation.** A notification slides and fades in (220 ms) and out (260 ms, `wx-popup-hiding`), and the ones below move up as it collapses. With `prefers-reduced-motion` both animations are reduced to a single frame; the alert is removed all the same.
 
 An application restyles the control by overriding these classes in a stylesheet of its own or in its theme:

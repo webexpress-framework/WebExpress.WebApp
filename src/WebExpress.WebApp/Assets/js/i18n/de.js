@@ -646,5 +646,10 @@ webexpress.webui.I18N.register("de", "webexpress.webapp", {
     "collaborative.conflict.dismiss": "Gemeinsame Fassung behalten",
     "collaborative.status.pending": "Änderungen werden gespeichert",
     "collaborative.status.offline": "Offline - Änderungen bleiben erhalten und werden bei Wiederverbindung gesendet",
-    "collaborative.status.error": "Gemeinsames Bearbeiten ist nicht verfügbar"
+    "collaborative.status.error": "Gemeinsames Bearbeiten ist nicht verfügbar",
+    "plugin.package.heading": "Plugins",
+    "plugin.package.uploading": "'{0}' wird hochgeladen…",
+    "plugin.package.installing": "'{0}' wird installiert…",
+    "plugin.package.done": "Die Plugins wurden geändert.",
+    "plugin.package.failed": "Die Plugins konnten nicht geändert werden: {0}"
 });

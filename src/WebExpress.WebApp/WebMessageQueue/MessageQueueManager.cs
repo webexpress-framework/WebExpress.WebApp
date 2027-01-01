@@ -28,6 +28,7 @@ namespace WebExpress.WebApp.WebMessageQueue
         private readonly PopupNotificationDispatcher _popupNotificationDispatcher;
         private readonly IPopupNotificationHandler _popupNotificationHandler;
         private readonly ProgressTaskDispatcher _progressTaskDispatcher;
+        private readonly PluginPackageDispatcher _pluginPackageDispatcher;
         private readonly SystemMetricsDispatcher _systemMetricsDispatcher;
         private readonly ChatChannelStore _chatChannelStore;
         private readonly IChatMessageHandler _chatMessageHandler;
@@ -95,6 +96,7 @@ namespace WebExpress.WebApp.WebMessageQueue
             _popupNotificationDispatcher = new PopupNotificationDispatcher(this, _componentHub);
             _popupNotificationHandler = new PopupNotificationHandler(_componentHub);
             _progressTaskDispatcher = new ProgressTaskDispatcher(this, _componentHub);
+            _pluginPackageDispatcher = new PluginPackageDispatcher(this, _componentHub);
             _systemMetricsDispatcher = new SystemMetricsDispatcher(this);
             _chatChannelStore = new ChatChannelStore(sharedStore: () => _componentHub?.ClusterManager?.Store is { IsShared: true } store ? store : null);
             _chatMessageHandler = new ChatMessageHandler(this, _chatChannelStore);
@@ -365,6 +367,7 @@ namespace WebExpress.WebApp.WebMessageQueue
             _clusterSubscription?.Dispose();
             _collaborativeDocuments?.Dispose();
             _systemMetricsDispatcher?.Dispose();
+            _pluginPackageDispatcher?.Dispose();
 
             GC.SuppressFinalize(this);
         }
