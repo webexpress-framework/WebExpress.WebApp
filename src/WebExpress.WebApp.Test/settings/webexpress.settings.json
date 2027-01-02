@@ -21,7 +21,7 @@
     // Optional fine-tuning of the underlying Kestrel server. A value left out keeps its default.
     "Kestrel": {
       "MaxConcurrentConnections": 300,
-      "MaxRequestBodySize": 3000000000
+      "MaxRequestBodySize": 110000000
     },
 
     "Culture": "de-DE",

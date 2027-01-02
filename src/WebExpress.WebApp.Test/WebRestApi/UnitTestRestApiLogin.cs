@@ -93,6 +93,30 @@ namespace WebExpress.WebApp.Test.WebRestApi
         }
 
         /// <summary>
+        /// Tests that a failed sign-in leaves a trace for the administrator, and a successful one
+        /// does not look like an attack.
+        /// </summary>
+        /// <param name="password">The password sent.</param>
+        /// <param name="warnings">The expected number of warnings.</param>
+        [Theory]
+        [InlineData("correct", 0)]
+        [InlineData("wrong", 1)]
+        public void AuthenticateLogsAFailure(string password, int warnings)
+        {
+            // arrange
+            _ = CreateAuthenticationHub();
+            var user = UniqueUser();
+            var request = CreateLoginRequest(user, password);
+            var before = request.HttpServerContext.Log.WarningCount;
+
+            // act
+            new TestRestApiLogin(user, "correct").Authenticate(request);
+
+            // validation
+            Assert.Equal(warnings, request.HttpServerContext.Log.WarningCount - before);
+        }
+
+        /// <summary>
         /// Tests successful authentication.
         /// </summary>
         [Fact]

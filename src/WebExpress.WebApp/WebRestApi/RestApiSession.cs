@@ -204,6 +204,11 @@ namespace WebExpress.WebApp.WebRestApi
                 RecordFailure(failedAddress);
             }
 
+            // without the name: people type their password into that field by mistake. The lockout
+            // bounds how many lines a client causes
+            request.HttpServerContext?.Log?.Warning(message: I18N.Translate("webexpress.webcore:identitymanager.login.failed",
+                ClientOf(request), request.ApplicationContext?.ApplicationId));
+
             // check if locked out after this attempt
             if (IsLockedOut(request, normalizedUser, out var retryAfter))
             {
